@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Core Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function isSuperAdmin() {
+      return isAuthenticated() && getUserData().role == 'super_admin';
+    }
+
+    function belongsToGym(gymId) {
+      return isAuthenticated() && (
+        getUserData().gymId == gymId || 
+        isSuperAdmin()
+      );
+    }
+    
+    function isGymOwner(gymId) {
+      return belongsToGym(gymId) && (
+        getUserData().role in ['gym_owner', 'admin'] || 
+        isSuperAdmin()
+      );
+    }
+
+    function isMemberSelf(gymId, phone) {
+      return isAuthenticated() && 
+             getUserData().role == 'member' && 
+             getUserData().gymId == gymId && 
+             getUserData().phone == phone;
+    }
+
+    // Gyms Workspace Configuration
+    match /gyms/{gymId} {
+      allow read: if true; // Public for branding/theme loading
+      allow write: if isSuperAdmin() || isGymOwner(gymId);
+    }
+
+    // Platform Super Admin Settings
+    match /platformSettings/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isSuperAdmin();
+    }
+
+    // User Accounts
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isGymOwner(resource.data.gymId));
+      allow write: if isGymOwner(request.resource.data.gymId);
+    }
+
+    // Members Collection
+    match /members/{memberDocId} {
+      allow read: if belongsToGym(resource.data.gymId) || 
+                     isMemberSelf(resource.data.gymId, resource.data.phone);
+      allow create, update: if belongsToGym(request.resource.data.gymId);
+      allow delete: if false; // Soft-delete only (status = 'inactive')
+    }
+
+    // Membership Plans
+    match /plans/{planId} {
+      allow read: if belongsToGym(resource.data.gymId);
+      allow write: if isGymOwner(request.resource.data.gymId || resource.data.gymId);
+    }
+
+    // Subscriptions
+    match /subscriptions/{subId} {
+      allow read: if belongsToGym(resource.data.gymId) || 
+                     (isAuthenticated() && getUserData().role == 'member' && getUserData().gymId == resource.data.gymId);
+      allow create, update: if belongsToGym(request.resource.data.gymId);
+      allow delete: if false;
+    }
+
+    // Attendance
+    match /attendance/{attId} {
+      allow read: if belongsToGym(resource.data.gymId) || 
+                     (isAuthenticated() && getUserData().role == 'member' && getUserData().gymId == resource.data.gymId);
+      allow create: if belongsToGym(request.resource.data.gymId);
+      allow update, delete: if isGymOwner(resource.data.gymId);
+    }
+
+    // Payments (Immutable records)
+    match /payments/{payId} {
+      allow read: if belongsToGym(resource.data.gymId) || 
+                     (isAuthenticated() && getUserData().role == 'member' && getUserData().gymId == resource.data.gymId);
+      allow create: if belongsToGym(request.resource.data.gymId);
+      allow update, delete: if isGymOwner(resource.data.gymId); // Reversals with audit logging
+    }
+
+    // Expenses (Owner Only)
+    match /expenses/{expId} {
+      allow read, write: if isGymOwner(request.resource.data.gymId || resource.data.gymId);
+    }
+
+    // Audit Logs (Append-Only)
+    match /auditLogs/{logId} {
+      allow read: if isGymOwner(resource.data.gymId);
+      allow create: if belongsToGym(request.resource.data.gymId);
+      allow update, delete: if false;
+    }
+  }
+}

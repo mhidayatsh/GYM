@@ -27,7 +27,7 @@
 <body class="bg-[#0b1326] text-slate-100 flex min-h-screen selection:bg-emerald-500 selection:text-slate-950">
 
   <!-- Desktop & Tablet Sidebar -->
-  <aside id="app-sidebar" class="w-64 bg-[#090d16] border-r border-white/5 flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-40 transition-transform lg:translate-x-0 -translate-x-full">
+  <aside id="app-sidebar" class="w-64 bg-[#090d16] border-r border-white/5 flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-40 transition-transform lg:translate-x-0 -translate-x-full overflow-y-auto">
     <div>
       <!-- Brand Logo / Custom White-Label Header -->
       <div class="h-16 px-5 border-b border-white/5 flex items-center justify-between">
@@ -42,9 +42,9 @@
         </a>
       </div>
 
-      <!-- Quick Gym Workspace Switcher Dropdown (Multi-Tenant Demo) -->
-      <div class="px-4 py-3 border-b border-white/5 bg-slate-950/40">
-        <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Switch Gym Workspace:</label>
+      <!-- Quick Gym Workspace Switcher Dropdown (Multi-Tenant) -->
+      <div class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
+        <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Active Gym Workspace:</label>
         <select id="select-active-gym" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-emerald-400 font-semibold focus:outline-none">
           <option value="gym_ironforge">Iron Forge (White-Label)</option>
           <option value="gym_metrofit">Metro Fitness (Standard)</option>
@@ -53,59 +53,82 @@
 
       <!-- Navigation Links -->
       <nav class="p-3 flex flex-col gap-1 text-xs font-semibold">
-        <a href="#/dashboard" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="dashboard">
+        <a href="#/dashboard" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="dashboard">
           <span class="material-symbols-outlined text-lg">dashboard</span>
           <span>Operations Dashboard</span>
         </a>
 
-        <a href="#/checkin" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="checkin">
-          <span class="material-symbols-outlined text-lg">bolt</span>
+        <a href="#/checkin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="checkin">
+          <span class="material-symbols-outlined text-lg text-emerald-400">bolt</span>
           <span>Fast Check-In Desk</span>
         </a>
 
-        <a href="#/members" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="members">
+        <a href="#/members" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="members">
           <span class="material-symbols-outlined text-lg">group</span>
           <span>Members Directory</span>
         </a>
 
-        <a href="#/billing" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="billing">
+        <a href="#/billing" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="billing">
           <span class="material-symbols-outlined text-lg">point_of_sale</span>
           <span>POS Billing & Invoices</span>
         </a>
 
+        <a href="#/plans" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="plans">
+          <span class="material-symbols-outlined text-lg text-amber-400">card_membership</span>
+          <span>Membership Plans</span>
+        </a>
+
+        <a href="#/expenses" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="expenses">
+          <span class="material-symbols-outlined text-lg text-rose-400">account_balance_wallet</span>
+          <span>Facility Expenses</span>
+        </a>
+
+        <a href="#/reports" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="reports">
+          <span class="material-symbols-outlined text-lg text-indigo-400">bar_chart</span>
+          <span>Reports & CSV Export</span>
+        </a>
+
         <div class="my-2 border-t border-white/5"></div>
 
-        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <div class="px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
           White-Label & Portals
         </div>
 
-        <a href="#/whitelabel" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="whitelabel">
+        <a href="#/whitelabel" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="whitelabel">
           <span class="material-symbols-outlined text-lg text-cyan-400">palette</span>
           <span>Brand Customizer</span>
         </a>
 
-        <a href="#/member-portal" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="member-portal">
+        <a href="#/member-portal" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="member-portal">
           <span class="material-symbols-outlined text-lg text-emerald-400">smartphone</span>
-          <span>Member Mobile PWA</span>
+          <span>Member Mobile App</span>
         </a>
 
-        <a href="#/super-admin" class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="super-admin">
-          <span class="material-symbols-outlined text-lg text-indigo-400">admin_panel_settings</span>
+        <a href="#/super-admin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="super-admin">
+          <span class="material-symbols-outlined text-lg text-purple-400">shield_person</span>
           <span>Founder Super Admin</span>
         </a>
       </nav>
     </div>
 
-    <!-- User & Role Profile Footer -->
-    <div class="p-3 border-t border-white/5 bg-slate-950/60">
+    <!-- Multi-Role Persona Switcher Footer -->
+    <div class="p-3 border-t border-white/5 bg-slate-950/80">
+      <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Simulate User Role:</label>
+      <select id="select-persona-role" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-semibold focus:outline-none mb-2">
+        <option value="gym_owner">👑 Gym Owner / Admin</option>
+        <option value="receptionist">📋 Receptionist (Restricted)</option>
+        <option value="member">📱 Gym Member (Vikram)</option>
+        <option value="super_admin">🚀 SaaS Super Admin</option>
+      </select>
+
       <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border border-white/5">
-        <div class="flex items-center gap-2.5 truncate">
-          <div class="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-xs font-bold text-white shrink-0">
+        <div class="flex items-center gap-2 truncate">
+          <div class="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
             RS
           </div>
           <div class="flex flex-col truncate">
             <span class="text-xs font-bold text-white truncate" id="sidebar-user-name">Rahul Sharma</span>
-            <span class="text-[10px] text-slate-400 uppercase tracking-wider" id="sidebar-user-role">Owner / Admin</span>
+            <span class="text-[9px] text-slate-400 font-semibold" id="sidebar-user-role">GYM OWNER</span>
           </div>
         </div>
       </div>
