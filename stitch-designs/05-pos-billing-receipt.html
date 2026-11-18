@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-background": "#dae2fd", "on-error-container": "#ffdad6", "inverse-on-surface": "#283044", "tertiary-fixed-dim": "#adc6ff", "secondary-fixed-dim": "#4cd7f6", "on-tertiary": "#002e6a", "tertiary-fixed": "#d8e2ff", "surface-container-high": "#222a3d", "surface-container-low": "#131b2e", "secondary-container": "#03b5d3", "surface-container-lowest": "#060e20", "on-surface": "#dae2fd", "inverse-primary": "#006c49", "error": "#ffb4ab", "surface-bright": "#31394d", "on-primary-fixed-variant": "#005236", "on-secondary-fixed": "#001f26", "outline": "#86948a", "on-primary-container": "#00422b", "on-secondary-container": "#00424e", "secondary-fixed": "#acedff", "surface-dim": "#0b1326", "background": "#0b1326", "on-secondary": "#003640", "error-container": "#93000a", "on-tertiary-fixed": "#001a42", "primary": "#4edea3", "surface-variant": "#2d3449", "on-surface-variant": "#bbcabf", "on-primary": "#003824", "tertiary": "#adc6ff", "surface-container": "#171f33", "primary-fixed-dim": "#4edea3", "on-tertiary-fixed-variant": "#004395", "outline-variant": "#3c4a42", "primary-fixed": "#6ffbbe", "on-primary-fixed": "#002113", "inverse-surface": "#dae2fd", "on-tertiary-container": "#00367a", "surface-container-highest": "#2d3449", "surface-tint": "#4edea3", "on-secondary-fixed-variant": "#004e5c", "on-error": "#690005", "surface": "#0b1326", "primary-container": "#10b981", "secondary": "#4cd7f6", "tertiary-container": "#71a1ff" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xs": "0.25rem", "space-xl": "2rem", "margin": "2rem", "gutter-mobile": "0.75rem", "space-lg": "1.5rem", "gutter": "1.5rem", "space-sm": "0.5rem", "space-md": "1rem", "margin-mobile": "1rem" }, "fontFamily": { "body-sm": ["Plus Jakarta Sans"], "headline-lg": ["Plus Jakarta Sans"], "display-lg": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "headline-xl-mobile": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "headline-xl": ["Plus Jakarta Sans"], "display-lg-mobile": ["Plus Jakarta Sans"], "mono-metric": ["Plus Jakarta Sans"], "headline-sm": ["Plus Jakarta Sans"] }, "fontSize": { "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }], "display-lg": ["40px", { "lineHeight": "48px", "fontWeight": "800" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "headline-xl-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }], "label-md": ["13px", { "lineHeight": "18px", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }], "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "headline-xl": ["32px", { "lineHeight": "40px", "fontWeight": "700" }], "display-lg-mobile": ["30px", { "lineHeight": "36px", "fontWeight": "800" }], "mono-metric": ["28px", { "lineHeight": "32px", "fontWeight": "800" }], "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }] } } } }</script></head><body class="bg-background font-body-md text-on-surface"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest z-50 flex flex-col justify-between py-space-md"><div class="flex flex-col gap-space-md"><div class="px-space-md flex items-center gap-space-sm"><div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center"><span class="material-symbols-outlined text-primary text-[22px]">fitness_center</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface">IRON FORGE</span><span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Terminal Ops v3.4</span></div></div><div class="px-space-md py-space-xs"><div class="bg-surface-container-low rounded-lg p-space-sm flex flex-col gap-space-xs"><div class="flex items-center justify-between"><span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Turnstiles</span><span class="flex items-center gap-1.5 font-label-sm text-label-sm text-primary"><span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>Online</span></div><span class="font-body-sm text-body-sm text-on-surface font-semibold">Gates A1, A2 &amp; Turnstile 01</span></div></div><nav class="flex flex-col gap-1 px-space-sm" data-active-classes="bg-surface-container-high text-primary font-bold"><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="check-in-terminal" href="#"><span class="material-symbols-outlined text-[20px]">badge</span>Check-In Terminal</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="add-member" href="#"><span class="material-symbols-outlined text-[20px]">person_add</span>Add Member</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="billing-terminal" href="#"><span class="material-symbols-outlined text-[20px]">point_of_sale</span>Billing &amp; POS</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="live-telemetry" href="#"><span class="material-symbols-outlined text-[20px]">sensors</span>Gate Telemetry</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="locker-management" href="#"><span class="material-symbols-outlined text-[20px]">lock</span>Locker Allocation</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="daily-roster" href="#"><span class="material-symbols-outlined text-[20px]">event_available</span>Class Attendance</a></nav></div><div class="px-space-md flex flex-col gap-space-xs"><div class="bg-surface-container-low rounded-lg p-space-sm"><div class="flex items-center justify-between mb-1"><span class="font-label-sm text-label-sm text-outline uppercase">Shift Volume</span><span class="font-label-sm text-label-sm text-primary font-bold">412 Active</span></div><div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden"><div class="bg-primary h-full rounded-full w-[68%]"></div></div></div><div class="flex items-center justify-between pt-space-xs"><span class="font-label-sm text-label-sm text-outline">Floor Cap: 82%</span><span class="font-label-sm text-label-sm text-secondary">68/120 Eq. Lockers</span></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-low/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-gutter"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs bg-surface-container-high px-space-sm py-1.5 rounded-lg"><span class="material-symbols-outlined text-secondary text-[18px]">terminal</span><span class="font-label-md text-label-md font-semibold text-on-surface">Front Desk Terminal #01</span><span class="font-label-sm text-label-sm text-outline">(Operator: Rahul S.)</span></div><nav class="hidden xl:flex items-center gap-1" data-active-classes="bg-primary-container text-on-primary-container font-bold rounded-lg"><a class="px-space-sm py-1 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-path="check-in-terminal" href="#">Check-In</a><a class="px-space-sm py-1 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-path="add-member" href="#">Add Member</a><a class="px-space-sm py-1 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-path="billing-terminal" href="#">Billing</a></nav></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 bg-surface-container-high rounded-full"><span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface font-semibold tracking-wide uppercase">Live Turnstile Telemetry</span></div><div class="hidden sm:flex items-center gap-space-sm bg-surface-container-lowest px-space-sm py-1.5 rounded-lg"><span class="font-label-sm text-label-sm text-outline uppercase">SYS PING</span><span class="font-label-sm text-label-sm text-primary font-bold">14ms</span><span class="w-1 h-3 bg-surface-container-highest rounded-full"></span><span class="font-label-md text-label-md text-on-surface font-bold">14:28:45</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="w-full px-space-gutter pt-16 bg-background min-h-screen"><div class="flex flex-col w-full">
+<!-- Sub-Header / Keyboard Shortcut HUD -->
+<div class="w-full bg-surface-container-lowest px-space-md py-space-xs mb-space-md rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-y-2">
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">point_of_sale</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface">POS Billing &amp; Payment Terminal</span>
+</div>
+<div class="hidden md:flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-space-xs py-0.5 rounded bg-surface-container-high text-primary font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          Gate &amp; POS Array Synced
+        </span>
+<span class="font-label-sm text-label-sm text-outline">• Ping 14ms (Encrypted TLS 1.3)</span>
+</div>
+</div>
+<!-- Quick Shortcuts HUD -->
+<div class="flex items-center gap-1.5">
+<div class="flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded text-outline font-label-sm text-label-sm">
+<kbd class="px-1 py-0.5 rounded bg-surface-container-high text-on-surface font-bold text-[10px]">F1</kbd>
+<span class="hidden sm:inline">Check-In</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded text-outline font-label-sm text-label-sm">
+<kbd class="px-1 py-0.5 rounded bg-surface-container-high text-on-surface font-bold text-[10px]">F2</kbd>
+<span class="hidden sm:inline">Add Member</span>
+</div>
+<div class="flex items-center gap-1 bg-primary/10 px-2 py-1 rounded text-primary font-label-sm text-label-sm">
+<kbd class="px-1 py-0.5 rounded bg-primary text-on-primary font-bold text-[10px]">F3</kbd>
+<span class="font-bold">POS Active</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded text-outline font-label-sm text-label-sm">
+<kbd class="px-1 py-0.5 rounded bg-surface-container-high text-on-surface font-bold text-[10px]">Esc</kbd>
+<span class="hidden sm:inline">Reset</span>
+</div>
+</div>
+</div>
+<!-- Two-Column Master POS Layout -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-gutter items-start pb-space-xl">
+<!-- LEFT COLUMN: Billing Data & Payment Terminal (approx 57% width) -->
+<div class="xl:col-span-7 flex flex-col gap-space-md">
+<!-- 1. Member Context Card -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-md relative overflow-hidden">
+<div class="absolute -right-12 -top-12 w-40 h-40 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-space-sm pb-space-sm mb-space-sm border-b border-surface-container-highest/60">
+<div class="flex items-center gap-space-sm">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Selected Member Profile</span>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span> ACTIVE PRO
+            </span>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center gap-1.5 bg-surface-container-lowest px-2.5 py-1 rounded-lg">
+<span class="material-symbols-outlined text-[16px] text-outline">search</span>
+<input class="bg-transparent border-0 outline-none text-on-surface font-label-md text-label-md w-48 text-right font-medium" type="text" value="Vikram Malhotra (IFF-00214)"/>
+<button class="text-outline hover:text-primary transition-colors flex items-center">
+<span class="material-symbols-outlined text-[16px]">change_circle</span>
+</button>
+</div>
+</div>
+</div>
+<div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="relative w-16 h-16 rounded-xl overflow-hidden shadow-md flex-shrink-0 bg-surface-container-high">
+<img class="w-full h-full object-cover" data-alt="High-contrast athletic headshot portrait of an Indian male fitness athlete with short trimmed hair and focused expression, wearing gym apparel in cinematic moody gym lighting with emerald rim light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAM4WVIiEnm0ChSydIbZHzcjtlXuNe6LVgN9E1QMNWTHD7psQqwKJ353ClDesmKa0gizk4I9hMIfT_5UbdryTRuN63PoI3JQ3lPf57R4tZEK-PYWyVtDLRXcxPUVQi3cAElugbTbkMZdSsnYuYAK3SHlkIyJVA1Uw1TWztwPSicLsF8kUWMbqGpyY6EYq8q5jmEPVcfIKemql7saNpWawkNQ5F9OlEA5GG7FCN0D1-vpakLHoicGo6raSoCsXFiCzBHR8v_jvPAOjY"/>
+<div class="absolute bottom-0 inset-x-0 bg-primary text-on-primary font-label-sm text-[9px] uppercase font-extrabold text-center py-0.2">VIP</div>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">Vikram Malhotra</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-high text-secondary font-label-sm text-label-sm font-mono">IFF-00214</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1 mt-0.5">
+<span class="material-symbols-outlined text-[15px] text-outline">call</span>
+                +91 98765 43210 • Bengaluru Flagship
+              </span>
+<div class="flex items-center gap-2 mt-1">
+<span class="bg-surface-container-low text-tertiary px-2 py-0.5 rounded font-label-sm text-[10px] font-bold uppercase tracking-wider">HYROX SQUAD</span>
+<span class="bg-surface-container-low text-primary px-2 py-0.5 rounded font-label-sm text-[10px] font-bold uppercase tracking-wider">LOCKER #42 ASSIGNED</span>
+</div>
+</div>
+</div>
+<!-- Status Mini Stats -->
+<div class="flex md:flex-col items-end justify-between w-full md:w-auto pt-space-xs md:pt-0 border-t md:border-t-0 border-surface-container-highest/60 gap-1">
+<div class="flex flex-col text-left md:text-right">
+<span class="font-label-sm text-label-sm uppercase text-outline">Plan Renewal Due</span>
+<span class="font-label-md text-label-md font-bold text-secondary">28 Dec 2026 (40d left)</span>
+</div>
+<div class="flex flex-col text-left md:text-right">
+<span class="font-label-sm text-label-sm uppercase text-outline">Pending Dues Settling</span>
+<span class="font-label-md text-label-md font-bold text-primary">₹0.00 Clean</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Line Items & Fee Ledger Structure -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-2 border-b border-surface-container-highest/60">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">receipt_long</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface">Invoice Line Items</span>
+</div>
+<button class="flex items-center gap-1 text-primary hover:text-primary-fixed text-label-sm font-label-sm font-bold transition-colors">
+<span class="material-symbols-outlined text-[16px]">add_circle</span> Add Custom Charge
+          </button>
+</div>
+<!-- Table -->
+<div class="overflow-x-auto w-full">
+<table class="w-full text-left">
+<thead>
+<tr class="bg-surface-container-lowest text-outline font-label-sm text-label-sm uppercase">
+<th class="py-2.5 px-3 rounded-l-lg">Item &amp; Description</th>
+<th class="py-2.5 px-3">SAC</th>
+<th class="py-2.5 px-3">Period</th>
+<th class="py-2.5 px-3 text-right">Rate (₹)</th>
+<th class="py-2.5 px-3 text-right">Disc.</th>
+<th class="py-2.5 px-3 text-right rounded-r-lg">Net Amount</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-highest/40 font-body-sm text-body-sm">
+<tr class="hover:bg-surface-container-high/40 transition-colors">
+<td class="py-3 px-3">
+<div class="font-bold text-on-surface">Annual VIP Athlete Pass Renewal</div>
+<div class="font-label-sm text-label-sm text-outline">Full Facility Access, Hyrox Tier 1, Recovery &amp; Wet Lounge</div>
+</td>
+<td class="py-3 px-3 font-mono text-outline">999723</td>
+<td class="py-3 px-3 font-label-sm text-on-surface-variant">28/12/26 → 28/12/27</td>
+<td class="py-3 px-3 text-right font-mono text-on-surface font-semibold">18,000.00</td>
+<td class="py-3 px-3 text-right font-mono text-outline">0.00</td>
+<td class="py-3 px-3 text-right font-mono text-on-surface font-bold">₹18,000.00</td>
+</tr>
+<tr class="hover:bg-surface-container-high/40 transition-colors">
+<td class="py-3 px-3">
+<div class="font-bold text-on-surface">Dedicated Executive Locker #42</div>
+<div class="font-label-sm text-label-sm text-outline">Annual Locker Lease + RFID Wristband Re-keying</div>
+</td>
+<td class="py-3 px-3 font-mono text-outline">999729</td>
+<td class="py-3 px-3 font-label-sm text-on-surface-variant">28/12/26 → 28/12/27</td>
+<td class="py-3 px-3 text-right font-mono text-on-surface font-semibold">2,000.00</td>
+<td class="py-3 px-3 text-right font-mono text-outline">0.00</td>
+<td class="py-3 px-3 text-right font-mono text-on-surface font-bold">₹2,000.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Voucher & Financial Summary Callout -->
+<div class="bg-surface-container-low rounded-lg p-space-sm flex flex-col md:flex-row items-center justify-between gap-space-md mt-space-xs">
+<!-- Discount Applied Tag -->
+<div class="flex items-center gap-space-sm w-full md:w-auto">
+<div class="bg-surface-container-lowest px-3 py-2 rounded-lg flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">loyalty</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase text-outline">Promo Code Applied</span>
+<span class="font-label-md text-label-md font-bold text-primary font-mono">FESTIVAL2026 (-₹1,500.00)</span>
+</div>
+</div>
+<button class="text-outline hover:text-error transition-colors">
+<span class="material-symbols-outlined text-[18px]">cancel</span>
+</button>
+</div>
+<!-- Total Due Display -->
+<div class="flex items-center justify-between md:justify-end gap-space-md w-full md:w-auto">
+<div class="text-right">
+<div class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Line Subtotal: ₹20,000.00</div>
+<div class="font-label-sm text-label-sm text-primary font-semibold">Includes 18% GST (₹2,822.04)</div>
+</div>
+<div class="bg-surface-container-highest px-space-md py-1.5 rounded-xl flex flex-col items-end">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Net Payable</span>
+<span class="font-mono-metric text-mono-metric font-extrabold text-primary tracking-tight">₹18,500</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Payment Split & Mode Selector -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">account_balance_wallet</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface">Payment Tender Selection</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-low p-1 rounded-lg">
+<button class="px-2.5 py-1 rounded bg-surface-container-high text-primary font-label-sm text-label-sm font-bold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span> Full Settlement
+            </button>
+<button class="px-2.5 py-1 rounded text-outline hover:text-on-surface font-label-sm text-label-sm font-medium transition-colors">
+              Split / Partial
+            </button>
+</div>
+</div>
+<!-- Tender Selector Tiles -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+<!-- UPI Selected -->
+<div class="cursor-pointer bg-surface-container-high rounded-xl p-3 flex flex-col gap-1 transition-all relative overflow-hidden bg-gradient-to-b from-primary/10 to-transparent">
+<div class="flex items-center justify-between">
+<span class="material-symbols-outlined text-primary text-[22px]">qr_code_scanner</span>
+<span class="material-symbols-outlined text-primary text-[18px]">check_circle</span>
+</div>
+<span class="font-label-md text-label-md font-bold text-on-surface mt-1">UPI / Dynamic QR</span>
+<span class="font-label-sm text-[10px] text-primary">Zero MDR • Instant</span>
+</div>
+<!-- Cash -->
+<div class="cursor-pointer bg-surface-container-low hover:bg-surface-container-high rounded-xl p-3 flex flex-col gap-1 transition-all">
+<div class="flex items-center justify-between">
+<span class="material-symbols-outlined text-outline text-[22px]">payments</span>
+</div>
+<span class="font-label-md text-label-md font-semibold text-on-surface mt-1">Cash at Counter</span>
+<span class="font-label-sm text-[10px] text-outline">Manual Drawer #1</span>
+</div>
+<!-- PineLabs Card -->
+<div class="cursor-pointer bg-surface-container-low hover:bg-surface-container-high rounded-xl p-3 flex flex-col gap-1 transition-all">
+<div class="flex items-center justify-between">
+<span class="material-symbols-outlined text-outline text-[22px]">credit_card</span>
+</div>
+<span class="font-label-md text-label-md font-semibold text-on-surface mt-1">PineLabs POS</span>
+<span class="font-label-sm text-[10px] text-outline">Terminal A08 Ready</span>
+</div>
+<!-- NEFT / IMPS -->
+<div class="cursor-pointer bg-surface-container-low hover:bg-surface-container-high rounded-xl p-3 flex flex-col gap-1 transition-all">
+<div class="flex items-center justify-between">
+<span class="material-symbols-outlined text-outline text-[22px]">account_balance</span>
+</div>
+<span class="font-label-md text-label-md font-semibold text-on-surface mt-1">Bank NEFT/IMPS</span>
+<span class="font-label-sm text-[10px] text-outline">Direct Corporate</span>
+</div>
+</div>
+<!-- Dynamic UPI Active Terminal Sub-Panel -->
+<div class="bg-surface-container-low rounded-xl p-space-md flex flex-col sm:flex-row items-center gap-space-md">
+<!-- Live QR Matrix Canvas -->
+<div class="bg-surface-container-lowest p-3 rounded-xl flex flex-col items-center gap-2 flex-shrink-0 shadow-inner">
+<div class="relative w-32 h-32 bg-surface-container-high rounded-lg p-2 flex items-center justify-center">
+<!-- Stylized Vector QR Matrix -->
+<svg class="w-full h-full text-primary" fill="currentColor" viewbox="0 0 100 100">
+<rect fill="none" height="28" rx="2" stroke="currentColor" stroke-width="5" width="28" x="5" y="5"></rect>
+<rect height="14" rx="1" width="14" x="12" y="12"></rect>
+<rect fill="none" height="28" rx="2" stroke="currentColor" stroke-width="5" width="28" x="67" y="5"></rect>
+<rect height="14" rx="1" width="14" x="74" y="12"></rect>
+<rect fill="none" height="28" rx="2" stroke="currentColor" stroke-width="5" width="28" x="5" y="67"></rect>
+<rect height="14" rx="1" width="14" x="12" y="74"></rect>
+<!-- Random Matrix Dots -->
+<rect height="8" width="8" x="42" y="8"></rect>
+<rect height="6" width="6" x="54" y="16"></rect>
+<rect height="6" width="10" x="42" y="24"></rect>
+<rect height="8" width="8" x="10" y="44"></rect>
+<rect height="12" width="6" x="22" y="42"></rect>
+<rect height="6" width="8" x="34" y="40"></rect>
+<rect height="12" width="12" x="46" y="42"></rect>
+<rect height="8" width="8" x="62" y="40"></rect>
+<rect height="6" width="14" x="74" y="46"></rect>
+<rect height="14" width="8" x="40" y="62"></rect>
+<rect height="8" width="6" x="54" y="60"></rect>
+<rect height="6" width="10" x="66" y="64"></rect>
+<rect height="10" width="12" x="44" y="82"></rect>
+<rect height="14" width="6" x="62" y="78"></rect>
+<rect height="8" width="16" x="76" y="74"></rect>
+<rect height="6" width="12" x="78" y="88"></rect>
+</svg>
+<!-- Center FitPulse Glyphed Token -->
+<div class="absolute inset-0 m-auto w-7 h-7 rounded-md bg-surface-container-lowest flex items-center justify-center shadow-lg">
+<span class="material-symbols-outlined text-primary text-[16px]">bolt</span>
+</div>
+</div>
+<div class="flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+<span class="font-label-sm text-[10px] text-on-surface-variant font-mono">Listening for Webhook...</span>
+</div>
+</div>
+<!-- Transaction Telemetry & Input Form -->
+<div class="flex flex-col gap-2.5 w-full">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase text-outline">Direct NPCI QR Link</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">BHIM • GPay • PhonePe • Paytm</span>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface">
+              Scan dynamic QR to pay <span class="text-primary font-bold">₹18,500.00</span>. Terminal auto-reconciles in real-time.
+            </div>
+<!-- UTR Input -->
+<div class="flex flex-col gap-1 mt-1">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm text-on-surface-variant font-medium">UPI Ref / UTR No.</label>
+<button class="text-secondary hover:underline font-label-sm text-[11px] font-bold flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[13px]">sync</span> Auto-Detect UTR
+                </button>
+</div>
+<div class="flex items-center gap-2 bg-surface-container-lowest px-3 py-2 rounded-lg">
+<span class="material-symbols-outlined text-[18px] text-primary">verified</span>
+<input class="bg-transparent border-0 outline-none text-on-surface font-mono font-bold text-label-md w-full" type="text" value="UPI-98402148201"/>
+<span class="px-2 py-0.5 rounded bg-primary/20 text-primary font-label-sm text-[10px] uppercase font-bold">VERIFIED</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 4. Internal Desk Notes -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase text-outline font-semibold">Receptionist Settlement Notes</label>
+<div class="bg-surface-container-lowest p-2.5 rounded-lg flex items-start gap-2">
+<span class="material-symbols-outlined text-outline text-[18px] mt-0.5">edit_note</span>
+<input class="w-full bg-transparent border-0 outline-none text-on-surface text-body-sm font-body-sm" type="text" value="Member requested receipt copy on WhatsApp. Locker keycard #42 re-encoded for next 365 days."/>
+</div>
+</div>
+<!-- 5. Action Buttons Bar -->
+<div class="flex items-center gap-space-sm pt-space-xs">
+<button class="flex-1 bg-primary text-on-primary py-3 px-space-md rounded-xl font-headline-sm text-headline-sm font-extrabold flex items-center justify-center gap-2 hover:bg-primary-fixed shadow-[0_0_20px_-3px_rgba(16,185,129,0.4)] active:scale-[0.99] transition-all">
+<span class="material-symbols-outlined text-[22px]">bolt</span>
+            Confirm Payment &amp; Issue Receipt
+            <kbd class="px-1.5 py-0.5 rounded bg-on-primary/20 text-on-primary font-mono text-[11px] font-bold">ENTER</kbd>
+</button>
+<button class="bg-surface-container-high hover:bg-surface-container-highest text-on-surface py-3 px-space-md rounded-xl font-label-md text-label-md font-semibold flex items-center gap-1.5 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-outline">pause_circle</span>
+            Hold Bill
+          </button>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: Live Printable Receipt & Tax Invoice Preview (approx 43% width) -->
+<div class="xl:col-span-5 flex flex-col gap-space-sm">
+<!-- Receipt Controls Header -->
+<div class="bg-surface-container rounded-xl p-space-sm flex flex-wrap items-center justify-between gap-2 shadow-sm">
+<!-- View Toggle -->
+<div class="flex items-center gap-1 bg-surface-container-low p-1 rounded-lg">
+<button class="px-2.5 py-1 rounded text-outline hover:text-on-surface font-label-sm text-label-sm font-medium transition-colors">
+            Thermal 80mm
+          </button>
+<button class="px-2.5 py-1 rounded bg-surface-container-high text-primary font-label-sm text-label-sm font-bold flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span> A4 Tax Invoice
+          </button>
+</div>
+<!-- Action Quick Triggers -->
+<div class="flex items-center gap-1.5">
+<button class="bg-primary text-on-primary px-3 py-1.5 rounded-lg font-label-sm text-label-sm font-bold flex items-center gap-1.5 shadow-[0_0_12px_rgba(78,222,163,0.3)] hover:bg-primary-fixed transition-all">
+<span class="material-symbols-outlined text-[16px]">print</span>
+            Print (Ctrl+P)
+          </button>
+<button class="bg-surface-container-high hover:bg-surface-container-highest text-on-surface p-1.5 rounded-lg transition-colors" title="Download PDF">
+<span class="material-symbols-outlined text-[18px]">download</span>
+</button>
+<button class="bg-surface-container-high hover:bg-surface-container-highest text-primary p-1.5 rounded-lg transition-colors" title="Send on WhatsApp">
+<span class="material-symbols-outlined text-[18px]">send_to_mobile</span>
+</button>
+</div>
+</div>
+<!-- THE LIVE PRINTABLE TAX INVOICE DOCUMENT CARD -->
+<div class="bg-surface-container-lowest rounded-2xl p-space-md sm:p-space-lg shadow-xl relative overflow-hidden text-on-surface flex flex-col gap-space-md">
+<!-- Subtle invoice paper security background pattern -->
+<div class="absolute inset-0 bg-gradient-to-br from-surface-container-low/40 via-transparent to-surface-container-high/20 pointer-events-none"></div>
+<!-- Top Header & Club Details -->
+<div class="relative z-10 flex items-start justify-between gap-space-sm pb-space-sm border-b border-surface-container-highest/60">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded bg-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary text-[18px]">fitness_center</span>
+</div>
+<span class="font-headline-sm text-headline-sm font-extrabold tracking-tight text-on-surface">IRON FORGE FITNESS</span>
+</div>
+<span class="font-label-sm text-label-sm font-semibold text-outline mt-1">Iron Forge Athletic Systems Pvt. Ltd.</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant leading-tight mt-0.5">
+              108, 100ft Road, Indiranagar Flagship, Bengaluru, KA - 560038
+            </span>
+<div class="flex items-center gap-2 text-outline font-label-sm text-[10px] mt-1 font-mono">
+<span>GSTIN: 29ABCDE1234F1Z5</span>
+<span>•</span>
+<span>STATE: 29-KA</span>
+</div>
+</div>
+<div class="flex flex-col items-end text-right">
+<span class="bg-surface-container-high text-primary px-2.5 py-1 rounded font-label-sm text-[11px] font-extrabold uppercase tracking-wider">
+              TAX INVOICE
+            </span>
+<span class="font-body-sm text-[11px] text-outline mt-1 font-mono">ORIGINAL FOR RECIPIENT</span>
+<span class="font-label-sm text-label-sm font-bold text-on-surface mt-1">Ph: +91 80 4920 1100</span>
+</div>
+</div>
+<!-- Invoice Meta & Billed To Split -->
+<div class="relative z-10 grid grid-cols-2 gap-space-sm bg-surface-container-low/60 p-space-sm rounded-xl">
+<!-- Billed To -->
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] uppercase text-outline font-bold tracking-wider">BILLED TO (MEMBER)</span>
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface mt-0.5">Vikram Malhotra</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono mt-0.5">Member ID: IFF-00214</span>
+<span class="font-body-sm text-body-sm text-outline">+91 98765 43210</span>
+<span class="font-label-sm text-[11px] text-secondary font-semibold mt-1">Tier: Annual VIP Elite Athlete</span>
+</div>
+<!-- Invoice Details -->
+<div class="flex flex-col items-end text-right">
+<span class="font-label-sm text-[10px] uppercase text-outline font-bold tracking-wider">INVOICE METADATA</span>
+<span class="font-headline-sm text-headline-sm font-mono font-bold text-primary mt-0.5">IFF-REC-2026-00412</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono mt-0.5">Date: 18 Nov 2026, 06:30 PM</span>
+<span class="font-body-sm text-body-sm text-outline">Terminal #01 (Front Desk)</span>
+<span class="font-label-sm text-[11px] text-outline mt-1">Billed By: Rahul S. (Desk Mgr)</span>
+</div>
+</div>
+<!-- Itemized Ledger Table -->
+<div class="relative z-10 overflow-x-auto">
+<table class="w-full text-left font-body-sm text-body-sm">
+<thead>
+<tr class="border-b border-surface-container-highest text-outline font-label-sm text-[10px] uppercase tracking-wider">
+<th class="py-2">Description</th>
+<th class="py-2 text-center">SAC</th>
+<th class="py-2 text-center">Period</th>
+<th class="py-2 text-right">Amount (₹)</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-highest/40">
+<tr>
+<td class="py-2.5 pr-2">
+<div class="font-bold text-on-surface">Annual VIP Athlete Membership</div>
+<div class="text-[11px] text-outline">All Access, Hyrox, Sauna &amp; Recovery</div>
+</td>
+<td class="py-2.5 text-center font-mono text-outline text-label-sm">999723</td>
+<td class="py-2.5 text-center font-mono text-[11px] text-on-surface-variant">28/12/26 → 28/12/27</td>
+<td class="py-2.5 text-right font-mono text-on-surface font-semibold">18,000.00</td>
+</tr>
+<tr>
+<td class="py-2.5 pr-2">
+<div class="font-bold text-on-surface">Executive Locker Rental Bay</div>
+<div class="text-[11px] text-outline">Lockbox #42 VIP Lockers</div>
+</td>
+<td class="py-2.5 text-center font-mono text-outline text-label-sm">999729</td>
+<td class="py-2.5 text-center font-mono text-[11px] text-on-surface-variant">28/12/26 → 28/12/27</td>
+<td class="py-2.5 text-right font-mono text-on-surface font-semibold">2,000.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Financial Breakdown Ledger -->
+<div class="relative z-10 border-t border-surface-container-highest pt-space-xs flex flex-col gap-1.5 font-label-md text-label-md">
+<div class="flex items-center justify-between text-outline">
+<span>Gross Subtotal</span>
+<span class="font-mono">₹20,000.00</span>
+</div>
+<div class="flex items-center justify-between text-primary">
+<span>Discount (Voucher FESTIVAL2026)</span>
+<span class="font-mono">-₹1,500.00</span>
+</div>
+<div class="flex items-center justify-between text-outline text-[12px] pt-1">
+<span>Taxable Value</span>
+<span class="font-mono">₹15,677.96</span>
+</div>
+<div class="flex items-center justify-between text-outline text-[12px]">
+<span>CGST (9.0%)</span>
+<span class="font-mono">₹1,411.02</span>
+</div>
+<div class="flex items-center justify-between text-outline text-[12px]">
+<span>SGST (9.0%)</span>
+<span class="font-mono">₹1,411.02</span>
+</div>
+<!-- Total Net Payable Box -->
+<div class="bg-surface-container px-3 py-2.5 rounded-xl flex items-center justify-between mt-1">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase font-bold text-on-surface">Total Invoice Value (INR)</span>
+<span class="font-label-sm text-[10px] text-outline">Eighteen Thousand Five Hundred Rupees Only</span>
+</div>
+<span class="font-headline-lg text-headline-lg font-mono font-extrabold text-primary">₹18,500.00</span>
+</div>
+<!-- Settlement Summary -->
+<div class="flex items-center justify-between pt-1 text-on-surface-variant">
+<span class="flex items-center gap-1 font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[15px] text-primary">check</span>
+              Paid via UPI (Ref: UPI-98402148201)
+            </span>
+<span class="font-mono font-bold text-on-surface">₹18,500.00</span>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-outline">
+<span>Balance Due</span>
+<span class="font-mono font-bold text-primary">₹0.00 (PAID IN FULL)</span>
+</div>
+</div>
+<!-- Verification QR Stamp & Sign-off Footer -->
+<div class="relative z-10 pt-space-xs border-t border-surface-container-highest/60 flex items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<!-- Digital Verification Micro QR -->
+<div class="w-14 h-14 bg-surface-container-high rounded p-1 flex items-center justify-center flex-shrink-0">
+<svg class="w-full h-full text-on-surface-variant" fill="currentColor" viewbox="0 0 100 100">
+<rect fill="none" height="28" stroke="currentColor" stroke-width="6" width="28" x="5" y="5"></rect>
+<rect height="10" width="10" x="14" y="14"></rect>
+<rect fill="none" height="28" stroke="currentColor" stroke-width="6" width="28" x="67" y="5"></rect>
+<rect height="10" width="10" x="76" y="14"></rect>
+<rect fill="none" height="28" stroke="currentColor" stroke-width="6" width="28" x="5" y="67"></rect>
+<rect height="10" width="10" x="14" y="76"></rect>
+<rect height="8" width="8" x="40" y="20"></rect>
+<rect height="12" width="12" x="52" y="36"></rect>
+<rect height="10" width="12" x="40" y="60"></rect>
+<rect height="16" width="16" x="70" y="70"></rect>
+</svg>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] uppercase text-outline font-bold">DIGITAL VERIFICATION</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant leading-tight">
+                Scan to verify cryptographically on FitPulse Cloud.
+              </span>
+<span class="font-label-sm text-[10px] text-secondary font-mono">HASH: 9e8a-21ff-481b</span>
+</div>
+</div>
+<!-- Official Stamp Pill -->
+<div class="flex flex-col items-end">
+<div class="border-2 border-primary/40 bg-primary/5 px-2.5 py-1 rounded-lg text-center transform -rotate-2">
+<span class="font-label-sm text-[9px] uppercase tracking-wider text-primary font-extrabold block">IRON FORGE CLUB</span>
+<span class="font-label-sm text-[11px] uppercase tracking-widest text-primary font-black block">PAID &amp; VERIFIED</span>
+</div>
+<span class="font-body-sm text-[10px] text-outline mt-1 font-mono">18/11/2026 18:30:12</span>
+</div>
+</div>
+<!-- Terms Footer -->
+<div class="relative z-10 text-center font-label-sm text-[10px] text-outline border-t border-surface-container-highest/40 pt-2">
+          Notice: Membership fees are non-transferable • Governed by Iron Forge athletic terms of conduct • Computer generated tax document.
+        </div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Quick keyboard shortcuts handler for Front Desk Receptionist
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      const confirmBtn = document.querySelector('button kbd');
+      if (confirmBtn) {
+        const parentBtn = confirmBtn.closest('button');
+        parentBtn.classList.add('scale-95');
+        setTimeout(() => parentBtn.classList.remove('scale-95'), 150);
+      }
+    }
+  });
+</script></main></div></body></html>

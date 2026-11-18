@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"surface-container":"#171f33","on-error-container":"#ffdad6","on-secondary-fixed-variant":"#004e5c","on-primary-fixed":"#002113","surface-container-highest":"#2d3449","tertiary-fixed":"#d8e2ff","on-background":"#dae2fd","on-secondary":"#003640","surface-dim":"#0b1326","secondary-container":"#03b5d3","on-primary":"#003824","on-tertiary-fixed-variant":"#004395","on-tertiary":"#002e6a","primary-container":"#10b981","error-container":"#93000a","tertiary":"#adc6ff","background":"#0b1326","inverse-primary":"#006c49","on-tertiary-fixed":"#001a42","on-secondary-container":"#00424e","surface":"#0b1326","on-primary-container":"#00422b","on-error":"#690005","on-primary-fixed-variant":"#005236","on-surface":"#dae2fd","surface-container-high":"#222a3d","secondary-fixed-dim":"#4cd7f6","primary-fixed":"#6ffbbe","surface-bright":"#31394d","primary":"#4edea3","on-tertiary-container":"#00367a","inverse-surface":"#dae2fd","secondary-fixed":"#acedff","on-surface-variant":"#bbcabf","on-secondary-fixed":"#001f26","surface-tint":"#4edea3","outline-variant":"#3c4a42","outline":"#86948a","surface-container-low":"#131b2e","tertiary-fixed-dim":"#adc6ff","surface-variant":"#2d3449","inverse-on-surface":"#283044","tertiary-container":"#71a1ff","primary-fixed-dim":"#4edea3","surface-container-lowest":"#060e20","secondary":"#4cd7f6","error":"#ffb4ab"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-sm":"0.5rem","space-md":"1rem","gutter":"1.5rem","space-xl":"2rem","space-lg":"1.5rem","margin-mobile":"1rem","gutter-mobile":"0.75rem","margin":"2rem","space-xs":"0.25rem"},"fontFamily":{"headline-sm":["Plus Jakarta Sans"],"display-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"mono-metric":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"body-lg":["Plus Jakarta Sans"],"label-sm":["Plus Jakarta Sans"],"headline-xl":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"body-md":["Plus Jakarta Sans"],"label-md":["Plus Jakarta Sans"]},"fontSize":{"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"display-lg":["40px",{"lineHeight":"48px","fontWeight":"800"}],"display-lg-mobile":["30px",{"lineHeight":"36px","fontWeight":"800"}],"headline-md":["20px",{"lineHeight":"28px","fontWeight":"600"}],"mono-metric":["28px",{"lineHeight":"32px","fontWeight":"800"}],"headline-xl-mobile":["24px",{"lineHeight":"32px","fontWeight":"700"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"body-lg":["16px",{"lineHeight":"24px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","fontWeight":"700"}],"headline-xl":["32px",{"lineHeight":"40px","fontWeight":"700"}],"headline-lg":["24px",{"lineHeight":"32px","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"label-md":["13px",{"lineHeight":"18px","fontWeight":"600"}]}}}};</script></head><body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.4)]"><div class="flex flex-col"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-surface-container-lowest/80 backdrop-blur-xl"><img alt="Iron Forge Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrDiv3W-07bi4S9Iiy3bZdkXdTmHdDM0yAVXS0gTghSa-7SSzGxcnVAfDqyF1WFC9ZGQMoAvnUsPCuYZW4jfhAVdz7iPthRSzlNXAJJ11h6rGc7avUjGZthdL0oGS-27rocNWfAXovZ_QXCPGXRT0B9nUHu8Rf2JECsG6ux8ruDQWFpVk3DofzlESfNIfMFeFlkO3kokpFY-Bg0LMLFOnHErnSLGaGBU_TIF3GeXE4HlCZt3Ozr-Z33K7A"/><div class="flex flex-col"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm tracking-tight text-on-surface whitespace-nowrap">Iron Forge</span><span class="px-1.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm uppercase tracking-wider">Pro Tenant</span></div><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest">Gym Systems</span></div></div><nav class="flex flex-col gap-1 px-space-sm mt-space-md" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_16px_-2px_rgba(16,185,129,0.25)]"><a aria-current="page" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg transition-all group bg-surface-container-high text-primary font-bold shadow-[0_0_16px_-2px_rgba(16,185,129,0.25)]" data-path="dashboard" href="#"><span class="material-symbols-outlined text-primary group-hover:scale-105 transition-transform">dashboard</span><span class="font-label-md text-label-md tracking-wide">Dashboard</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="members-directory" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors">badge</span><span class="font-label-md text-label-md tracking-wide">Members Directory</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="fast-check-in-desk" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-secondary transition-colors">qr_code_scanner</span><span class="font-label-md text-label-md tracking-wide">Fast Check-In Desk</span><span class="ml-auto h-2 w-2 rounded-full bg-primary animate-ping"></span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="membership-plans" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface transition-colors">card_membership</span><span class="font-label-md text-label-md tracking-wide">Membership Plans</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="payments-and-invoices" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface transition-colors">receipt_long</span><span class="font-label-md text-label-md tracking-wide">Payments &amp; Invoices</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="expenses-ledger" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface transition-colors">account_balance_wallet</span><span class="font-label-md text-label-md tracking-wide">Expenses Ledger</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="reports-and-analytics" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-secondary transition-colors">monitoring</span><span class="font-label-md text-label-md tracking-wide">Reports &amp; Analytics</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="staff-accounts" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface transition-colors">manage_accounts</span><span class="font-label-md text-label-md tracking-wide">Staff Accounts</span></a><a class="flex items-center gap-space-sm px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="white-label-settings" href="#"><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface transition-colors">tune</span><span class="font-label-md text-label-md tracking-wide">White-Label Settings</span></a></nav></div><div class="p-space-md bg-surface-container-low/60 m-space-sm rounded-xl"><div class="flex items-center justify-between mb-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Active Facility</span><span class="h-2 w-2 rounded-full bg-primary"></span></div><button class="w-full flex items-center justify-between px-space-sm py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors group" type="button"><div class="flex items-center gap-space-xs text-left"><span class="material-symbols-outlined text-secondary text-base">fitness_center</span><div class="flex flex-col"><span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Downtown Hub #01</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-none">74 Active Turnstiles</span></div></div><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface text-sm">unfold_more</span></button></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 flex items-center justify-between px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="relative w-full max-w-md"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-base">search</span><input class="w-full pl-9 pr-14 py-2 bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/60 font-body-sm text-body-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-secondary transition-all" placeholder="Search member by ID, phone, name..." type="text"/><div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm"><span class="text-[10px]">⌘</span><span>K</span></div></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs px-space-sm py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md"><span class="material-symbols-outlined text-secondary text-base">calendar_today</span><span class="text-on-surface">Wednesday, 18 Nov 2026</span></div><button class="relative p-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors flex items-center" type="button"><span class="material-symbols-outlined text-xl">notifications</span><span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label-sm text-[10px] font-bold tracking-tight shadow-[0_0_12px_rgba(16,185,129,0.4)]">3 expiring</span></button><div class="h-6 w-px bg-surface-container-highest"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="relative"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-2 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmhSu-EWls0epADFqxHo6TKNlgzoSITl71o3tmXF9gsjCtM6mirDwoso9L5OghbDWWC8_5C3w1QpiS85BHJcIMcG78Y2_XG4j69ymMFu1XKmAdLXf2HcpNOvXRg5_Cxj1F87z_XPNITywsRrlxiDawiKRSQvfdQOuv4JTv_GWw6gcXkmahtFm1z0_JFQnTJym55OLLz9hEO9B63WZVhr-vIbX5a6CC9nOBrcdJ14sni5qny8PB4A1XfYDyDBoHGYsNNHrRMmfdA1k"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></div><div class="flex flex-col text-left"><span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Rahul Sharma</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-none">Desk Manager</span></div></div></div></header><main class="w-full pt-16 bg-surface px-space-lg py-space-lg min-h-screen"><div class="flex flex-col w-full gap-space-lg pb-12">
+<!-- Top Welcome & Operational Status Bar -->
+<div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-md bg-surface-container-low p-space-lg rounded-xl shadow-md relative overflow-hidden">
+<div class="absolute -right-16 -top-16 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex flex-col gap-1 z-10">
+<div class="flex items-center gap-space-sm flex-wrap">
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Good Morning, Rahul 👋</h1>
+<div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+<span>Shift A Active</span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">
+        Here is what's happening at <span class="text-on-surface font-semibold">Iron Forge Gym (Indiranagar Flagship)</span> today.
+      </p>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap z-10">
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-label-md text-label-md shadow-sm">
+<span class="inline-block w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(78,222,163,0.8)]"></span>
+<span>Front Desk Terminal #01 Online</span>
+</div>
+<div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-secondary text-base">sync</span>
+<span>Synced 12s ago</span>
+</div>
+<button class="p-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors" title="Reload Live Data">
+<span class="material-symbols-outlined text-base">refresh</span>
+</button>
+</div>
+</div>
+<!-- Section 1: Top KPI Metric Cards (4-column grid) -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Stat 1: Total Active Members -->
+<div class="bg-surface-container-low p-space-md rounded-xl shadow-md flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total Active Members</span>
+<span class="font-mono-metric text-mono-metric text-on-surface mt-1 tracking-tight">342</span>
+</div>
+<div class="w-11 h-11 rounded-lg bg-primary/10 flex items-center justify-center text-primary shadow-[0_0_16px_rgba(16,185,129,0.2)]">
+<span class="material-symbols-outlined text-2xl">fitness_center</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between pt-2 bg-surface-container-low/40 rounded-lg">
+<span class="inline-flex items-center gap-1 text-primary font-label-sm text-label-sm px-2 py-0.5 rounded-full bg-primary/10">
+<span class="material-symbols-outlined text-xs">trending_up</span>
+          +12 this month
+        </span>
+<span class="font-body-sm text-body-sm text-on-surface-variant font-medium">94% renewal rate</span>
+</div>
+</div>
+<!-- Stat 2: Today's Check-ins -->
+<div class="bg-surface-container-low p-space-md rounded-xl shadow-md flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Today Check-ins</span>
+<span class="flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-secondary/15 text-secondary font-label-sm text-[10px] uppercase font-bold tracking-tight">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-ping"></span> Live
+            </span>
+</div>
+<span class="font-mono-metric text-mono-metric text-on-surface mt-1 tracking-tight">68</span>
+</div>
+<div class="w-11 h-11 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary shadow-[0_0_16px_rgba(76,215,246,0.2)]">
+<span class="material-symbols-outlined text-2xl">qr_code_scanner</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm pt-2 truncate">
+<span class="material-symbols-outlined text-secondary text-sm">schedule</span>
+<span class="truncate">Peak: 6:00 PM – 8:30 PM (est. 110+)</span>
+</div>
+</div>
+<!-- Stat 3: Monthly Collections -->
+<div class="bg-surface-container-low p-space-md rounded-xl shadow-md flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Monthly Collections</span>
+<span class="font-mono-metric text-mono-metric text-on-surface mt-1 tracking-tight">₹2,48,500</span>
+</div>
+<div class="w-11 h-11 rounded-lg bg-primary/10 flex items-center justify-center text-primary shadow-[0_0_16px_rgba(16,185,129,0.2)]">
+<span class="material-symbols-outlined text-2xl">payments</span>
+</div>
+</div>
+<div class="mt-space-sm flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-primary font-bold">82% of target</span>
+<span class="text-on-surface-variant font-normal">₹3,00,000</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-gradient-to-r from-secondary to-primary rounded-full transition-all duration-700" style="width: 82%;"></div>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant">₹51,500 needed to hit facility record</span>
+</div>
+</div>
+<!-- Stat 4: Pending Dues -->
+<div class="bg-surface-container-low p-space-md rounded-xl shadow-md flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container transition-all">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Pending Dues</span>
+<span class="font-mono-metric text-mono-metric text-error mt-1 tracking-tight">₹38,000</span>
+</div>
+<div class="w-11 h-11 rounded-lg bg-error-container/20 flex items-center justify-center text-error shadow-[0_0_16px_rgba(255,180,171,0.15)]">
+<span class="material-symbols-outlined text-2xl">pending_actions</span>
+</div>
+</div>
+<div class="mt-space-md flex items-center justify-between pt-2">
+<div class="flex items-center gap-1 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-error text-xs">warning</span>
+<span>14 members</span>
+</div>
+<button class="font-label-sm text-label-sm text-secondary hover:text-on-surface transition-colors flex items-center gap-0.5">
+<span>WhatsApp Notice</span>
+<span class="material-symbols-outlined text-xs">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Section 2: Quick Action Tactical Bar -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm p-space-md rounded-xl bg-surface-container-low shadow-sm">
+<div class="flex items-center gap-space-sm flex-wrap">
+<!-- Primary Kinetic Action -->
+<button class="flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-md text-label-md font-extrabold shadow-[0_0_16px_rgba(78,222,163,0.35)] transition-all active:translate-y-0.5">
+<span class="material-symbols-outlined text-base">person_add</span>
+<span>+ New Member</span>
+</button>
+<!-- Fast Check-in Action -->
+<button class="flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-surface-container-high hover:bg-secondary-container text-secondary hover:text-on-secondary-container font-label-md text-label-md font-bold transition-all active:translate-y-0.5">
+<span class="material-symbols-outlined text-base">bolt</span>
+<span>⚡ Fast Check-In</span>
+</button>
+<!-- Record Fee Action -->
+<button class="flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-primary font-label-md text-label-md font-bold transition-all active:translate-y-0.5">
+<span class="material-symbols-outlined text-base">receipt</span>
+<span>₹ Record Fee</span>
+</button>
+<!-- Expiring Soon Action with vibrant pill -->
+<button class="flex items-center gap-2 px-space-md py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface font-label-md text-label-md transition-all active:translate-y-0.5">
+<span class="material-symbols-outlined text-base text-tertiary">notifications_active</span>
+<span>Expiring Soon</span>
+<span class="px-1.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-[11px] font-bold">14</span>
+</button>
+</div>
+<!-- Secondary Utilities -->
+<div class="flex items-center gap-space-sm flex-wrap">
+<!-- Floor Status Capsule -->
+<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="text-on-surface font-medium">Floor Capacity:</span>
+<span class="text-primary font-bold">42% (Normal)</span>
+</div>
+<!-- Quick Locker Allotment -->
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-sm text-label-sm transition-colors">
+<span class="material-symbols-outlined text-base text-secondary">lock</span>
+<span>Lockers</span>
+</button>
+<!-- Print Day Report -->
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors" title="Export Daily Summary">
+<span class="material-symbols-outlined text-base">print</span>
+<span>Print Day Log</span>
+</button>
+</div>
+</div>
+<!-- Section 3: Main Dashboard Grid (Split 65% / 35%) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- LEFT COLUMN: Real-Time Check-In Log (Cols: 8 / 12) -->
+<div class="xl:col-span-8 flex flex-col gap-space-md bg-surface-container-low p-space-lg rounded-xl shadow-md">
+<!-- Card Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md pb-space-sm">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h2 class="font-headline-md text-headline-md text-on-surface">Real-Time Check-in Log</h2>
+<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm">Live</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">68 check-ins recorded since 5:30 AM IST</p>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<div class="relative min-w-[200px]">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-base">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 bg-surface-container text-on-surface placeholder:text-on-surface-variant/50 font-body-sm text-body-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-secondary transition-all" placeholder="Filter check-ins..." type="text"/>
+</div>
+<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container font-label-sm text-label-sm text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="text-on-surface">Auto-refresh ON</span>
+</div>
+</div>
+</div>
+<!-- Enterprise Data Table -->
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider h-10">
+<th class="px-space-md rounded-l-lg">Member</th>
+<th class="px-space-sm">Member ID</th>
+<th class="px-space-sm">Check-In</th>
+<th class="px-space-sm">Enrolled Plan</th>
+<th class="px-space-sm text-center">Status</th>
+<th class="px-space-md text-right rounded-r-lg">Quick Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-highest/20 font-body-sm text-body-sm">
+<!-- Row 1: Vikramaditya -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Athletic Indian male in early 30s with trimmed beard wearing dark gym sleeveless top in high-tech training facility" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB-MhxQrlIIpH9TTWgA4lDm-9Lejqfp0BJsLmaFnAxAziX0M7_kltxpw00XiNfQzPWMQgOtNMeFwpUf2cuLhVLG3R1ZIu80EHqvKXUv24Y2ZrHQ6myi64OFDUGZ_PkfrypLxQxsMBmB5ZQB4jYOVMSrObg_QUaEBRsE5wCiL9C-rmYqYwkdduRUDmU5NJEODA91ECcjY1d6zoDhvb6m1L7uAudb2GUKZN3xXycURw4A8P7boOL_Eiell-3EKAwvzaS1FthlA3DldyE"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-primary transition-colors truncate">Vikramaditya Roy</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 98451 22910</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0089</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">08:42 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">Annual Elite (Weights + CrossFit)</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                  Active
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Locker: #L-18">
+<span class="material-symbols-outlined text-sm">badge</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 2: Ananya -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Dynamic fitness coach female with ponytail wearing black sportswear in modern gym lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDc5Y-7wdzok7KG5YLzIw8RO-cS1iO4p9SPFMpsYyM180D4GgR_sgoolQZEO6Ok-OxZO3ZfJG-hrRxkJhQ0eW4FjFllSAmcRA34O-_dN7AfpotIGNpITisl2VIFBF11mfzKLPPvP05t50rtLyLjLlpuzzhMHRwFBZrlGQM9ddbxkAGpo4Bh6X5pi6in40eSEIRshneQavJhq6S_QSsnmuYhmCZPY4Bx5X8g-u9WSnDJ28NzDzAHCvrWrPE_BtBPb9IwhGMDnTGwUSE"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-primary transition-colors truncate">Ananya Deshmukh</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 97312 88419</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0142</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">08:35 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">6-Month Strength &amp; Conditioning</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                  Active
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Locker: #L-04">
+<span class="material-symbols-outlined text-sm">badge</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 3: Karan -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Confident athletic man in late 20s smiling with gym towel around neck in high contrast gym environment" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbEDJLlBSch7DgUI5pFhWtJ8CxZ0ZDiO6krHiz4saeuNI-7z9kqPZyfI4Pq4Vi3ZBGza8im11aYdMfO7zkm1unw-9RP34jLV1193l6qmNVaRWYFpBDzsBEVsmnVgnzRIggwh9wMEz5tc91dWdrAY1Q_E9lXhGPSnJvmTzbNf6X1D9JZ4_otG4nUpQgGtV9rZXehf5f6jfq7aZ7151YykaDkrl-xxU-CCIe9XFw81X_9Ko4rKhZ8oausLjm-FkRhgzDoPjFwWa_Khs"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-primary transition-colors truncate">Karan Malhotra</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 98200 44102</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0210</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">08:19 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">Quarterly Cardio + Steam</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                  Active
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Locker: Unassigned">
+<span class="material-symbols-outlined text-sm">badge</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 4: Ritu -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Athletic woman smiling during workout session in fitness club with barbell background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvHl2h_geksbLlqP9wIxQtQmgp-QruRg2ekJCqrZnNCA3LxJL_kXiuqR30jFxd7Oh9qwiJZrG1CrCTQbaAUuWej23MNCr4Q_wLX0aOBXhzTgRJZRF7G9Ud4PC6q0syFDKemeYAflhm1RWxyemDG70Vm530RNkQ8xot_3wgehNsrzv_k333NsqTqMIEMq1F-AMqbnO1qvfgU12f74cbbj0yM2RN0i-cSz8I29G5bfDW6pypMOtrCN2mp2WSD2C3D9Gon06nNzTOZNk"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-primary transition-colors truncate">Ritu Sengupta</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 99160 55219</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0034</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">07:55 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">Annual Personal Training VIP</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                  Active
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Locker: VIP-02">
+<span class="material-symbols-outlined text-sm">badge</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 5: Devendra (Dues Alert) -->
+<tr class="hover:bg-surface-container transition-colors group bg-error-container/5">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Senior Indian gentleman in sportswear looking focused inside elite athletic club gym floor" src="https://lh3.googleusercontent.com/aida-public/AB6AXuClqwmQ9HGStLERCOASra2-Tceh7W78pKo_N8KdZ7KlbNYYNvwWc2jQ9cPf0CtSblNhbLy1RIkQ2z6tDZjodjV3En8cliYB1ml0mtz-26a7ixEnqLopS6vz0e5ZYm6RASEHWMIhXNVSP9xAzT17TsmeLXDc8VV494gg3fzjdGYjRfViMtBeYj2bITEHow5_pVJoXht7iUTzR1fQCXCmo-d-tLg-q1-aBcGARI4crBsWyZfFOnMBM35cKdZ8c_qVtvqdxk8n6sLUFnc"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-error transition-colors truncate">Devendra Joshi</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 94481 12903</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0305</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">07:40 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">Monthly Basic Gym Pass</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-error-container/30 text-error font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></span>
+                  Dues: ₹1,500
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="px-2 py-1 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-sm text-[11px] font-bold transition-colors">
+                    Collect ₹
+                  </button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 6: Pooja Hegde -->
+<tr class="hover:bg-surface-container transition-colors group">
+<td class="px-space-md py-3.5">
+<div class="flex items-center gap-space-sm">
+<img class="w-9 h-9 rounded-full object-cover shadow-sm" data-alt="Indian female athlete drinking water with modern stainless bottle in contemporary fitness setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkD4wwdv8OllMjJBkDV9hfnlY2yBaWNEbVL1wvwso8-MbKtY4MK5fvPYfYAC4729BJhdgYZDFmEpNrWiBBZI1Vvl5coAEkskgYgfBN1r0eqQ_wOd-y3fks0iM6JkfIGegmYQ0PuMrwD1ImTPxE6x-_at4cGNwxLnxv4MV20UvdmY6XrhMfbRq8ne8tv_Rbtbnumnf3PmIyJvrHM2PulPHflt1LcdSUpgjXMjD4lNiOeuKYusacij6H5KqdaXoPcmnH-Dgn_KEy0uk"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md font-bold text-on-surface group-hover:text-primary transition-colors truncate">Pooja Hegde</span>
+<span class="font-body-sm text-[12px] text-on-surface-variant truncate">+91 96112 30981</span>
+</div>
+</div>
+</td>
+<td class="px-space-sm py-3.5 font-label-sm text-label-sm text-secondary font-mono tracking-wider">IFF-0177</td>
+<td class="px-space-sm py-3.5 text-on-surface font-medium">07:15 AM</td>
+<td class="px-space-sm py-3.5 text-on-surface-variant truncate max-w-[170px]">Annual Elite</td>
+<td class="px-space-sm py-3.5 text-center">
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                  Active
+                </span>
+</td>
+<td class="px-space-md py-3.5 text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface-variant hover:text-on-surface transition-colors" title="Locker: #L-31">
+<span class="material-symbols-outlined text-sm">badge</span>
+</button>
+<button class="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-on-surface-variant font-label-sm text-[11px] transition-colors">
+                    Check-Out
+                  </button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer & Pagination -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-sm text-on-surface-variant font-body-sm text-body-sm">
+<span>Showing <strong>6</strong> of <strong>68</strong> active check-ins</span>
+<div class="flex items-center gap-space-sm">
+<div class="flex items-center gap-1">
+<button class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high disabled:opacity-30 text-on-surface" disabled="">
+<span class="material-symbols-outlined text-sm">chevron_left</span>
+</button>
+<span class="px-2.5 py-1 rounded-md bg-surface-container text-on-surface font-label-sm text-label-sm font-bold">1</span>
+<button class="px-2.5 py-1 rounded-md hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">2</button>
+<button class="px-2.5 py-1 rounded-md hover:bg-surface-container text-on-surface-variant font-label-sm text-label-sm">3</button>
+<button class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface">
+<span class="material-symbols-outlined text-sm">chevron_right</span>
+</button>
+</div>
+<button class="flex items-center gap-1 text-primary hover:text-on-surface font-label-md text-label-md transition-colors font-semibold">
+<span>View Full Attendance Log</span>
+<span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: Stacked Tactical Panels (Cols: 4 / 12) -->
+<div class="xl:col-span-4 flex flex-col gap-space-lg">
+<!-- Card 1: Memberships Expiring Within 7 Days -->
+<div class="bg-surface-container-low p-space-lg rounded-xl shadow-md flex flex-col gap-space-md relative overflow-hidden">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary text-xl">event_upcoming</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-bold">Expiring in 7 Days</h2>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container/30 text-error font-label-sm text-label-sm font-bold">
+            14 Members
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant -mt-2">
+          Prioritize personal renewals to preserve the 94% retention threshold.
+        </p>
+<!-- Expiring List Items -->
+<div class="flex flex-col gap-2.5">
+<!-- Member 1: Siddharth -->
+<div class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold truncate">Siddharth Verma</span>
+<span class="px-1.5 py-0.2 rounded bg-error-container text-on-error-container font-label-sm text-[10px] uppercase font-bold">Tomorrow</span>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">+91 98860 11420 • Quarterly Gym</span>
+</div>
+<button class="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-sm text-label-sm font-bold shadow-sm whitespace-nowrap transition-transform active:scale-95">
+              Renew Plan
+            </button>
+</div>
+<!-- Member 2: Meera -->
+<div class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold truncate">Meera Nambiar</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-secondary font-label-sm text-[10px] uppercase font-bold">In 3 Days</span>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">+91 97401 55392 • 6M Yoga + Gym</span>
+</div>
+<button class="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-sm text-label-sm font-bold shadow-sm whitespace-nowrap transition-transform active:scale-95">
+              Renew Plan
+            </button>
+</div>
+<!-- Member 3: Arjun -->
+<div class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold truncate">Arjun Singhania</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-tertiary font-label-sm text-[10px] uppercase font-bold">In 5 Days</span>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">+91 99002 88401 • Annual Elite</span>
+</div>
+<button class="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-sm text-label-sm font-bold shadow-sm whitespace-nowrap transition-transform active:scale-95">
+              Renew Plan
+            </button>
+</div>
+<!-- Member 4: Tanvi -->
+<div class="p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-bold truncate">Tanvi Kulkarni</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] uppercase font-bold">In 6 Days</span>
+</div>
+<span class="font-body-sm text-[11px] text-on-surface-variant truncate">+91 98450 77123 • Monthly Cardio</span>
+</div>
+<button class="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-surface-container-lowest font-label-sm text-label-sm font-bold shadow-sm whitespace-nowrap transition-transform active:scale-95">
+              Renew Plan
+            </button>
+</div>
+</div>
+<button class="w-full py-2.5 px-space-md rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-all shadow-sm">
+<span class="material-symbols-outlined text-primary text-base">chat</span>
+<span>Send Bulk WhatsApp Reminders (14)</span>
+</button>
+</div>
+<!-- Card 2: Payment Method Breakdown (November 2026) -->
+<div class="bg-surface-container-low p-space-lg rounded-xl shadow-md flex flex-col gap-space-md">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Payment Breakdown</span>
+<span class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">₹2,48,500</span>
+</div>
+<span class="px-2 py-0.5 rounded-md bg-surface-container font-label-sm text-label-sm text-secondary font-medium">Nov 2026</span>
+</div>
+<!-- Glowing Multi-segment Progress Bar -->
+<div class="flex flex-col gap-2">
+<div class="w-full h-3 rounded-full bg-surface-container-highest flex overflow-hidden p-0.5 gap-0.5">
+<div class="h-full bg-primary rounded-l-full shadow-[0_0_12px_rgba(78,222,163,0.5)] transition-all" style="width: 65%;" title="UPI: 65%"></div>
+<div class="h-full bg-secondary shadow-[0_0_12px_rgba(76,215,246,0.5)] transition-all" style="width: 22%;" title="Cash: 22%"></div>
+<div class="h-full bg-tertiary-container rounded-r-full shadow-[0_0_12px_rgba(113,161,255,0.5)] transition-all" style="width: 13%;" title="Card / POS: 13%"></div>
+</div>
+<!-- Legend Bar -->
+<div class="flex items-center justify-between font-label-sm text-[11px] text-on-surface-variant">
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>
+<span>UPI (65%)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary"></span>
+<span>Cash (22%)</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-tertiary-container"></span>
+<span>POS Card (13%)</span>
+</div>
+</div>
+</div>
+<!-- Detailed Breakdown List -->
+<div class="flex flex-col divide-y divide-surface-container-highest/20 font-body-sm text-body-sm pt-2">
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-base">qr_code_2</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">UPI Auto-Collect</span>
+<span class="text-[11px] text-on-surface-variant">182 transactions</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-label-md text-label-md font-bold text-on-surface block">₹1,61,525</span>
+<span class="text-[10px] text-primary uppercase font-bold">Instant Credit</span>
+</div>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-base">payments</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">Cash at Counter</span>
+<span class="text-[11px] text-on-surface-variant">48 receipts</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-label-md text-label-md font-bold text-on-surface block">₹54,670</span>
+<span class="text-[10px] text-on-surface-variant uppercase font-medium">Vault Verified</span>
+</div>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-tertiary-container text-base">credit_card</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface font-semibold">PineLabs POS Terminal</span>
+<span class="text-[11px] text-on-surface-variant">26 swipes</span>
+</div>
+</div>
+<div class="text-right">
+<span class="font-label-md text-label-md font-bold text-on-surface block">₹32,305</span>
+<span class="text-[10px] text-secondary uppercase font-medium">T+1 Batch</span>
+</div>
+</div>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container flex items-center gap-2 text-on-surface-variant font-body-sm text-[11px]">
+<span class="material-symbols-outlined text-primary text-base">verified</span>
+<span>All UPI settlements auto-cleared at 06:00 AM IST. Next bank cycle at 18:00.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple micro-interactions: Interactive Check-out visual trigger
+  document.querySelectorAll('button').forEach(btn => {
+    if (btn.innerText.trim() === 'Check-Out') {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        this.innerText = 'Checked-out';
+        this.classList.remove('bg-surface-container-high', 'hover:bg-error-container');
+        this.classList.add('bg-surface-container-highest', 'text-on-surface-variant', 'opacity-60', 'cursor-not-allowed');
+        this.disabled = true;
+      });
+    }
+  });
+</script></main></div></body></html>

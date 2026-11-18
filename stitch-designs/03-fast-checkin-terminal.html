@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-background": "#dae2fd", "on-error-container": "#ffdad6", "inverse-on-surface": "#283044", "tertiary-fixed-dim": "#adc6ff", "secondary-fixed-dim": "#4cd7f6", "on-tertiary": "#002e6a", "tertiary-fixed": "#d8e2ff", "surface-container-high": "#222a3d", "surface-container-low": "#131b2e", "secondary-container": "#03b5d3", "surface-container-lowest": "#060e20", "on-surface": "#dae2fd", "inverse-primary": "#006c49", "error": "#ffb4ab", "surface-bright": "#31394d", "on-primary-fixed-variant": "#005236", "on-secondary-fixed": "#001f26", "outline": "#86948a", "on-primary-container": "#00422b", "on-secondary-container": "#00424e", "secondary-fixed": "#acedff", "surface-dim": "#0b1326", "background": "#0b1326", "on-secondary": "#003640", "error-container": "#93000a", "on-tertiary-fixed": "#001a42", "primary": "#4edea3", "surface-variant": "#2d3449", "on-surface-variant": "#bbcabf", "on-primary": "#003824", "tertiary": "#adc6ff", "surface-container": "#171f33", "primary-fixed-dim": "#4edea3", "on-tertiary-fixed-variant": "#004395", "outline-variant": "#3c4a42", "primary-fixed": "#6ffbbe", "on-primary-fixed": "#002113", "inverse-surface": "#dae2fd", "on-tertiary-container": "#00367a", "surface-container-highest": "#2d3449", "surface-tint": "#4edea3", "on-secondary-fixed-variant": "#004e5c", "on-error": "#690005", "surface": "#0b1326", "primary-container": "#10b981", "secondary": "#4cd7f6", "tertiary-container": "#71a1ff" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xs": "0.25rem", "space-xl": "2rem", "margin": "2rem", "gutter-mobile": "0.75rem", "space-lg": "1.5rem", "gutter": "1.5rem", "space-sm": "0.5rem", "space-md": "1rem", "margin-mobile": "1rem" }, "fontFamily": { "body-sm": ["Plus Jakarta Sans"], "headline-lg": ["Plus Jakarta Sans"], "display-lg": ["Plus Jakarta Sans"], "body-lg": ["Plus Jakarta Sans"], "body-md": ["Plus Jakarta Sans"], "headline-xl-mobile": ["Plus Jakarta Sans"], "label-md": ["Plus Jakarta Sans"], "label-sm": ["Plus Jakarta Sans"], "headline-md": ["Plus Jakarta Sans"], "headline-xl": ["Plus Jakarta Sans"], "display-lg-mobile": ["Plus Jakarta Sans"], "mono-metric": ["Plus Jakarta Sans"], "headline-sm": ["Plus Jakarta Sans"] }, "fontSize": { "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }], "display-lg": ["40px", { "lineHeight": "48px", "fontWeight": "800" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "headline-xl-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "700" }], "label-md": ["13px", { "lineHeight": "18px", "fontWeight": "600" }], "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "700" }], "headline-md": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "headline-xl": ["32px", { "lineHeight": "40px", "fontWeight": "700" }], "display-lg-mobile": ["30px", { "lineHeight": "36px", "fontWeight": "800" }], "mono-metric": ["28px", { "lineHeight": "32px", "fontWeight": "800" }], "headline-sm": ["16px", { "lineHeight": "24px", "fontWeight": "600" }] } } } }</script></head><body class="bg-background font-body-md text-on-surface"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest z-50 flex flex-col justify-between py-space-md"><div class="flex flex-col gap-space-md"><div class="px-space-md flex items-center gap-space-sm"><div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center"><span class="material-symbols-outlined text-primary text-[22px]">fitness_center</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface">IRON FORGE</span><span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Terminal Ops v3.4</span></div></div><div class="px-space-md py-space-xs"><div class="bg-surface-container-low rounded-lg p-space-sm flex flex-col gap-space-xs"><div class="flex items-center justify-between"><span class="font-label-sm text-label-sm uppercase text-on-surface-variant">Turnstiles</span><span class="flex items-center gap-1.5 font-label-sm text-label-sm text-primary"><span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>Online</span></div><span class="font-body-sm text-body-sm text-on-surface font-semibold">Gates A1, A2 &amp; Turnstile 01</span></div></div><nav class="flex flex-col gap-1 px-space-sm" data-active-classes="bg-surface-container-high text-primary font-bold"><a aria-current="page" class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg transition-all bg-surface-container-high text-primary font-bold" data-path="check-in-terminal" href="#"><span class="material-symbols-outlined text-[20px]">badge</span>Check-In Terminal</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="add-member" href="#"><span class="material-symbols-outlined text-[20px]">person_add</span>Add Member</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="billing-terminal" href="#"><span class="material-symbols-outlined text-[20px]">point_of_sale</span>Billing &amp; POS</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="live-telemetry" href="#"><span class="material-symbols-outlined text-[20px]">sensors</span>Gate Telemetry</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="locker-management" href="#"><span class="material-symbols-outlined text-[20px]">lock</span>Locker Allocation</a><a class="flex items-center gap-space-sm px-space-sm py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all" data-path="daily-roster" href="#"><span class="material-symbols-outlined text-[20px]">event_available</span>Class Attendance</a></nav></div><div class="px-space-md flex flex-col gap-space-xs"><div class="bg-surface-container-low rounded-lg p-space-sm"><div class="flex items-center justify-between mb-1"><span class="font-label-sm text-label-sm text-outline uppercase">Shift Volume</span><span class="font-label-sm text-label-sm text-primary font-bold">412 Active</span></div><div class="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden"><div class="bg-primary h-full rounded-full w-[68%]"></div></div></div><div class="flex items-center justify-between pt-space-xs"><span class="font-label-sm text-label-sm text-outline">Floor Cap: 82%</span><span class="font-label-sm text-label-sm text-secondary">68/120 Eq. Lockers</span></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-low/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-gutter"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs bg-surface-container-high px-space-sm py-1.5 rounded-lg"><span class="material-symbols-outlined text-secondary text-[18px]">terminal</span><span class="font-label-md text-label-md font-semibold text-on-surface">Front Desk Terminal #01</span><span class="font-label-sm text-label-sm text-outline">(Operator: Rahul S.)</span></div><nav class="hidden xl:flex items-center gap-1" data-active-classes="bg-primary-container text-on-primary-container font-bold rounded-lg"><a aria-current="page" class="px-space-sm py-1 transition-colors bg-primary-container text-on-primary-container font-bold rounded-lg" data-path="check-in-terminal" href="#">Check-In</a><a class="px-space-sm py-1 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-path="add-member" href="#">Add Member</a><a class="px-space-sm py-1 font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-path="billing-terminal" href="#">Billing</a></nav></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 bg-surface-container-high rounded-full"><span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface font-semibold tracking-wide uppercase">Live Turnstile Telemetry</span></div><div class="hidden sm:flex items-center gap-space-sm bg-surface-container-lowest px-space-sm py-1.5 rounded-lg"><span class="font-label-sm text-label-sm text-outline uppercase">SYS PING</span><span class="font-label-sm text-label-sm text-primary font-bold">14ms</span><span class="w-1 h-3 bg-surface-container-highest rounded-full"></span><span class="font-label-md text-label-md text-on-surface font-bold">14:28:45</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="w-full px-space-gutter pt-16 bg-background min-h-screen"><div class="flex flex-col w-full gap-space-lg pb-12">
+<!-- OPERATIONAL SUB-HEADER & QUICK CONTROLS BAR -->
+<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md bg-surface-container-low p-space-md rounded-xl shadow-md">
+<div class="flex flex-wrap items-center gap-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Terminal Session</span>
+<span class="text-on-surface-variant font-bold text-body-sm">#FDT-01-IND</span>
+</div>
+<div class="flex items-center gap-2 bg-surface-container px-3 py-1 rounded-full">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+</span>
+<span class="font-label-sm text-label-sm text-primary uppercase font-bold tracking-wider">Gate 01 &amp; Turnstile Array Synced</span>
+</div>
+<div class="hidden sm:flex items-center gap-1.5 text-outline font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">flash_on</span>
+<span>Laser RFID Scanner: <span class="text-secondary font-semibold">Online &amp; Armed</span></span>
+</div>
+</div>
+<!-- Mode Switcher Segmented Control -->
+<div class="flex items-center bg-surface-container-lowest p-1 rounded-lg gap-1 self-start lg:self-auto">
+<button class="flex items-center gap-2 px-3 py-1.5 rounded bg-primary-container text-on-primary-container font-label-md text-label-md font-bold transition-all shadow-sm">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+<span>Check-In</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-on-primary-container/20 text-on-primary-container font-mono">F1</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-1.5 rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[18px]">person_add</span>
+<span>Add Member</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-surface-container-highest text-outline font-mono">F2</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-1.5 rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all">
+<span class="material-symbols-outlined text-[18px]">payments</span>
+<span>Billing POS</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] bg-surface-container-highest text-outline font-mono">F3</span>
+</button>
+</div>
+</div>
+<!-- GIANT SCANNER & SEARCH RADAR BAR -->
+<div class="flex flex-col gap-space-sm">
+<div class="relative bg-surface-container p-space-md rounded-xl shadow-lg flex flex-col md:flex-row items-stretch md:items-center justify-between gap-space-md">
+<div class="relative flex-1 flex items-center">
+<div class="absolute left-4 flex items-center gap-2 pointer-events-none text-primary">
+<span class="material-symbols-outlined text-[26px]">qr_code_scanner</span>
+</div>
+<input class="w-full pl-14 pr-28 py-3.5 bg-surface-container-lowest text-on-surface rounded-lg font-headline-sm text-headline-sm focus:outline-none focus:bg-surface-container-high transition-all" id="fastScanInput" placeholder="Type Member ID, Phone number, or Name (Press / or scan barcode)..." type="text" value="IFF-00214"/>
+<div class="absolute right-3 flex items-center gap-2">
+<button class="w-7 h-7 rounded flex items-center justify-center text-outline hover:text-on-surface hover:bg-surface-container-highest transition-colors" title="Clear search">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+<span class="px-2 py-1 rounded bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-mono text-outline">/</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap sm:flex-nowrap">
+<div class="flex items-center gap-2 px-3 py-2 bg-surface-container-low rounded-lg">
+<span class="material-symbols-outlined text-secondary text-[20px] animate-pulse">contactless</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-bold">NFC &amp; Scanner Armed</span>
+<span class="text-[11px] text-outline leading-none">Auto-triggers on badge swipe</span>
+</div>
+</div>
+<button class="px-4 py-3 bg-secondary-container hover:bg-secondary text-on-secondary-container hover:text-on-secondary rounded-lg font-label-md text-label-md font-bold flex items-center gap-2 transition-all">
+<span class="material-symbols-outlined text-[18px]">search</span>
+<span>Lookup</span>
+</button>
+</div>
+</div>
+<!-- Quick Filtering Filter Pills -->
+<div class="flex items-center justify-between px-space-xs flex-wrap gap-2">
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Fast Filters:</span>
+<button class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label-sm text-label-sm font-bold shadow-sm">All Athletic Pools</button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm transition-colors">VIP / Tier-1 Only</button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm flex items-center gap-1.5 transition-colors">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+<span>Dues Pending (4)</span>
+</button>
+<button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm transition-colors">Expiring &lt;7 Days (12)</button>
+</div>
+<div class="flex items-center gap-3 text-outline font-label-sm text-label-sm">
+<span class="flex items-center gap-1"><kbd class="bg-surface-container-low px-1.5 py-0.5 rounded text-[10px]">ENTER</kbd> Quick-Grant</span>
+<span class="flex items-center gap-1"><kbd class="bg-surface-container-low px-1.5 py-0.5 rounded text-[10px]">ESC</kbd> Reset</span>
+<span class="flex items-center gap-1"><kbd class="bg-surface-container-low px-1.5 py-0.5 rounded text-[10px]">ALT+L</kbd> Locker</span>
+</div>
+</div>
+</div>
+<!-- MAIN OPERATIONAL WORKSPACE: PRIMARY VERIFICATION & POLICY CARD -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg">
+<!-- LEFT & CENTER (8 Cols): PRIMARY ATHLETE VERIFICATION HERO POD -->
+<div class="xl:col-span-8 flex flex-col gap-space-md">
+<!-- Verified Card Container -->
+<div class="bg-surface-container rounded-xl p-space-lg shadow-xl relative overflow-hidden flex flex-col justify-between">
+<!-- Status Watermark & Overline -->
+<div class="flex items-center justify-between pb-space-sm">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold uppercase tracking-wider flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+              Verified Active Pass
+            </span>
+<span class="font-label-sm text-label-sm text-outline">Scanned via NFC Terminal Reader</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-outline">Verification Score:</span>
+<span class="font-label-sm text-label-sm text-primary font-bold">100% Match</span>
+</div>
+</div>
+<!-- 3-Column Athlete Breakdown -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-space-lg py-space-sm items-center">
+<!-- Athlete Identity & Headshot -->
+<div class="md:col-span-4 flex items-center md:items-start gap-space-md">
+<div class="relative shrink-0">
+<img class="w-24 h-24 rounded-xl object-cover shadow-lg" data-alt="High contrast studio headshot portrait of an athletic Indian male in fitness attire with intense focused gaze and subtle warm rim lighting against a dark carbon textured gym background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD42xYbobJO5ieZ2x3LavY4Wxus_co14mD2QUSD--W5o0J4m00l9PQd9mLG4Yl0rIa4D-3uvcyVhJaMbGcK82dQMn49EVKLCsWmHGDw479rerGc8MqFHR72mRUed77v534nxs0lBgmjblg-2ktoJQ7FWFEWPRm_RoGVvMO-wDeGqkY0F4vkxMLim6Ja-9qwgm6OT6lJWrdgjkPmyolVP0LdcsJTlcJCw_gpxrtOpxXj-r3K5EVw-BKVSNM2Yx32YYm90OwIJCTKKLc"/>
+<div class="absolute -bottom-2 -right-1 bg-surface-container-lowest px-2 py-0.5 rounded-full shadow-md">
+<span class="material-symbols-outlined text-primary text-[16px] align-middle">verified</span>
+</div>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="px-2 py-0.5 bg-secondary/15 text-secondary font-label-sm text-label-sm rounded uppercase font-bold tracking-wider">PRO ATHLETE</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight truncate mt-1">Vikram Malhotra</h2>
+<span class="font-mono-metric text-headline-sm text-primary font-bold tracking-wider">IFF-00214</span>
+<div class="flex flex-col gap-0.5 mt-2">
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[15px] text-outline">call</span>
+<span>+91 98765 43210</span>
+</div>
+<div class="flex items-center gap-1.5 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[15px] text-outline">contact_emergency</span>
+<span class="truncate">Pooja (Wife) - 98201 11223</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Subscription & Facility Parameters -->
+<div class="md:col-span-4 flex flex-col gap-space-xs bg-surface-container-low p-space-md rounded-lg">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Plan Architecture</span>
+<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-primary-container text-on-primary-container">ACTIVE</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface">Annual VIP Elite Pass</span>
+<span class="font-label-sm text-label-sm text-secondary font-semibold mt-0.5">40 Days Left (Valid till 28 Dec 2026)</span>
+</div>
+<!-- Mini Progress bar for validity -->
+<div class="w-full bg-surface-container-highest rounded-full h-1.5 mt-1 overflow-hidden">
+<div class="bg-secondary h-full rounded-full w-[82%]"></div>
+</div>
+<div class="grid grid-cols-2 gap-2 pt-2 mt-1">
+<div class="flex flex-col">
+<span class="text-[11px] text-outline uppercase font-semibold">Assigned Locker</span>
+<span class="font-label-md text-label-md text-on-surface font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-secondary text-[16px]">lock</span>
+                  #42 (Executive)
+                </span>
+</div>
+<div class="flex flex-col">
+<span class="text-[11px] text-outline uppercase font-semibold">Dues Balance</span>
+<span class="font-label-md text-label-md text-primary font-bold">₹0 (Clear)</span>
+</div>
+</div>
+</div>
+<!-- Biometric & Biomechanical Check-In Telemetry -->
+<div class="md:col-span-4 flex flex-col gap-space-xs bg-surface-container-low p-space-md rounded-lg">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Historical Cadence</span>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Last Check-In</span>
+<span class="font-body-sm text-body-sm text-on-surface font-semibold">Yesterday 06:45 PM</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Home Facility</span>
+<span class="font-body-sm text-body-sm text-on-surface font-semibold">Indiranagar Hub</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Sessions this Cycle</span>
+<span class="font-body-sm text-body-sm text-primary font-bold">18 / 24 Days</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Primary Trainer</span>
+<span class="font-body-sm text-body-sm text-on-surface">Karan Mehra (S&amp;C)</span>
+</div>
+<!-- Mini Sparkline inline visual -->
+<div class="flex items-center justify-between pt-1">
+<span class="text-[11px] text-outline uppercase">Week Frequency</span>
+<div class="flex items-end gap-1 h-5">
+<span class="w-1.5 h-3 bg-primary rounded-xs"></span>
+<span class="w-1.5 h-4 bg-primary rounded-xs"></span>
+<span class="w-1.5 h-5 bg-primary rounded-xs"></span>
+<span class="w-1.5 h-2 bg-surface-container-highest rounded-xs"></span>
+<span class="w-1.5 h-5 bg-primary rounded-xs"></span>
+<span class="w-1.5 h-4 bg-primary rounded-xs"></span>
+<span class="w-1.5 h-5 bg-primary rounded-xs"></span>
+</div>
+</div>
+</div>
+</div>
+<!-- Access Verification Banner -->
+<div class="flex items-center justify-between bg-primary/10 p-3 rounded-lg my-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary text-[24px]">verified</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">Access Authorized • Clear for Immediate Turnstile Admission</span>
+<span class="text-[11px] text-on-surface-variant">No duplicate check-in registered in the last 14 hours. All safety waivers acknowledged.</span>
+</div>
+</div>
+<div class="hidden sm:flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Gate Target:</span>
+<span class="px-2 py-0.5 bg-surface-container-high rounded font-mono font-bold text-on-surface text-body-sm">TURNSTILE #01</span>
+</div>
+</div>
+<!-- KINETIC EXECUTION CTA SECTION -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-space-md pt-space-xs">
+<!-- Giant Kinetic Action Button -->
+<button class="flex-1 py-4 px-6 rounded-xl bg-primary hover:bg-primary-fixed-dim text-on-primary font-headline-md text-headline-md font-extrabold flex items-center justify-center gap-space-sm shadow-xl active:scale-[0.99] transition-all" id="grantAccessBtn">
+<span class="material-symbols-outlined text-[28px] animate-pulse">lock_open</span>
+<span>⚡ Check-In Member &amp; Trip Gate</span>
+<span class="px-2 py-1 rounded bg-on-primary/20 text-on-primary font-mono text-label-sm">[ENTER]</span>
+</button>
+<!-- Secondary Rapid Triggers -->
+<div class="flex items-center gap-space-xs shrink-0">
+<button class="h-14 px-4 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface flex flex-col items-center justify-center gap-1 transition-colors" title="Print Thermal Gate Pass">
+<span class="material-symbols-outlined text-[20px]">print</span>
+<span class="font-label-sm text-label-sm font-semibold">Print Pass</span>
+</button>
+<button class="h-14 px-4 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface flex flex-col items-center justify-center gap-1 transition-colors" title="Allocate Locker">
+<span class="material-symbols-outlined text-[20px]">key</span>
+<span class="font-label-sm text-label-sm font-semibold">Locker</span>
+</button>
+<button class="h-14 px-4 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface flex flex-col items-center justify-center gap-1 transition-colors" title="Full History Dossier">
+<span class="material-symbols-outlined text-[20px]">history_edu</span>
+<span class="font-label-sm text-label-sm font-semibold">Profile</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Quick Operational Metrics Row -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
+<div class="bg-surface-container p-space-md rounded-xl flex items-center justify-between shadow-sm">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase text-outline">Turnstile Gate 01 Cadence</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">1.8s avg</span>
+<span class="text-[11px] text-primary mt-0.5 font-semibold">Nominal Velocity</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[28px]">speed</span>
+</div>
+</div>
+<div class="bg-surface-container p-space-md rounded-xl flex items-center justify-between shadow-sm">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase text-outline">Front Desk Scan Accuracy</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">99.4%</span>
+<span class="text-[11px] text-secondary mt-0.5 font-semibold">2 Flags Handled Today</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[28px]">radar</span>
+</div>
+</div>
+<div class="bg-surface-container p-space-md rounded-xl flex items-center justify-between shadow-sm">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase text-outline">Floor Capacity Index</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">142 / 200</span>
+<span class="text-[11px] text-outline mt-0.5 font-semibold">Peak Window: 05:30 - 08:30 PM</span>
+</div>
+<div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[28px]">groups</span>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT (4 Cols): POLICY EXCEPTION / GRACE OVERRIDE & RAPID ACTIONS -->
+<div class="xl:col-span-4 flex flex-col gap-space-md">
+<!-- EXCEPTION SIMULATION CARD -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-xl flex flex-col gap-space-sm relative overflow-hidden">
+<!-- Header Flag -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-error-container text-on-error-container font-label-sm text-label-sm font-bold uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px]">warning</span>
+<span>Policy Exception Flag</span>
+</div>
+<span class="font-mono text-outline text-[12px]">QUEUE #02</span>
+</div>
+<!-- Member Exception Details -->
+<div class="flex items-center gap-space-md bg-surface-container-low p-space-sm rounded-lg mt-1">
+<img class="w-14 h-14 rounded-lg object-cover shadow-sm shrink-0" data-alt="Focused portrait photo of a 28 year old athletic male wearing gym compression shirt looking slightly concerned with ambient low key gym lighting and deep slate background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBbaqZnrb40cFiUd70Q5Kflx1_zO8MR3o2cQK5C6zMXRMG4haMzwIBQTMmpAq8nfbVViBIW4H3RsHKvCdmgQA6bpzyvy0Pk3KcK6lyE59saLFIcRWQILjFYOViIqwWSZJyJ-soak1btZzrH87y5eHqzJMrxQe82lynUr3zkdU14RH-BeZFC9uFHBpvDbZrdv9EGg5XzjuAAiUT7IpbyfmJZW1JVLJNpLYQXJTSd9WR3susDgt09xSSmo2dj6hujrZIgph8ftXaxrDg"/>
+<div class="flex flex-col min-w-0">
+<span class="font-headline-sm text-headline-sm font-bold text-on-surface truncate">Rohan Verma</span>
+<span class="font-mono text-[12px] text-error font-bold tracking-wider">IFF-00891</span>
+<span class="text-[11px] text-outline">+91 91234 56789</span>
+</div>
+</div>
+<!-- Issue Breakdown Box -->
+<div class="flex flex-col gap-2 bg-error/10 p-space-sm rounded-lg">
+<div class="flex items-center justify-between">
+<span class="text-body-sm font-body-sm font-bold text-error flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">cancel</span>
+              MEMBERSHIP EXPIRED
+            </span>
+<span class="text-[11px] font-bold text-error">4 Days Ago</span>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface">
+<span class="text-on-surface-variant">Locker Rental Arrears:</span>
+<span class="font-bold text-error">₹1,500 Outstanding</span>
+</div>
+<p class="text-[11px] text-on-surface-variant leading-tight">
+            Turnstile auto-gate blocked entry. Requires receptionist intervention or instant renewal processing.
+          </p>
+</div>
+<!-- Rapid Actions for Exception -->
+<div class="flex flex-col gap-2 pt-1">
+<button class="w-full py-2.5 px-3 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-error font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+<span>Authorize Emergency 1-Day Pass</span>
+</button>
+<button class="w-full py-2.5 px-3 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary font-label-md text-label-md font-bold flex items-center justify-center gap-2 transition-all shadow-md">
+<span class="material-symbols-outlined text-[18px]">currency_rupee</span>
+<span>Renew Plan &amp; Collect via UPI (₹18,500)</span>
+</button>
+</div>
+<div class="flex items-center gap-1 text-[11px] text-outline pt-1">
+<span class="material-symbols-outlined text-[14px]">info</span>
+<span>Supervisor approval logged for 24h grace window.</span>
+</div>
+</div>
+<!-- Quick Desk Notes & Equipment Checkout -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Desk Equipment Custody</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">14 Active Lent</span>
+</div>
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between bg-surface-container-low p-2 rounded-lg">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">fitness_center</span>
+<span class="font-body-sm text-body-sm text-on-surface">Dip Belt #04 • Weight Pin</span>
+</div>
+<span class="font-mono text-[11px] text-outline">With Vikram M.</span>
+</div>
+<div class="flex items-center justify-between bg-surface-container-low p-2 rounded-lg">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">shower</span>
+<span class="font-body-sm text-body-sm text-on-surface">Executive Locker Key #12</span>
+</div>
+<span class="font-mono text-[11px] text-outline">With Priya S.</span>
+</div>
+<button class="w-full py-1.5 rounded bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-label-sm font-semibold transition-colors mt-1">
+            + Log Equipment Checkout
+          </button>
+</div>
+</div>
+</div>
+</div>
+<!-- TODAY'S LIVE CHECK-IN AUDIT STREAM (HIGH DENSITY TABLE) -->
+<div class="bg-surface-container rounded-xl shadow-xl flex flex-col overflow-hidden">
+<!-- Table Header & Controls -->
+<div class="p-space-md bg-surface-container-low flex flex-col md:flex-row items-start md:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[22px]">list_alt</span>
+<h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">Today's Check-in Log</h3>
+</div>
+<div class="flex items-center gap-2 bg-surface-container px-2.5 py-1 rounded-full">
+<span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+<span class="font-label-sm text-label-sm font-bold text-on-surface">68 Active Today</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm w-full md:w-auto">
+<div class="relative flex-1 md:w-64">
+<input class="w-full pl-8 pr-3 py-1.5 bg-surface-container-lowest text-on-surface rounded text-body-sm focus:outline-none" placeholder="Search today's stream..." type="text"/>
+<span class="material-symbols-outlined absolute left-2 top-2 text-[16px] text-outline">search</span>
+</div>
+<button class="px-3 py-1.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface rounded font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+<span>Filter</span>
+</button>
+<button class="px-3 py-1.5 bg-surface-container-high hover:bg-surface-container-highest text-on-surface rounded font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Export CSV</span>
+</button>
+</div>
+</div>
+<!-- Scrollable Tactical Data Table -->
+<div class="overflow-x-auto w-full">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-lowest text-outline font-label-sm text-label-sm uppercase tracking-wider h-10">
+<th class="px-space-md py-2">Timestamp</th>
+<th class="px-space-md py-2">Member ID</th>
+<th class="px-space-md py-2">Athlete Name</th>
+<th class="px-space-md py-2">Plan Type</th>
+<th class="px-space-md py-2">Verification Method</th>
+<th class="px-space-md py-2">Gate / Operator</th>
+<th class="px-space-md py-2 text-right">Access Status</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-highest/20 font-body-sm text-body-sm text-on-surface">
+<!-- Row 1: Ready Candidate (Vikram) -->
+<tr class="hover:bg-surface-container-high/60 transition-colors bg-primary/5">
+<td class="px-space-md py-3 font-mono text-primary font-bold">14:28:12 (Just Now)</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-00214</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Vikram Malhotra</span>
+<span class="px-1.5 py-0.2 bg-secondary/15 text-secondary text-[10px] rounded font-bold">VIP</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">Annual VIP Pass</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-secondary font-semibold">
+<span class="material-symbols-outlined text-[16px]">contactless</span>
+                NFC Wristband
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Turnstile 01 • Desk #01</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+                Authorized
+              </span>
+</td>
+</tr>
+<!-- Row 2: Devendra J. (Override) -->
+<tr class="hover:bg-surface-container-high/60 transition-colors">
+<td class="px-space-md py-3 font-mono text-outline">14:21:40</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-00442</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Devendra Joshi</span>
+<span class="px-1.5 py-0.2 bg-surface-container-highest text-outline text-[10px] rounded">ATHLETE</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">Strength Pro Quarterly</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-tertiary-container font-semibold">
+<span class="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+                Staff Override (Rahul S.)
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Manual Desk Release</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary/20 text-tertiary font-label-sm text-label-sm font-bold">
+                Manual Override
+              </span>
+</td>
+</tr>
+<!-- Row 3: Pooja Hegde -->
+<tr class="hover:bg-surface-container-high/60 transition-colors">
+<td class="px-space-md py-3 font-mono text-outline">14:15:02</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-01109</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Pooja Hegde</span>
+<span class="px-1.5 py-0.2 bg-secondary/15 text-secondary text-[10px] rounded font-bold">VIP</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">CrossFit Unlimited</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-secondary font-semibold">
+<span class="material-symbols-outlined text-[16px]">smartphone</span>
+                Mobile Dynamic QR
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Turnstile 02 (Auto)</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">
+                Passed
+              </span>
+</td>
+</tr>
+<!-- Row 4: Arjun Singh -->
+<tr class="hover:bg-surface-container-high/60 transition-colors">
+<td class="px-space-md py-3 font-mono text-outline">14:02:18</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-00108</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Arjun Singh</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">Hyrox Team Pass</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-outline font-semibold">
+<span class="material-symbols-outlined text-[16px]">badge</span>
+                RFID Physical Card
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Turnstile 01 (Auto)</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">
+                Passed
+              </span>
+</td>
+</tr>
+<!-- Row 5: Tanvi Kulkarni -->
+<tr class="hover:bg-surface-container-high/60 transition-colors">
+<td class="px-space-md py-3 font-mono text-outline">13:54:49</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-02450</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Tanvi Kulkarni</span>
+<span class="px-1.5 py-0.2 bg-primary/10 text-primary text-[10px] rounded">OLYMPIC LIFT</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">Olympic Barbell Access</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-secondary font-semibold">
+<span class="material-symbols-outlined text-[16px]">contactless</span>
+                NFC Wristband
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Turnstile 01 (Auto)</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">
+                Passed
+              </span>
+</td>
+</tr>
+<!-- Row 6: Meera Nambiar -->
+<tr class="hover:bg-surface-container-high/60 transition-colors">
+<td class="px-space-md py-3 font-mono text-outline">13:48:11</td>
+<td class="px-space-md py-3 font-mono font-bold text-on-surface">IFF-00921</td>
+<td class="px-space-md py-3">
+<div class="flex items-center gap-2">
+<span class="font-bold text-on-surface">Meera Nambiar</span>
+</div>
+</td>
+<td class="px-space-md py-3 text-on-surface-variant">General Conditioning</td>
+<td class="px-space-md py-3">
+<span class="flex items-center gap-1.5 text-outline font-semibold">
+<span class="material-symbols-outlined text-[16px]">badge</span>
+                RFID Physical Card
+              </span>
+</td>
+<td class="px-space-md py-3 font-mono text-[12px] text-on-surface-variant">Turnstile 02 (Auto)</td>
+<td class="px-space-md py-3 text-right">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-label-sm font-bold">
+                Passed
+              </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Telemetry & Shift Stats Footer -->
+<div class="p-space-sm bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-space-sm text-outline font-label-sm text-label-sm">
+<div class="flex items-center gap-space-md">
+<span>Channel Breakdown:</span>
+<span class="text-on-surface"><b class="text-primary">58</b> RFID/Card</span>
+<span class="text-on-surface"><b class="text-secondary">7</b> Dynamic QR</span>
+<span class="text-on-surface"><b class="text-tertiary">3</b> Staff Overrides</span>
+</div>
+<div class="flex items-center gap-3">
+<span>Turnstile Feed Sync: <span class="text-primary font-semibold">Live (0.4s poll)</span></span>
+<button class="hover:text-on-surface transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">sync</span>
+<span>Refresh Buffer</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- KEYBOARD SHORTCUTS & DESK INTERACTIVITY SCRIPTS -->
+<script>
+  (function initTerminal() {
+    const scanInput = document.getElementById('fastScanInput');
+    const grantBtn = document.getElementById('grantAccessBtn');
+
+    // Auto-focus on load & keyboard shortcuts handler
+    if (scanInput) {
+      scanInput.focus();
+      scanInput.select();
+    }
+
+    document.addEventListener('keydown', function(e) {
+      // '/' key triggers focus on fast scan input
+      if (e.key === '/' && document.activeElement !== scanInput) {
+        e.preventDefault();
+        scanInput.focus();
+        scanInput.select();
+      }
+
+      // ENTER key triggers instant check in if input has value
+      if (e.key === 'Enter') {
+        if (grantBtn) {
+          triggerGateAction();
+        }
+      }
+
+      // ESC key clears input
+      if (e.key === 'Escape' && scanInput) {
+        scanInput.value = '';
+      }
+    });
+
+    if (grantBtn) {
+      grantBtn.addEventListener('click', triggerGateAction);
+    }
+
+    function triggerGateAction() {
+      if (!grantBtn) return;
+      const originalText = grantBtn.innerHTML;
+      grantBtn.innerHTML = `
+        <span class="material-symbols-outlined text-[28px] animate-spin">refresh</span>
+        <span>TRIPPING TURNSTILE GATE 01...</span>
+      `;
+      grantBtn.classList.remove('bg-primary');
+      grantBtn.classList.add('bg-secondary');
+
+      setTimeout(() => {
+        grantBtn.innerHTML = `
+          <span class="material-symbols-outlined text-[28px]">task_alt</span>
+          <span>GATE 01 RELEASED &bull; ATHLETE ENTERED</span>
+        `;
+        grantBtn.classList.remove('bg-secondary');
+        grantBtn.classList.add('bg-primary-container');
+        
+        setTimeout(() => {
+          grantBtn.innerHTML = originalText;
+          grantBtn.classList.remove('bg-primary-container');
+          grantBtn.classList.add('bg-primary');
+        }, 2200);
+      }, 700);
+    }
+  })();
+</script></main></div></body></html>

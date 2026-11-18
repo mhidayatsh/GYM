@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"surface-container":"#171f33","on-error-container":"#ffdad6","on-secondary-fixed-variant":"#004e5c","on-primary-fixed":"#002113","surface-container-highest":"#2d3449","tertiary-fixed":"#d8e2ff","on-background":"#dae2fd","on-secondary":"#003640","surface-dim":"#0b1326","secondary-container":"#03b5d3","on-primary":"#003824","on-tertiary-fixed-variant":"#004395","on-tertiary":"#002e6a","primary-container":"#10b981","error-container":"#93000a","tertiary":"#adc6ff","background":"#0b1326","inverse-primary":"#006c49","on-tertiary-fixed":"#001a42","on-secondary-container":"#00424e","surface":"#0b1326","on-primary-container":"#00422b","on-error":"#690005","on-primary-fixed-variant":"#005236","on-surface":"#dae2fd","surface-container-high":"#222a3d","secondary-fixed-dim":"#4cd7f6","primary-fixed":"#6ffbbe","surface-bright":"#31394d","primary":"#4edea3","on-tertiary-container":"#00367a","inverse-surface":"#dae2fd","secondary-fixed":"#acedff","on-surface-variant":"#bbcabf","on-secondary-fixed":"#001f26","surface-tint":"#4edea3","outline-variant":"#3c4a42","outline":"#86948a","surface-container-low":"#131b2e","tertiary-fixed-dim":"#adc6ff","surface-variant":"#2d3449","inverse-on-surface":"#283044","tertiary-container":"#71a1ff","primary-fixed-dim":"#4edea3","surface-container-lowest":"#060e20","secondary":"#4cd7f6","error":"#ffb4ab"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-sm":"0.5rem","space-md":"1rem","gutter":"1.5rem","space-xl":"2rem","space-lg":"1.5rem","margin-mobile":"1rem","gutter-mobile":"0.75rem","margin":"2rem","space-xs":"0.25rem"},"fontFamily":{"headline-sm":["Plus Jakarta Sans"],"display-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"mono-metric":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"body-lg":["Plus Jakarta Sans"],"label-sm":["Plus Jakarta Sans"],"headline-xl":["Plus Jakarta Sans"],"headline-lg":["Plus Jakarta Sans"],"body-md":["Plus Jakarta Sans"],"label-md":["Plus Jakarta Sans"]},"fontSize":{"headline-sm":["16px",{"lineHeight":"24px","fontWeight":"600"}],"display-lg":["40px",{"lineHeight":"48px","fontWeight":"800"}],"display-lg-mobile":["30px",{"lineHeight":"36px","fontWeight":"800"}],"headline-md":["20px",{"lineHeight":"28px","fontWeight":"600"}],"mono-metric":["28px",{"lineHeight":"32px","fontWeight":"800"}],"headline-xl-mobile":["24px",{"lineHeight":"32px","fontWeight":"700"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"body-lg":["16px",{"lineHeight":"24px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","fontWeight":"700"}],"headline-xl":["32px",{"lineHeight":"40px","fontWeight":"700"}],"headline-lg":["24px",{"lineHeight":"32px","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"label-md":["13px",{"lineHeight":"18px","fontWeight":"600"}]}}}};</script></head><body class="bg-surface font-body-md text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-container"><aside class="fixed left-0 top-0 h-full w-72 bg-surface-container-lowest z-50 flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.4)]"><div class="flex flex-col"><div class="h-16 px-space-lg flex items-center gap-space-sm bg-surface-container-lowest/80 backdrop-blur-xl"><img alt="Iron Forge Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrDiv3W-07bi4S9Iiy3bZdkXdTmHdDM0yAVXS0gTghSa-7SSzGxcnVAfDqyF1WFC9ZGQMoAvnUsPCuYZW4jfhAVdz7iPthRSzlNXAJJ11h6rGc7avUjGZthdL0oGS-27rocNWfAXovZ_QXCPGXRT0B9nUHu8Rf2JECsG6ux8ruDQWFpVk3DofzlESfNIfMFeFlkO3kokpFY-Bg0LMLFOnHErnSLGaGBU_TIF3GeXE4HlCZt3Ozr-Z33K7A"/><div class="flex flex-col"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm tracking-tight text-on-surface whitespace-nowrap">Iron Forge</span><span class="px-1.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-label-sm uppercase tracking-wider">Pro Tenant</span></div><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest">Gym Systems</span></div></div><nav class="flex flex-col gap-1 px-space-sm mt-space-md" data-active-classes="bg-surface-container-high text-primary font-bold shadow-[0_0_16px_-2px_rgba(16,185,129,0.25)]"><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="dashboard" href="#"><span class="font-label-md text-label-md tracking-wide">Dashboard</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="members-directory" href="#"><span class="font-label-md text-label-md tracking-wide">Members Directory</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="fast-check-in-desk" href="#"><span class="font-label-md text-label-md tracking-wide">Fast Check-In Desk</span><span class="h-2 w-2 rounded-full bg-primary animate-ping"></span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="membership-plans" href="#"><span class="font-label-md text-label-md tracking-wide">Membership Plans</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="payments-and-invoices" href="#"><span class="font-label-md text-label-md tracking-wide">Payments &amp; Invoices</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="expenses-ledger" href="#"><span class="font-label-md text-label-md tracking-wide">Expenses Ledger</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="reports-and-analytics" href="#"><span class="font-label-md text-label-md tracking-wide">Reports &amp; Analytics</span></a><a class="flex items-center justify-between px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-all group" data-path="staff-accounts" href="#"><span class="font-label-md text-label-md tracking-wide">Staff Accounts</span></a><a aria-current="page" class="flex items-center justify-between px-space-md py-space-sm rounded-lg transition-all group bg-surface-container-high text-primary font-bold shadow-[0_0_16px_-2px_rgba(16,185,129,0.25)]" data-path="white-label-settings" href="#"><span class="font-label-md text-label-md tracking-wide">White-Label Settings</span></a></nav></div><div class="p-space-md bg-surface-container-low/60 m-space-sm rounded-xl"><div class="flex items-center justify-between mb-space-xs"><span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Active Facility</span><span class="h-2 w-2 rounded-full bg-primary"></span></div><button class="w-full flex items-center justify-between px-space-sm py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors group" type="button"><div class="flex items-center gap-space-xs text-left"><span class="material-symbols-outlined text-secondary text-base">fitness_center</span><div class="flex flex-col"><span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Downtown Hub #01</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-none">74 Active Turnstiles</span></div></div><span class="material-symbols-outlined text-on-surface-variant group-hover:text-on-surface text-sm">unfold_more</span></button></div></aside><div class="pl-72"><header class="fixed top-0 left-72 right-0 h-16 bg-surface-container-lowest/80 backdrop-blur-xl z-40 flex items-center justify-between px-space-lg shadow-[0_1px_8px_rgba(0,0,0,0.4)]"><div class="flex items-center gap-space-md flex-1 max-w-xl"><div class="relative w-full max-w-md"><span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-base">search</span><input class="w-full pl-9 pr-14 py-2 bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/60 font-body-sm text-body-sm rounded-lg focus:outline-none focus:ring-1 focus:ring-secondary transition-all" placeholder="Search member by ID, phone, name..." type="text"/><div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm"><span class="text-[10px]">⌘</span><span>K</span></div></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs px-space-sm py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md"><span class="material-symbols-outlined text-secondary text-base">calendar_today</span><span class="text-on-surface">Wednesday, 18 Nov 2026</span></div><button class="relative p-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors flex items-center" type="button"><span class="material-symbols-outlined text-xl">notifications</span><span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label-sm text-[10px] font-bold tracking-tight shadow-[0_0_12px_rgba(16,185,129,0.4)]">3 expiring</span></button><div class="h-6 w-px bg-surface-container-highest"></div><div class="flex items-center gap-space-sm pl-space-xs"><div class="relative"><img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-2 ring-surface-container-highest" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmhSu-EWls0epADFqxHo6TKNlgzoSITl71o3tmXF9gsjCtM6mirDwoso9L5OghbDWWC8_5C3w1QpiS85BHJcIMcG78Y2_XG4j69ymMFu1XKmAdLXf2HcpNOvXRg5_Cxj1F87z_XPNITywsRrlxiDawiKRSQvfdQOuv4JTv_GWw6gcXkmahtFm1z0_JFQnTJym55OLLz9hEO9B63WZVhr-vIbX5a6CC9nOBrcdJ14sni5qny8PB4A1XfYDyDBoHGYsNNHrRMmfdA1k"/><span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></div><div class="flex flex-col text-left"><span class="font-label-md text-label-md font-bold text-on-surface leading-tight">Rahul Sharma</span><span class="font-body-sm text-body-sm text-on-surface-variant leading-none">Desk Manager</span></div></div></div></header><main class="w-full pt-16 bg-surface px-space-lg py-space-lg min-h-screen"><div class="flex flex-col w-full pb-24">
+<!-- Top Command & Status Ribbon -->
+<section class="flex flex-col gap-space-md mb-space-xl">
+<!-- Breadcrumb & Telemetry Row -->
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-on-surface-variant">Tenant System Config</span>
+<span class="text-on-surface-variant text-xs">•</span>
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary font-bold">Node #IF-4091</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Gym Settings &amp; Brand Customizer</h1>
+</div>
+<!-- Pro Plan & Telemetry Pod -->
+<div class="flex items-center gap-space-md p-space-sm pl-space-md rounded-xl bg-surface-container-low shadow-sm">
+<div class="flex items-center gap-2">
+<span class="relative flex h-2.5 w-2.5">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+</span>
+<div class="flex flex-col">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md font-bold text-on-surface">White-Label Pro Add-On: ACTIVE</span>
+<span class="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-label-sm text-[10px] font-bold">₹2,499/mo</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Next automatic debit on <strong class="text-on-surface">15 Dec 2026</strong></span>
+</div>
+</div>
+<div class="h-8 w-px bg-surface-container-highest"></div>
+<!-- Auto Renew Switch -->
+<label class="flex items-center gap-2 cursor-pointer select-none">
+<div class="relative">
+<input checked="" class="sr-only peer" id="autoRenewToggle" type="checkbox"/>
+<div class="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface-container-lowest after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-surface after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-container peer-checked:after:bg-on-primary-container"></div>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Auto-Renew</span>
+</label>
+<a class="px-space-sm py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-secondary font-label-md text-label-md transition-colors flex items-center gap-1" href="#">
+<span>Manage Plan</span>
+<span class="material-symbols-outlined text-sm">north_east</span>
+</a>
+</div>
+</div>
+<!-- Navigation Tabs -->
+<div class="flex items-center justify-between overflow-x-auto bg-surface-container-lowest/60 p-1.5 rounded-xl shadow-inner">
+<nav class="flex items-center gap-1">
+<button class="flex items-center gap-2 px-space-md py-2 rounded-lg bg-surface-container-high text-primary font-label-md text-label-md font-bold shadow-sm transition-all" type="button">
+<span class="material-symbols-outlined text-lg">palette</span>
+<span>Branding &amp; White-Label</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+</button>
+<button class="flex items-center gap-2 px-space-md py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-lg">badge</span>
+<span>Staff Accounts</span>
+</button>
+<button class="flex items-center gap-2 px-space-md py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-lg">domain</span>
+<span>Gym Profile</span>
+</button>
+<button class="flex items-center gap-2 px-space-md py-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-lg">credit_card</span>
+<span>Billing &amp; Subscription</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-highest text-secondary font-label-sm text-[10px]">Tier 3</span>
+</button>
+</nav>
+<div class="hidden lg:flex items-center gap-2 pr-2 text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-primary text-sm">security</span>
+<span>Isolated White-Label Tenant Instance</span>
+</div>
+</div>
+</section>
+<!-- Two-Column Fluid Grid Layout (Controls 58% / Mockup 42%) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- LEFT COLUMN: Customization Controls (Cols 7 = ~58%) -->
+<div class="xl:col-span-7 flex flex-col gap-space-lg">
+<!-- Pod 1: Gym Identity & Legal Structure -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-2">
+<span class="p-1.5 rounded-lg bg-surface-container text-primary material-symbols-outlined text-lg">corporate_fare</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Gym Identity &amp; Legal Entity</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Global identifiers displayed on billing portals, member receipts, and system alerts.</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px] uppercase tracking-wider">Secured</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<!-- Gym Display Name -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="gymBrandInput">Gym Brand Name</label>
+<div class="relative">
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary transition-all" id="gymBrandInput" type="text" value="Iron Forge Fitness"/>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-primary text-sm">verified</span>
+</div>
+</div>
+<!-- Business Category -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="bizCategorySelect">Facility Category</label>
+<div class="relative">
+<select class="w-full appearance-none px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary transition-all pr-8" id="bizCategorySelect">
+<option selected="">Strength &amp; Conditioning / Gym Franchise</option>
+<option>CrossFit Box &amp; Tactical Training</option>
+<option>Combat Sports &amp; Martial Arts Dojo</option>
+<option>Boutique Pilates &amp; Recovery Club</option>
+</select>
+<span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 material-symbols-outlined text-on-surface-variant text-sm">unfold_more</span>
+</div>
+</div>
+<!-- Legal Entity Name -->
+<div class="flex flex-col gap-1.5 md:col-span-2">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="legalEntityInput">Registered Legal Entity Name</label>
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary transition-all" id="legalEntityInput" type="text" value="Iron Forge Athletic Systems Pvt. Ltd."/>
+<span class="font-body-sm text-[11px] text-on-surface-variant">Official entity used for merchant statements, GST returns, and digital waiver signatures.</span>
+</div>
+</div>
+</div>
+<!-- Pod 2: Custom Brand Assets Uploader -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary material-symbols-outlined text-lg">image</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Custom Brand Assets</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Logos &amp; application icons deployed to member apps and turnstile interfaces.</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-primary/10 text-primary font-label-sm text-[10px] uppercase font-bold tracking-wider">Synced to CDN</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<!-- Primary Logo Dropzone -->
+<div class="p-space-md rounded-xl bg-surface-container-lowest flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Primary Vector Logo</span>
+<span class="font-body-sm text-[10px] text-on-surface-variant">512×512 PNG/SVG</span>
+</div>
+<div class="flex items-center gap-space-md p-space-sm rounded-lg bg-surface-container">
+<!-- Logo Thumbnail Preview -->
+<div class="w-14 h-14 rounded-lg bg-surface-container-lowest flex items-center justify-center p-2 relative group overflow-hidden">
+<div class="w-10 h-10 rounded-md bg-gradient-to-tr from-primary to-secondary flex items-center justify-center text-surface-container-lowest font-headline-md font-bold">
+<span class="material-symbols-outlined text-2xl">fitness_center</span>
+</div>
+</div>
+<div class="flex flex-col flex-1 min-w-0">
+<span class="font-label-md text-label-md text-on-surface truncate">ironforge-shield-dark.svg</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">42.8 KB • 32-bit Alpha</span>
+<div class="flex items-center gap-2 mt-1">
+<button class="font-label-sm text-[11px] text-secondary hover:underline" type="button">Replace Logo</button>
+<span class="text-on-surface-variant text-xs">•</span>
+<button class="font-label-sm text-[11px] text-error hover:underline" type="button">Remove</button>
+</div>
+</div>
+</div>
+<!-- Drag and drop zone hint -->
+<div class="border-2 border-dashed border-surface-container-highest rounded-lg p-3 text-center flex flex-col items-center justify-center cursor-pointer hover:bg-surface-container/40 transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-xl">upload_file</span>
+<span class="font-label-sm text-[11px] text-on-surface-variant mt-0.5">Drag file here to overwrite</span>
+</div>
+</div>
+<!-- App Icon & Manifest Asset -->
+<div class="p-space-md rounded-xl bg-surface-container-lowest flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Member PWA App Icon</span>
+<span class="font-body-sm text-[10px] text-primary">Web Manifest: Synced</span>
+</div>
+<div class="flex items-center gap-space-md p-space-sm rounded-lg bg-surface-container">
+<!-- iOS/Android Squircle Preview -->
+<div class="relative w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center shadow-lg p-2">
+<div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary font-headline-sm font-black tracking-tight">
+                  IF
+                </div>
+<div class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-secondary flex items-center justify-center text-[9px] text-on-secondary font-bold">
+                  ✓
+                </div>
+</div>
+<div class="flex flex-col flex-1 min-w-0">
+<span class="font-label-md text-label-md text-on-surface truncate">pwa-icon-maskable-192.png</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Auto-generated iOS &amp; Android maskable</span>
+<div class="flex items-center gap-2 mt-1">
+<button class="font-label-sm text-[11px] text-secondary hover:underline" type="button">Re-generate Icons</button>
+</div>
+</div>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container/60 flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-sm">phone_iphone</span>
+<span class="font-body-sm text-[11px] text-on-surface-variant">Installed to 318 member home screens.</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Pod 3: Color Schemes & Theme Engine -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="p-1.5 rounded-lg bg-surface-container text-primary material-symbols-outlined text-lg">colorize</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Color Scheme &amp; Dynamic Theme Engine</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Controls kiosk buttons, QR check-in glowing accents, and client dashboard styles.</p>
+</div>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Hex Precision</span>
+</div>
+<!-- Presets Selection Bar -->
+<div class="flex flex-col gap-2">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">1-Click Pro Presets</span>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+<!-- Preset 1: Emerald Athletic (Active) -->
+<button class="preset-btn active-preset p-2.5 rounded-lg bg-surface-container-high flex flex-col gap-2 text-left transition-all ring-1 ring-primary shadow-[0_0_12px_rgba(78,222,163,0.2)]" type="button">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] font-bold text-on-surface">Emerald Athletic</span>
+<span class="material-symbols-outlined text-primary text-sm">check_circle</span>
+</div>
+<div class="flex items-center gap-1.5">
+<div class="h-4 w-4 rounded-full bg-[#10b981]"></div>
+<div class="h-4 w-4 rounded-full bg-[#06b6d4]"></div>
+<span class="font-body-sm text-[10px] text-on-surface-variant ml-auto">Default</span>
+</div>
+</button>
+<!-- Preset 2: Midnight Gold -->
+<button class="preset-btn p-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high flex flex-col gap-2 text-left transition-all" type="button">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] font-bold text-on-surface">Midnight Gold</span>
+</div>
+<div class="flex items-center gap-1.5">
+<div class="h-4 w-4 rounded-full bg-[#f59e0b]"></div>
+<div class="h-4 w-4 rounded-full bg-[#d97706]"></div>
+<span class="font-body-sm text-[10px] text-on-surface-variant ml-auto">Elite</span>
+</div>
+</button>
+<!-- Preset 3: Crimson Power -->
+<button class="preset-btn p-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high flex flex-col gap-2 text-left transition-all" type="button">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] font-bold text-on-surface">Crimson Power</span>
+</div>
+<div class="flex items-center gap-1.5">
+<div class="h-4 w-4 rounded-full bg-[#ef4444]"></div>
+<div class="h-4 w-4 rounded-full bg-[#991b1b]"></div>
+<span class="font-body-sm text-[10px] text-on-surface-variant ml-auto">Beast</span>
+</div>
+</button>
+<!-- Preset 4: Cyber Cyan -->
+<button class="preset-btn p-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high flex flex-col gap-2 text-left transition-all" type="button">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-[11px] font-bold text-on-surface">Cyber Cyan</span>
+</div>
+<div class="flex items-center gap-1.5">
+<div class="h-4 w-4 rounded-full bg-[#06b6d4]"></div>
+<div class="h-4 w-4 rounded-full bg-[#3b82f6]"></div>
+<span class="font-body-sm text-[10px] text-on-surface-variant ml-auto">Tech</span>
+</div>
+</button>
+</div>
+</div>
+<!-- Custom Hex Values Picker Inputs -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md pt-2">
+<!-- Primary Accent -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="primaryColorPicker">Primary Kinetic Accent</label>
+<div class="flex items-center gap-2 px-space-md py-1.5 bg-surface-container-lowest rounded-lg">
+<input class="h-7 w-7 rounded cursor-pointer bg-transparent border-none appearance-none" id="primaryColorPicker" type="color" value="#10b981"/>
+<input class="bg-transparent font-label-md text-label-md text-on-surface w-24 uppercase font-bold focus:outline-none" id="primaryColorText" type="text" value="#10b981"/>
+<span class="font-body-sm text-[11px] text-primary ml-auto">CTA &amp; Turnstile Glow</span>
+</div>
+</div>
+<!-- Secondary Accent -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="secondaryColorPicker">Secondary Telemetry Accent</label>
+<div class="flex items-center gap-2 px-space-md py-1.5 bg-surface-container-lowest rounded-lg">
+<input class="h-7 w-7 rounded cursor-pointer bg-transparent border-none appearance-none" id="secondaryColorPicker" type="color" value="#06b6d4"/>
+<input class="bg-transparent font-label-md text-label-md text-on-surface w-24 uppercase font-bold focus:outline-none" id="secondaryColorText" type="text" value="#06b6d4"/>
+<span class="font-body-sm text-[11px] text-secondary ml-auto">Telemetry &amp; Links</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Pod 4: Custom Subdomain & Domain Routing -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="p-1.5 rounded-lg bg-surface-container text-secondary material-symbols-outlined text-lg">dns</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Tenant Domain &amp; SSL Routing</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">White-label web portals for member signups, check-in kiosks, and pass downloads.</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-primary/10 text-primary font-label-sm text-[10px] uppercase font-bold tracking-wider">Edge Routed</span>
+</div>
+<div class="flex flex-col gap-space-md">
+<!-- Default Subdomain -->
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="subdomainInput">FitPulse Managed Subdomain</label>
+<span class="flex items-center gap-1 text-[11px] text-primary font-label-sm">
+<span class="material-symbols-outlined text-xs">lock</span> SSL Active (Wildcard)
+              </span>
+</div>
+<div class="flex items-center">
+<div class="relative flex-1">
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-l-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary text-right" id="subdomainInput" type="text" value="ironforge"/>
+</div>
+<span class="px-space-md py-2 bg-surface-container-high text-on-surface-variant font-label-md text-label-md rounded-r-lg">.fitpulse.com</span>
+</div>
+</div>
+<!-- Custom Domain Routing -->
+<div class="flex flex-col gap-1.5 pt-1">
+<div class="flex items-center justify-between">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="customDomainInput">Custom Domain Alias (Enterprise CNAME)</label>
+<span class="px-1.5 py-0.5 rounded bg-primary/20 text-primary font-label-sm text-[10px] font-bold">CNAME Propagated</span>
+</div>
+<div class="flex flex-col sm:flex-row gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-base">public</span>
+<input class="w-full pl-9 pr-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary transition-all" id="customDomainInput" type="text" value="portal.ironforgegym.com"/>
+</div>
+<button class="px-space-md py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-secondary font-label-md text-label-md flex items-center justify-center gap-1.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-sm">sync</span>
+<span>Verify DNS Record</span>
+</button>
+</div>
+<div class="flex items-center gap-2 p-2 rounded bg-surface-container-lowest text-on-surface-variant font-body-sm text-[11px]">
+<span class="material-symbols-outlined text-sm text-primary">info</span>
+<span>Point host CNAME to <code class="text-secondary font-mono">ingress-tenant.fitpulse-cdn.net</code> (TTL 300)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Pod 5: Receipt & Tax Invoice Customizer -->
+<div class="p-space-lg rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="p-1.5 rounded-lg bg-surface-container text-primary material-symbols-outlined text-lg">receipt_long</span>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Digital Receipt &amp; Tax Invoice Template</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Automated WhatsApp &amp; PDF invoice headers sent upon membership billing.</p>
+</div>
+</div>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[11px] uppercase tracking-wider">GST Compliant</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+<div class="flex flex-col gap-1.5 md:col-span-2">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="receiptHeaderInput">Invoice Header Brand Title</label>
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary transition-all" id="receiptHeaderInput" type="text" value="Iron Forge Elite Strength &amp; Conditioning"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="gstinInput">GSTIN / Official Tax ID</label>
+<div class="relative">
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary uppercase font-mono" id="gstinInput" type="text" value="29ABCDE1234F1Z5"/>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-primary text-sm">verified</span>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="receiptPrefixInput">Receipt Serial Prefix</label>
+<input class="w-full px-space-md py-2 bg-surface-container-lowest text-on-surface rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-secondary font-mono" id="receiptPrefixInput" type="text" value="IFF-REC-001"/>
+</div>
+<div class="flex flex-col gap-1.5 md:col-span-2">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant" for="termsFooterInput">Receipt Footer Waiver &amp; Policy Text</label>
+<textarea class="w-full p-space-md bg-surface-container-lowest text-on-surface rounded-lg font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-secondary transition-all" id="termsFooterInput" rows="2">Valid for member access only. Non-refundable after 48h. Governed by Iron Forge athletic safety waivers.</textarea>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: Sticky Live Instant Mockup Preview (Cols 5 = ~42%) -->
+<div class="xl:col-span-5 sticky top-20 flex flex-col gap-space-md">
+<!-- Preview Wrapper Card -->
+<div class="p-space-lg rounded-2xl bg-surface-container-low shadow-xl flex flex-col gap-space-md">
+<!-- Preview Top Bar & Segmented Switcher -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pb-space-xs">
+<div class="flex items-center gap-2">
+<div class="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
+<span class="font-headline-sm text-headline-sm text-on-surface">Live Tenant Preview</span>
+</div>
+<!-- Preview Segmented Control -->
+<div class="flex items-center bg-surface-container-lowest p-1 rounded-lg">
+<button class="px-space-sm py-1 rounded bg-surface-container-high text-primary font-label-md text-label-md font-bold shadow-sm transition-all flex items-center gap-1" id="toggleAppPreviewBtn" type="button">
+<span class="material-symbols-outlined text-base">smartphone</span>
+<span>Member App</span>
+</button>
+<button class="px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all flex items-center gap-1" id="toggleReceiptPreviewBtn" type="button">
+<span class="material-symbols-outlined text-base">receipt</span>
+<span>Digital Receipt</span>
+</button>
+</div>
+</div>
+<!-- VIEW 1: Member Mobile PWA Mockup Frame -->
+<div class="flex flex-col items-center justify-center py-2 transition-all" id="mobileAppMockupContainer">
+<!-- Outer Phone Chassis with Bezels -->
+<div class="relative w-[320px] rounded-[36px] bg-surface-container-lowest p-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)]">
+<!-- Dynamic Island / Speaker notch -->
+<div class="absolute top-4 left-1/2 -translate-x-1/2 h-4 w-24 bg-surface-container-highest rounded-full z-30 flex items-center justify-center">
+<div class="h-2 w-2 rounded-full bg-surface-container-lowest ml-auto mr-2"></div>
+</div>
+<!-- Screen Area -->
+<div class="w-full rounded-[28px] bg-surface overflow-hidden flex flex-col min-h-[540px]">
+<!-- Phone Status Bar -->
+<div class="h-8 px-5 pt-1.5 flex items-center justify-between text-[10px] font-mono font-bold text-on-surface-variant">
+<span>09:41</span>
+<div class="flex items-center gap-1">
+<span>5G</span>
+<span class="material-symbols-outlined text-xs">battery_full</span>
+</div>
+</div>
+<!-- PWA Header Bar Styled with Custom Brand -->
+<div class="px-4 py-3 bg-surface-container flex items-center justify-between">
+<div class="flex items-center gap-2">
+<div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center text-on-primary">
+<span class="material-symbols-outlined text-base">fitness_center</span>
+</div>
+<div class="flex flex-col">
+<span class="font-headline-sm text-xs font-black tracking-wider uppercase text-on-surface" id="previewGymBrand">IRON FORGE FITNESS</span>
+<span class="font-label-sm text-[9px] text-primary tracking-widest uppercase">Downtown Hub #01</span>
+</div>
+</div>
+<div class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant">
+<span class="material-symbols-outlined text-sm">notifications</span>
+</div>
+</div>
+<!-- Screen Body -->
+<div class="p-4 flex flex-col gap-3.5 flex-1">
+<!-- Member Pass Card (Hero Telemetry) -->
+<div class="p-3.5 rounded-xl bg-gradient-to-br from-surface-container to-surface-container-high shadow-lg flex flex-col gap-3 relative overflow-hidden">
+<!-- Ambient Brand Bloom in Card -->
+<div class="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-primary/20 blur-xl pointer-events-none"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-[10px] uppercase text-on-surface-variant tracking-wider">Member Access Key</span>
+<span class="font-headline-sm text-sm font-bold text-on-surface mt-0.5">Warrior, Ready.</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary/20 text-primary font-label-sm text-[10px] font-bold">
+                      VIP ELITE
+                    </span>
+</div>
+<!-- QR Code Pass Graphic -->
+<div class="bg-surface-container-lowest p-2.5 rounded-lg flex items-center justify-center gap-3">
+<div class="w-20 h-20 bg-surface-container-high p-1 rounded flex items-center justify-center">
+<!-- Stylized QR Code SVG -->
+<svg class="w-full h-full text-primary" fill="currentColor" viewbox="0 0 24 24">
+<path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm-2 10h8v8H2v-8zm2 2v4h4v-4H4zm10-14h8v8h-8V2zm2 2v4h4V4h-4zm3 8h2v2h-2v-2zm-3 2h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm-4 4h2v2h-2v-2zm2 2h2v2h-2v-2zm2-2h2v2h-2v-2zm0-4h2v2h-2v-2zM5 5h2v2H5V5zm0 12h2v2H5v-2zm12-12h2v2h-2V5z"></path>
+</svg>
+</div>
+<div class="flex flex-col gap-1 text-left">
+<span class="font-mono text-xs text-on-surface font-bold tracking-tight">TURNSTILE PASS</span>
+<span class="font-body-sm text-[10px] text-on-surface-variant">Tap device or scan at Turnstile #04</span>
+<span class="font-label-sm text-[9px] text-primary mt-1">● READY TO SCAN</span>
+</div>
+</div>
+<!-- Quick Stats Bar inside Pass -->
+<div class="grid grid-cols-2 gap-2 text-center pt-1">
+<div class="p-1.5 rounded bg-surface-container-lowest/60">
+<span class="font-body-sm text-[10px] text-on-surface-variant block">Visits this Cycle</span>
+<span class="font-headline-sm text-xs font-bold text-on-surface">18 Sessions</span>
+</div>
+<div class="p-1.5 rounded bg-surface-container-lowest/60">
+<span class="font-body-sm text-[10px] text-on-surface-variant block">Plan Status</span>
+<span class="font-headline-sm text-xs font-bold text-secondary">Active (28d)</span>
+</div>
+</div>
+</div>
+<!-- Call to Action button styled with chosen Brand Primary -->
+<button class="w-full py-2.5 rounded-xl bg-primary text-on-primary font-label-md text-label-md font-bold shadow-[0_0_16px_rgba(78,222,163,0.3)] transition-transform active:scale-[0.98]" type="button">
+                  Renew or Upgrade Plan
+                </button>
+<!-- Activity Feed Mock -->
+<div class="flex flex-col gap-1.5">
+<span class="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant">Facility Capacity</span>
+<div class="flex items-center justify-between p-2 rounded-lg bg-surface-container-lowest">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-sm">groups</span>
+<span class="font-body-sm text-xs text-on-surface">Floor Density</span>
+</div>
+<span class="font-label-sm text-xs text-primary font-bold">42% (Optimal)</span>
+</div>
+</div>
+</div>
+<!-- PWA Bottom Navigation Bar -->
+<div class="h-12 bg-surface-container px-6 flex items-center justify-around text-on-surface-variant">
+<span class="material-symbols-outlined text-primary text-lg">home</span>
+<span class="material-symbols-outlined text-lg">calendar_month</span>
+<span class="material-symbols-outlined text-lg">qr_code_scanner</span>
+<span class="material-symbols-outlined text-lg">person</span>
+</div>
+<!-- Bottom indicator line -->
+<div class="h-3 flex items-center justify-center pb-1">
+<div class="w-24 h-1 rounded-full bg-surface-container-highest"></div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 mt-3 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-xs text-primary">smartphone</span>
+<span>Live Member PWA Shell (375x812 CSS Viewport Equivalent)</span>
+</div>
+</div>
+<!-- VIEW 2: Live Receipt / Invoice Preview Card (Hidden by default, toggled via JS) -->
+<div class="hidden flex-col items-center justify-center py-2 transition-all" id="receiptMockupContainer">
+<div class="w-full max-w-[340px] rounded-xl bg-surface-container-lowest p-5 shadow-2xl flex flex-col gap-4 text-on-surface font-sans">
+<!-- Receipt Header -->
+<div class="flex flex-col items-center text-center gap-1 pb-3">
+<div class="w-9 h-9 rounded-lg bg-primary/20 text-primary flex items-center justify-center mb-1">
+<span class="material-symbols-outlined text-xl">receipt_long</span>
+</div>
+<h3 class="font-headline-sm text-sm font-bold text-on-surface" id="receiptHeaderPreview">Iron Forge Elite Strength &amp; Conditioning</h3>
+<span class="font-mono text-[10px] text-on-surface-variant uppercase" id="previewGstin">GSTIN: 29ABCDE1234F1Z5</span>
+<span class="font-body-sm text-[10px] text-secondary">TAX INVOICE / PAYMENT RECEIPT</span>
+</div>
+<!-- Receipt Meta -->
+<div class="flex justify-between py-2 text-[11px] font-mono text-on-surface-variant bg-surface-container/40 px-2.5 rounded">
+<div class="flex flex-col">
+<span>REF: <strong class="text-on-surface" id="previewReceiptRef">IFF-REC-001-8921</strong></span>
+<span>DATE: 18 Nov 2026</span>
+</div>
+<div class="flex flex-col text-right">
+<span class="text-primary font-bold">PAID (UPI)</span>
+<span>TXN: #99482810</span>
+</div>
+</div>
+<!-- Bill Items Table -->
+<div class="flex flex-col gap-2 pt-1 text-xs">
+<div class="flex justify-between text-on-surface-variant font-label-sm text-[10px] uppercase">
+<span>Description</span>
+<span>Amount</span>
+</div>
+<div class="flex justify-between text-on-surface">
+<span class="font-medium">Annual VIP Athlete Membership</span>
+<span class="font-mono font-bold">₹18,500</span>
+</div>
+<div class="flex justify-between text-on-surface">
+<span class="font-medium">Locker Rental (#42 - High Bay)</span>
+<span class="font-mono">₹1,500</span>
+</div>
+<div class="flex justify-between text-on-surface-variant text-[11px]">
+<span>Integrated GST @ 18%</span>
+<span class="font-mono">₹3,600</span>
+</div>
+<div class="h-px bg-surface-container-highest my-1"></div>
+<div class="flex justify-between text-sm font-bold text-primary">
+<span>Total Amount Paid</span>
+<span class="font-mono text-base">₹23,600</span>
+</div>
+</div>
+<!-- Receipt Dynamic Terms Footer -->
+<div class="p-2.5 rounded bg-surface-container/50 text-center">
+<p class="font-body-sm text-[10px] text-on-surface-variant leading-relaxed" id="receiptFooterPreview">
+                Valid for member access only. Non-refundable after 48h. Governed by Iron Forge athletic safety waivers.
+              </p>
+</div>
+<div class="flex items-center justify-center gap-1 text-[10px] font-mono text-on-surface-variant">
+<span>FitPulse Verified Receipt Node</span>
+<span class="material-symbols-outlined text-[12px] text-primary">verified</span>
+</div>
+</div>
+<div class="flex items-center gap-1.5 mt-3 text-on-surface-variant font-label-sm text-[11px]">
+<span class="material-symbols-outlined text-xs text-secondary">print</span>
+<span>WhatsApp &amp; PDF Member Receipt Template</span>
+</div>
+</div>
+<!-- Diagnostics Banner -->
+<div class="p-space-sm rounded-lg bg-surface-container flex items-center justify-between text-xs">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-base">speed</span>
+<span class="font-label-md text-on-surface text-[12px]">PWA Cache: Synchronized</span>
+</div>
+<span class="font-mono text-primary font-bold">99.98% Latency &lt; 14ms</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Fixed Save & Global Deploy Telemetry Bar -->
+<div class="fixed bottom-0 left-72 right-0 bg-surface-container-lowest/90 backdrop-blur-xl px-space-lg py-3 z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.6)] flex flex-wrap items-center justify-between gap-space-md">
+<!-- Status Telemetry -->
+<div class="flex items-center gap-space-md">
+<div class="flex items-center gap-2">
+<span class="h-2 w-2 rounded-full bg-primary"></span>
+<span class="font-label-md text-label-md text-on-surface">All Services Healthy</span>
+</div>
+<div class="h-4 w-px bg-surface-container-highest"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">
+        Last deployed 3 days ago • All <strong class="text-on-surface font-semibold">342 members</strong> on schema v2.4
+      </span>
+</div>
+<!-- Tactile Action Triggers -->
+<div class="flex items-center gap-space-sm">
+<button class="px-space-md py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-all active:translate-y-px" id="resetChangesBtn" type="button">
+        Reset Changes
+      </button>
+<button class="px-space-lg py-2 rounded-lg bg-primary hover:bg-[#059669] text-on-primary font-label-md text-label-md font-bold shadow-[0_0_16px_rgba(16,185,129,0.3)] transition-all active:translate-y-px flex items-center gap-2" id="deployBrandBtn" type="button">
+<span class="material-symbols-outlined text-base">rocket_launch</span>
+<span>Save &amp; Deploy Brand Updates</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  (function initBrandCustomizer() {
+    // DOM Elements
+    const brandInput = document.getElementById('gymBrandInput');
+    const previewBrand = document.getElementById('previewGymBrand');
+    
+    const receiptHeaderInput = document.getElementById('receiptHeaderInput');
+    const receiptHeaderPreview = document.getElementById('receiptHeaderPreview');
+
+    const gstinInput = document.getElementById('gstinInput');
+    const previewGstin = document.getElementById('previewGstin');
+
+    const receiptPrefixInput = document.getElementById('receiptPrefixInput');
+    const previewReceiptRef = document.getElementById('previewReceiptRef');
+
+    const termsFooterInput = document.getElementById('termsFooterInput');
+    const receiptFooterPreview = document.getElementById('receiptFooterPreview');
+
+    const toggleAppBtn = document.getElementById('toggleAppPreviewBtn');
+    const toggleReceiptBtn = document.getElementById('toggleReceiptPreviewBtn');
+    const appContainer = document.getElementById('mobileAppMockupContainer');
+    const receiptContainer = document.getElementById('receiptMockupContainer');
+
+    const primaryColorPicker = document.getElementById('primaryColorPicker');
+    const primaryColorText = document.getElementById('primaryColorText');
+    const secondaryColorPicker = document.getElementById('secondaryColorPicker');
+    const secondaryColorText = document.getElementById('secondaryColorText');
+
+    const deployBtn = document.getElementById('deployBrandBtn');
+    const resetBtn = document.getElementById('resetChangesBtn');
+
+    // Real-time Brand Syncing
+    if (brandInput && previewBrand) {
+      brandInput.addEventListener('input', (e) => {
+        previewBrand.textContent = e.target.value.trim().toUpperCase() || 'MY GYM BRAND';
+      });
+    }
+
+    if (receiptHeaderInput && receiptHeaderPreview) {
+      receiptHeaderInput.addEventListener('input', (e) => {
+        receiptHeaderPreview.textContent = e.target.value.trim() || 'Gym Tax Invoice';
+      });
+    }
+
+    if (gstinInput && previewGstin) {
+      gstinInput.addEventListener('input', (e) => {
+        previewGstin.textContent = 'GSTIN: ' + (e.target.value.trim().toUpperCase() || 'UNREGISTERED');
+      });
+    }
+
+    if (receiptPrefixInput && previewReceiptRef) {
+      receiptPrefixInput.addEventListener('input', (e) => {
+        previewReceiptRef.textContent = (e.target.value.trim() || 'REC') + '-8921';
+      });
+    }
+
+    if (termsFooterInput && receiptFooterPreview) {
+      termsFooterInput.addEventListener('input', (e) => {
+        receiptFooterPreview.textContent = e.target.value.trim() || 'Official Gym Membership Terms apply.';
+      });
+    }
+
+    // Toggle Preview Modes
+    if (toggleAppBtn && toggleReceiptBtn && appContainer && receiptContainer) {
+      toggleAppBtn.addEventListener('click', () => {
+        appContainer.classList.remove('hidden');
+        appContainer.classList.add('flex');
+        receiptContainer.classList.add('hidden');
+        receiptContainer.classList.remove('flex');
+
+        toggleAppBtn.className = 'px-space-sm py-1 rounded bg-surface-container-high text-primary font-label-md text-label-md font-bold shadow-sm transition-all flex items-center gap-1';
+        toggleReceiptBtn.className = 'px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all flex items-center gap-1';
+      });
+
+      toggleReceiptBtn.addEventListener('click', () => {
+        receiptContainer.classList.remove('hidden');
+        receiptContainer.classList.add('flex');
+        appContainer.classList.add('hidden');
+        appContainer.classList.remove('flex');
+
+        toggleReceiptBtn.className = 'px-space-sm py-1 rounded bg-surface-container-high text-primary font-label-md text-label-md font-bold shadow-sm transition-all flex items-center gap-1';
+        toggleAppBtn.className = 'px-space-sm py-1 rounded text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-all flex items-center gap-1';
+      });
+    }
+
+    // Hex Picker Syncing
+    if (primaryColorPicker && primaryColorText) {
+      primaryColorPicker.addEventListener('input', (e) => {
+        primaryColorText.value = e.target.value.toUpperCase();
+      });
+      primaryColorText.addEventListener('input', (e) => {
+        if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+          primaryColorPicker.value = e.target.value;
+        }
+      });
+    }
+
+    if (secondaryColorPicker && secondaryColorText) {
+      secondaryColorPicker.addEventListener('input', (e) => {
+        secondaryColorText.value = e.target.value.toUpperCase();
+      });
+      secondaryColorText.addEventListener('input', (e) => {
+        if (/^#[0-9A-F]{6}$/i.test(e.target.value)) {
+          secondaryColorPicker.value = e.target.value;
+        }
+      });
+    }
+
+    // Deploy micro-interaction feedback
+    if (deployBtn) {
+      deployBtn.addEventListener('click', () => {
+        const origContent = deployBtn.innerHTML;
+        deployBtn.innerHTML = '<span class="material-symbols-outlined text-base animate-spin">refresh</span><span>Deploying to 342 Nodes...</span>';
+        deployBtn.disabled = true;
+        setTimeout(() => {
+          deployBtn.innerHTML = '<span class="material-symbols-outlined text-base">done_all</span><span>Successfully Deployed!</span>';
+          setTimeout(() => {
+            deployBtn.innerHTML = origContent;
+            deployBtn.disabled = false;
+          }, 2000);
+        }, 1200);
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (brandInput) brandInput.value = 'Iron Forge Fitness';
+        if (previewBrand) previewBrand.textContent = 'IRON FORGE FITNESS';
+        if (receiptHeaderInput) receiptHeaderInput.value = 'Iron Forge Elite Strength & Conditioning';
+        if (receiptHeaderPreview) receiptHeaderPreview.textContent = 'Iron Forge Elite Strength & Conditioning';
+      });
+    }
+
+  })();
+</script></main></div></body></html>

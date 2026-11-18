@@ -1,0 +1,26 @@
+{
+  "name": "fitpulse-gym-saas",
+  "version": "1.0.0",
+  "description": "Multi-Tenant Gym Management SaaS & Member Portal",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "gym-management",
+    "saas",
+    "multi-tenant",
+    "white-label",
+    "firebase"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "autoprefixer": "^10.6.2",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.2.0"
+  }
+}
