@@ -1,0 +1,18 @@
+{
+  "name": "FitPulse — Multi-Gym SaaS Platform",
+  "short_name": "FitPulse",
+  "description": "Professional Multi-Gym Management SaaS with White-Label Branding, Member Portal, POS Billing & Check-In Terminal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1326",
+  "theme_color": "#10b981",
+  "orientation": "any",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='32' fill='%230b1326'/%3E%3Ctext x='96' y='120' font-family='system-ui' font-weight='900' font-size='80' fill='%2310b981' text-anchor='middle'%3EFP%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

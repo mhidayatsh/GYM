@@ -270,12 +270,21 @@ export function initWhiteLabelEvents() {
     });
   });
 
-  // Name input live updates mockup title
   const nameInput = document.getElementById('brand-name-input');
   if (nameInput) {
     nameInput.addEventListener('input', (e) => {
       const mockTitle = document.getElementById('mockup-gym-title');
       if (mockTitle) mockTitle.textContent = e.target.value;
+    });
+  }
+
+  const logoInput = document.getElementById('brand-logo-input');
+  if (logoInput) {
+    logoInput.addEventListener('input', (e) => {
+      const thumb = document.getElementById('brand-logo-thumb');
+      if (thumb && e.target.value) {
+        thumb.src = e.target.value;
+      }
     });
   }
 
@@ -285,10 +294,10 @@ export function initWhiteLabelEvents() {
       const gym = store.getActiveGym();
       const nextState = !gym.branding.isWhiteLabelActive;
       store.updateGymBranding({ isWhiteLabelActive: nextState });
-      alert(nextState 
-        ? '🎉 White-Label Pro Activated! You can now customize your gym logo, custom colors, and subdomain.' 
+      showToast(nextState 
+        ? 'White-Label Pro Activated! Custom logo, colors, and subdomain are now available.' 
         : 'Downgraded to Standard plan. Default FitPulse branding restored.'
-      );
+      , nextState ? 'success' : 'info');
       window.location.hash = '#/whitelabel';
     });
   }
@@ -314,7 +323,7 @@ export function initWhiteLabelEvents() {
         store.save();
       }
 
-      alert('✅ Branding settings updated and deployed across all portals!');
+      showToast('Branding settings updated and deployed across all portals!', 'success');
       window.location.hash = '#/dashboard';
     });
   }

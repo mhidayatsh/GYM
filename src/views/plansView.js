@@ -132,6 +132,13 @@ export function initPlansEvents() {
   btnClose?.addEventListener('click', closeM);
   btnCancel?.addEventListener('click', closeM);
 
+  // Backdrop click to close
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeM();
+    });
+  }
+
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -149,7 +156,7 @@ export function initPlansEvents() {
         description: desc
       });
 
-      alert(`✅ Plan Created: ${name} (₹${priceRupees})`);
+      showToast(`Plan Created: ${name} (₹${priceRupees})`, 'success');
       closeM();
       window.location.hash = '#/plans';
     });
@@ -160,6 +167,7 @@ export function initPlansEvents() {
       const id = btn.getAttribute('data-id');
       if (confirm('Are you sure you want to archive this plan?')) {
         store.archivePlan(id);
+        showToast('Plan archived successfully', 'info');
         window.location.hash = '#/plans';
       }
     });

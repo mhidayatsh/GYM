@@ -343,9 +343,9 @@ function selectMember(member) {
 function triggerCheckIn(memberId, overrideReason = '') {
   try {
     const record = store.checkInMember(memberId, overrideReason);
-    alert(`✅ SUCCESS!\nCheck-In recorded for ${record.memberName} at ${record.checkInTime}`);
-    window.location.hash = '#/checkin';
+    showToast(`✅ Check-In recorded for ${record.memberName} at ${record.checkInTime}`, 'success');
+    setTimeout(() => { window.location.hash = '#/checkin'; }, 500);
   } catch (err) {
-    alert(`⚠️ CANNOT CHECK IN:\n${err.message}`);
+    showToast(`⚠️ ${err.message}`, 'error');
   }
 }

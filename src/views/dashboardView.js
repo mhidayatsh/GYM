@@ -18,18 +18,12 @@ export function renderDashboard() {
               <span>Terminal #01 Active</span>
             </span>
             ${gym.branding.isWhiteLabelActive ? `
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                PRO WHITE-LABEL TENANT
-              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PRO WHITE-LABEL TENANT</span>
             ` : `
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                STANDARD TENANT
-              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">STANDARD TENANT</span>
             `}
           </div>
-          <p class="text-sm text-slate-400">
-            Managing <strong class="text-white">${gym.gymName}</strong> (${gym.address.city}).
-          </p>
+          <p class="text-sm text-slate-400">Managing <strong class="text-white">${gym.gymName}</strong> (${gym.address.city}).</p>
         </div>
 
         <div class="flex items-center gap-3 z-10 flex-wrap">
@@ -41,17 +35,16 @@ export function renderDashboard() {
             <span class="material-symbols-outlined text-lg">point_of_sale</span>
             <span>Record Payment</span>
           </a>
-          <button id="btn-quick-add-member" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+          <a href="#/members" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-lg">person_add</span>
             <span>New Member</span>
-          </button>
+          </a>
         </div>
       </div>
 
       <!-- Top KPI Stat Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <!-- KPI 1 -->
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/members'">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Total Active Members</span>
@@ -67,8 +60,7 @@ export function renderDashboard() {
           </div>
         </div>
 
-        <!-- KPI 2 -->
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-cyan-500/30 transition-all group">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-cyan-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/checkin'">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Today's Check-ins</span>
@@ -84,8 +76,7 @@ export function renderDashboard() {
           </div>
         </div>
 
-        <!-- KPI 3 -->
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/reports'">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Confirmed Collections</span>
@@ -95,13 +86,10 @@ export function renderDashboard() {
               <span class="material-symbols-outlined">payments</span>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400">
-            <span>Reconciled source receipts</span>
-          </div>
+          <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400"><span>Reconciled source receipts</span></div>
         </div>
 
-        <!-- KPI 4 -->
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/billing'">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Pending Dues Balance</span>
@@ -111,15 +99,12 @@ export function renderDashboard() {
               <span class="material-symbols-outlined">pending_actions</span>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 mt-4 text-xs text-amber-300 font-semibold">
-            <span>Members with fee balance</span>
-          </div>
+          <div class="flex items-center gap-1.5 mt-4 text-xs text-amber-300 font-semibold"><span>Members with fee balance</span></div>
         </div>
       </div>
 
       <!-- Main Operational Split Section -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Left: Today's Live Attendance Stream (7 Cols) -->
         <div class="lg:col-span-7 bg-slate-900/80 border border-white/5 rounded-2xl p-6 shadow-md flex flex-col">
           <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
             <div class="flex items-center gap-2.5">
@@ -132,94 +117,85 @@ export function renderDashboard() {
             </a>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-              <thead>
-                <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">
-                  <th class="py-3 px-3">Athlete</th>
-                  <th class="py-3 px-3">Member ID</th>
-                  <th class="py-3 px-3">Time</th>
-                  <th class="py-3 px-3">Status</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-white/5">
-                ${todayAttendance.length === 0 ? `
-                  <tr>
-                    <td colspan="4" class="py-8 text-center text-slate-500">No check-ins recorded yet today.</td>
+          <div class="overflow-x-auto flex-1">
+            ${todayAttendance.length === 0 ? `
+              <div class="flex flex-col items-center justify-center py-12 text-center">
+                <span class="material-symbols-outlined text-slate-700 text-5xl mb-3">how_to_reg</span>
+                <div class="text-sm font-semibold text-slate-500">No check-ins recorded yet today</div>
+                <div class="text-xs text-slate-600 mt-1">Members will appear here once they check in.</div>
+                <a href="#/checkin" class="mt-4 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors">Open Check-In Desk</a>
+              </div>
+            ` : `
+              <table class="w-full text-left text-sm">
+                <thead>
+                  <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">
+                    <th class="py-3 px-3">Athlete</th>
+                    <th class="py-3 px-3">Member ID</th>
+                    <th class="py-3 px-3">Time</th>
+                    <th class="py-3 px-3">Status</th>
                   </tr>
-                ` : todayAttendance.map(att => `
-                  <tr class="hover:bg-slate-800/40 transition-colors">
-                    <td class="py-3 px-3 font-semibold text-white flex items-center gap-2">
-                      <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">
-                        ${att.memberName.charAt(0)}
-                      </div>
-                      ${att.memberName}
-                    </td>
-                    <td class="py-3 px-3 font-mono text-xs text-slate-400">${att.memberId}</td>
-                    <td class="py-3 px-3 text-slate-300 font-medium">${att.checkInTime}</td>
-                    <td class="py-3 px-3">
-                      ${att.overrideUsed ? `
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                          OVERRIDE
-                        </span>
-                      ` : `
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                          VERIFIED 🟢
-                        </span>
-                      `}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+                </thead>
+                <tbody class="divide-y divide-white/5">
+                  ${todayAttendance.map(att => `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                      <td class="py-3 px-3 font-semibold text-white flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">${att.memberName.charAt(0)}</div>
+                        ${att.memberName}
+                      </td>
+                      <td class="py-3 px-3 font-mono text-xs text-slate-400">${att.memberId}</td>
+                      <td class="py-3 px-3 text-slate-300 font-medium">${att.checkInTime}</td>
+                      <td class="py-3 px-3">
+                        ${att.overrideUsed
+                          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
+                          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">VERIFIED 🟢</span>'}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
           </div>
         </div>
 
-        <!-- Right: Expiring Memberships & Alerts (5 Cols) -->
         <div class="lg:col-span-5 flex flex-col gap-6">
-          <!-- Expiring Soon Drawer -->
           <div class="bg-slate-900/80 border border-white/5 rounded-2xl p-6 shadow-md">
             <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-amber-400 text-xl">warning</span>
                 <h3 class="text-lg font-bold text-white">Expiring Within 7 Days</h3>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">
-                ${kpis.expiringSoonMembers.length} Members
-              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">${kpis.expiringSoonMembers.length} Members</span>
             </div>
-
             <div class="flex flex-col gap-3">
               ${kpis.expiringSoonMembers.length === 0 ? `
-                <div class="text-sm text-slate-500 py-4 text-center">No subscriptions expiring in the next 7 days.</div>
+                <div class="flex flex-col items-center py-6 text-center">
+                  <span class="material-symbols-outlined text-slate-700 text-4xl mb-2">celebration</span>
+                  <div class="text-sm text-slate-500">No subscriptions expiring soon.</div>
+                </div>
               ` : kpis.expiringSoonMembers.map(m => `
                 <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-white/5 hover:border-amber-500/30 transition-all">
                   <div class="flex items-center gap-3">
-                    <img src="${m.photoUrl}" class="w-10 h-10 rounded-full object-cover border border-white/10" alt="${m.fullName}"/>
+                    <img src="${m.photoUrl || ''}" class="w-10 h-10 rounded-full object-cover border border-white/10" alt="${m.fullName}" onerror="this.style.display='none'"/>
                     <div>
                       <div class="text-sm font-bold text-white">${m.fullName}</div>
                       <div class="text-xs text-amber-400 font-semibold">${m.currentSubscription.planName} • Expires in ${m.currentSubscription.daysRemaining} days</div>
                     </div>
                   </div>
-                  <a href="#/billing" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">
-                    Renew
-                  </a>
+                  <a href="#/billing" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shrink-0">Renew</a>
                 </div>
               `).join('')}
             </div>
           </div>
 
-          <!-- White-Label Status Banner -->
           <div class="p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
             <div class="flex items-center gap-3 mb-2">
               <span class="material-symbols-outlined text-cyan-400 text-2xl">verified_user</span>
               <h4 class="text-base font-bold text-white">White-Label Brand Edition</h4>
             </div>
             <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              ${gym.branding.isWhiteLabelActive 
+              ${gym.branding.isWhiteLabelActive
                 ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are fully active.'
-                : 'Upgrade to White-Label Pro to display your own custom logo, custom colors, and provide members with a branded mobile app.'
-              }
+                : 'Upgrade to White-Label Pro to display your own custom logo, custom colors, and provide members with a branded mobile app.'}
             </p>
             <a href="#/whitelabel" class="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline">
               <span>Customize Branding & Settings</span>
@@ -230,4 +206,8 @@ export function renderDashboard() {
       </div>
     </div>
   `;
+}
+
+export function initDashboardEvents() {
+  // KPI cards use onclick attributes for navigation - no additional binding needed
 }

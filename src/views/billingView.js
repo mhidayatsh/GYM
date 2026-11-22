@@ -286,9 +286,22 @@ export function initBillingEvents() {
       const memberId = e.target.value;
       const member = store.getMembers().find(m => m.memberId === memberId);
       if (member) {
-        document.getElementById('receipt-member-name').textContent = member.fullName;
-        document.getElementById('receipt-member-id').textContent = member.memberId;
-        document.getElementById('receipt-member-phone').textContent = member.phone;
+        const rName = document.getElementById('receipt-member-name');
+        const rId = document.getElementById('receipt-member-id');
+        const rPhone = document.getElementById('receipt-member-phone');
+        const planName = document.getElementById('pos-plan-name');
+        const basePrice = document.getElementById('pos-base-price');
+        
+        if (rName) rName.textContent = member.fullName;
+        if (rId) rId.textContent = member.memberId;
+        if (rPhone) rPhone.textContent = member.phone;
+        
+        if (member.currentSubscription && planName) {
+          planName.textContent = member.currentSubscription.planName + ' Renewal';
+        }
+        if (member.currentSubscription && basePrice) {
+          basePrice.textContent = '₹' + (member.currentSubscription.fee / 100).toLocaleString('en-IN');
+        }
       }
     });
   }
@@ -310,7 +323,7 @@ export function initBillingEvents() {
       const memberId = selectMember.value;
       const amountRupees = parseFloat(inputAmount.value);
       if (!amountRupees || amountRupees <= 0) {
-        alert('Please enter a valid payment amount.');
+        showToast('Please enter a valid payment amount.', 'warning');
         return;
       }
 
@@ -326,10 +339,10 @@ export function initBillingEvents() {
           notes
         });
 
-        alert(`🎉 PAYMENT SUCCESSFUL!\nReceipt No: ${payment.receiptNo}\nAmount: ₹${(payment.amount/100).toLocaleString('en-IN')}\nMode: ${payment.method}`);
+        showToast(`Payment Successful! Receipt: ${payment.receiptNo} | ₹${(payment.amount/100).toLocaleString('en-IN')} via ${payment.method}`, 'success');
         window.location.hash = '#/dashboard';
       } catch (err) {
-        alert(`Error: ${err.message}`);
+        showToast(`Error: ${err.message}`, 'error');
       }
     });
   }

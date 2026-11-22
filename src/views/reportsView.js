@@ -142,13 +142,16 @@ export function renderReports() {
 export function initReportsEvents() {
   document.getElementById('btn-export-members-csv')?.addEventListener('click', () => {
     store.exportMembersCSV();
+    showToast('Members CSV exported successfully!', 'success');
   });
 
   document.getElementById('btn-export-attendance-csv')?.addEventListener('click', () => {
     store.exportAttendanceCSV();
+    showToast('Attendance CSV exported successfully!', 'success');
   });
 
   document.getElementById('btn-export-payments-csv')?.addEventListener('click', () => {
     store.exportPaymentsCSV();
+    showToast('Payments CSV exported successfully!', 'success');
   });
 }

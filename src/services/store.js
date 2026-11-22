@@ -871,7 +871,9 @@ class StoreService {
   // CSV Data Export Engine
   exportToCSV(filename, rows) {
     if (!rows || !rows.length) {
-      alert('No data available to export.');
+      if (typeof showToast === 'function') {
+        showToast('No data available to export.', 'warning');
+      }
       return;
     }
     const separator = ',';

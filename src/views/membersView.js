@@ -5,6 +5,10 @@ export function renderMembers() {
   const members = store.getMembers();
   const plans = store.data.plans.filter(p => p.gymId === gym.gymId);
 
+  const countActive = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'active').length;
+  const countExpiring = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'expiring_soon').length;
+  const countExpired = members.filter(m => !m.currentSubscription || m.currentSubscription.status === 'expired').length;
+
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Header -->
@@ -34,18 +38,18 @@ export function renderMembers() {
           />
         </div>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <button class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+        <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+          <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" data-filter="all">
             All (${members.length})
           </button>
-          <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors">
-            Active
+          <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="active">
+            Active (${countActive})
           </button>
-          <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors">
-            Expiring Soon
+          <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="expiring_soon">
+            Expiring (${countExpiring})
           </button>
-          <button class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors">
-            Expired
+          <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="expired">
+            Expired (${countExpired})
           </button>
         </div>
       </div>
@@ -66,8 +70,10 @@ export function renderMembers() {
               </tr>
             </thead>
             <tbody id="member-dir-tbody" class="divide-y divide-white/5">
-              ${members.map(m => `
-                <tr class="hover:bg-slate-800/40 transition-colors">
+              ${members.map(m => {
+                const subStatus = m.currentSubscription ? m.currentSubscription.status : 'no_plan';
+                return `
+                <tr class="hover:bg-slate-800/40 transition-colors member-row" data-name="${m.fullName.toLowerCase()}" data-phone="${m.phone}" data-id="${m.memberId.toLowerCase()}" data-status="${subStatus}">
                   <td class="py-3.5 px-4">
                     <div class="flex items-center gap-3">
                       <img src="${m.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" class="w-9 h-9 rounded-full object-cover border border-white/10" alt="${m.fullName}"/>
@@ -111,21 +117,27 @@ export function renderMembers() {
                     </div>
                   </td>
                 </tr>
-              `).join('')}
+              `;}).join('')}
             </tbody>
           </table>
+        </div>
+
+        <!-- Empty search state -->
+        <div id="member-empty-search" class="hidden flex flex-col items-center py-12 text-center">
+          <span class="material-symbols-outlined text-slate-600 text-4xl mb-2">person_search</span>
+          <p class="text-sm text-slate-400">No members found matching your search.</p>
         </div>
       </div>
 
       <!-- Add Member Modal (Hidden by Default) -->
       <div id="modal-add-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-scaleUp">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-scaleUp modal-content">
           <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-400">person_add</span>
               <span>Register New Member</span>
             </h3>
-            <button id="btn-close-modal" class="text-slate-400 hover:text-white">
+            <button id="btn-close-modal" class="text-slate-400 hover:text-white transition-colors">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
@@ -174,10 +186,10 @@ export function renderMembers() {
             </div>
 
             <div class="pt-3 border-t border-white/5 flex items-center justify-end gap-3 mt-2">
-              <button type="button" id="btn-cancel-modal" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold">
+              <button type="button" id="btn-cancel-modal" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors">
                 Cancel
               </button>
-              <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
+              <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20 transition-colors">
                 Enroll & Save
               </button>
             </div>
@@ -194,6 +206,8 @@ export function initMembersEvents() {
   const btnCancel = document.getElementById('btn-cancel-modal');
   const modal = document.getElementById('modal-add-member');
   const form = document.getElementById('form-new-member');
+  const searchInput = document.getElementById('member-dir-search');
+  const emptyState = document.getElementById('member-empty-search');
 
   const openModal = () => modal?.classList.remove('hidden');
   const closeModal = () => modal?.classList.add('hidden');
@@ -202,6 +216,77 @@ export function initMembersEvents() {
   btnClose?.addEventListener('click', closeModal);
   btnCancel?.addEventListener('click', closeModal);
 
+  // Backdrop click to close modal
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+
+  // ─── Live Search ───────────────────────────────────────────────
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase().trim();
+      const rows = document.querySelectorAll('.member-row');
+      let visibleCount = 0;
+
+      rows.forEach(row => {
+        const name = row.getAttribute('data-name') || '';
+        const phone = row.getAttribute('data-phone') || '';
+        const id = row.getAttribute('data-id') || '';
+
+        const matches = !query || name.includes(query) || phone.includes(query) || id.includes(query);
+        row.style.display = matches ? '' : 'none';
+        if (matches) visibleCount++;
+      });
+
+      if (emptyState) {
+        emptyState.classList.toggle('hidden', visibleCount > 0);
+      }
+    });
+  }
+
+  // ─── Filter Buttons (All / Active / Expiring / Expired) ────────
+  document.querySelectorAll('.btn-member-filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const filter = btn.getAttribute('data-filter');
+
+      // Update active button styles
+      document.querySelectorAll('.btn-member-filter').forEach(b => {
+        b.className = 'btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors';
+      });
+      btn.className = 'btn-member-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+
+      // Filter rows
+      const rows = document.querySelectorAll('.member-row');
+      let visibleCount = 0;
+
+      rows.forEach(row => {
+        const status = row.getAttribute('data-status') || '';
+        let show = false;
+
+        if (filter === 'all') {
+          show = true;
+        } else if (filter === 'expired') {
+          show = (status === 'expired' || status === 'no_plan');
+        } else {
+          show = (status === filter);
+        }
+
+        row.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+      });
+
+      if (emptyState) {
+        emptyState.classList.toggle('hidden', visibleCount > 0);
+      }
+
+      // Clear search input when switching filters
+      if (searchInput) searchInput.value = '';
+    });
+  });
+
+  // ─── Form Submit ───────────────────────────────────────────────
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -244,7 +329,7 @@ export function initMembersEvents() {
         }
       });
 
-      alert(`✅ MEMBER REGISTERED!\nName: ${newMember.fullName}\nMember ID: ${newMember.memberId}\nPlan: ${planName}`);
+      showToast(`Member Registered! ${newMember.fullName} (${newMember.memberId}) enrolled in ${planName}`, 'success');
       closeModal();
       window.location.hash = '#/members';
     });

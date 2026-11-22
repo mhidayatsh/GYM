@@ -165,6 +165,13 @@ export function initExpensesEvents() {
   btnClose?.addEventListener('click', closeM);
   btnCancel?.addEventListener('click', closeM);
 
+  // Backdrop click to close
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeM();
+    });
+  }
+
   if (form) {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -180,7 +187,7 @@ export function initExpensesEvents() {
         note
       });
 
-      alert(`✅ Expense Logged: ₹${amountRupees} for ${category}`);
+      showToast(`Expense Logged: ₹${amountRupees} for ${category}`, 'success');
       closeM();
       window.location.hash = '#/expenses';
     });
@@ -191,6 +198,7 @@ export function initExpensesEvents() {
       const id = btn.getAttribute('data-id');
       if (confirm('Delete this expense record?')) {
         store.deleteExpense(id);
+        showToast('Expense record deleted', 'info');
         window.location.hash = '#/expenses';
       }
     });
