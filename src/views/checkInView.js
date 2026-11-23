@@ -40,7 +40,7 @@ export function renderCheckIn() {
           Instant Member Lookup (Name, Phone, or Member ID)
         </label>
         <div class="relative">
-          <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-2xl">
+          <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-2xl pointer-events-none select-none">
             search
           </span>
           <input 
@@ -48,7 +48,8 @@ export function renderCheckIn() {
             id="input-member-search" 
             autofocus
             placeholder="Type 'Vikram', '9876543210', or 'IFF-00214'... (Press Enter to Check In)"
-            class="w-full pl-13 pr-32 py-4 bg-slate-950 border border-white/10 rounded-xl text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
+            style="padding-left: 3.5rem;"
+            class="w-full pr-32 py-4 bg-slate-950 border border-white/10 rounded-xl text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
           />
           <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
             <span class="px-2 py-1 rounded bg-slate-800 text-slate-400 font-mono text-xs border border-white/5">

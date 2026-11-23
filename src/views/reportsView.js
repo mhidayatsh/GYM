@@ -60,9 +60,11 @@ export function renderReports() {
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Net Profit</span>
           <div class="text-2xl font-black ${report.netCollectionsRupees >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-mono mt-1">
-            ₹${report.netCollectionsRupees.toLocaleString('en-IN')}
+            ${report.netCollectionsRupees >= 0 ? '₹' + report.netCollectionsRupees.toLocaleString('en-IN') : '-₹' + Math.abs(report.netCollectionsRupees).toLocaleString('en-IN')}
           </div>
-          <div class="text-xs text-slate-400 mt-2">Operating profit</div>
+          <div class="text-xs ${report.netCollectionsRupees >= 0 ? 'text-slate-400' : 'text-rose-400 font-semibold'} mt-2">
+            ${report.netCollectionsRupees >= 0 ? 'Operating profit' : 'Operating deficit'}
+          </div>
         </div>
 
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
@@ -133,7 +135,7 @@ export function renderReports() {
               ${payments.map(p => `
                 <tr class="hover:bg-slate-800/40 transition-colors">
                   <td class="py-3 px-3 font-mono text-xs font-bold text-emerald-400">${p.receiptNo}</td>
-                  <td class="py-3 px-3 text-xs text-slate-400">${p.paidAt}</td>
+                  <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${p.paidAt}</td>
                   <td class="py-3 px-3 font-semibold text-white">${p.memberName}</td>
                   <td class="py-3 px-3 font-mono font-bold text-white">₹${(p.amount / 100).toLocaleString('en-IN')}</td>
                   <td class="py-3 px-3 text-xs text-slate-300">${p.method}</td>

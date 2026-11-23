@@ -214,16 +214,29 @@ export function renderWhiteLabel() {
               </div>
 
               <!-- Barcode Graphic -->
-              <div class="flex justify-center py-2 bg-white rounded-lg p-1">
-                <div class="w-full h-8 flex items-center justify-around overflow-hidden">
+              <div class="flex flex-col items-center justify-center py-2 px-3 bg-white rounded-xl shadow-inner">
+                <div class="w-full h-9 flex items-center justify-between px-1 overflow-hidden gap-[2px]">
                   <div class="w-1 h-full bg-slate-950"></div>
+                  <div class="w-[2px] h-full bg-slate-950"></div>
+                  <div class="w-1.5 h-full bg-slate-950"></div>
+                  <div class="w-[1px] h-full bg-slate-950"></div>
                   <div class="w-2 h-full bg-slate-950"></div>
-                  <div class="w-0.5 h-full bg-slate-950"></div>
+                  <div class="w-[1px] h-full bg-slate-950"></div>
                   <div class="w-1.5 h-full bg-slate-950"></div>
                   <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-2.5 h-full bg-slate-950"></div>
+                  <div class="w-[3px] h-full bg-slate-950"></div>
+                  <div class="w-[1px] h-full bg-slate-950"></div>
+                  <div class="w-2 h-full bg-slate-950"></div>
+                  <div class="w-[2px] h-full bg-slate-950"></div>
                   <div class="w-1 h-full bg-slate-950"></div>
+                  <div class="w-[3px] h-full bg-slate-950"></div>
+                  <div class="w-1 h-full bg-slate-950"></div>
+                  <div class="w-[2px] h-full bg-slate-950"></div>
+                  <div class="w-1.5 h-full bg-slate-950"></div>
+                  <div class="w-[1px] h-full bg-slate-950"></div>
+                  <div class="w-2 h-full bg-slate-950"></div>
                 </div>
+                <span class="text-[9px] font-mono tracking-widest font-bold text-slate-800 mt-1">IFF-00214-PASS</span>
               </div>
             </div>
 
@@ -294,11 +307,15 @@ export function initWhiteLabelEvents() {
       const gym = store.getActiveGym();
       const nextState = !gym.branding.isWhiteLabelActive;
       store.updateGymBranding({ isWhiteLabelActive: nextState });
+      if (gym.subscriptionTier) {
+        gym.subscriptionTier.tier = nextState ? 'white_label_pro' : 'standard';
+        store.save();
+      }
       showToast(nextState 
         ? 'White-Label Pro Activated! Custom logo, colors, and subdomain are now available.' 
         : 'Downgraded to Standard plan. Default FitPulse branding restored.'
       , nextState ? 'success' : 'info');
-      window.location.hash = '#/whitelabel';
+      window.location.hash = nextState ? '#/whitelabel' : '#/dashboard';
     });
   }
 

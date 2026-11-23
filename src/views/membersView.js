@@ -82,12 +82,12 @@ export function renderMembers() {
                       <img src="${m.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" class="w-9 h-9 rounded-full object-cover border border-white/10" alt="${m.fullName}"/>
                       <div>
                         <div class="font-bold text-white">${m.fullName}</div>
-                        <div class="text-[11px] text-slate-400">Joined ${m.joiningDate}</div>
+                        <div class="text-[11px] text-slate-400 whitespace-nowrap">Joined ${m.joiningDate}</div>
                       </div>
                     </div>
                   </td>
-                  <td class="py-3.5 px-4 font-mono text-xs text-emerald-400 font-bold">${m.memberId}</td>
-                  <td class="py-3.5 px-4 text-xs text-slate-300 font-mono">${m.phone}</td>
+                  <td class="py-3.5 px-4 font-mono text-xs text-emerald-400 font-bold whitespace-nowrap">${m.memberId}</td>
+                  <td class="py-3.5 px-4 text-xs text-slate-300 font-mono whitespace-nowrap">${m.phone}</td>
                   <td class="py-3.5 px-4 text-xs font-semibold text-white">
                     ${m.currentSubscription ? m.currentSubscription.planName : 'No Active Plan'}
                   </td>

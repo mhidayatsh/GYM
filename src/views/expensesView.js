@@ -39,9 +39,11 @@ export function renderExpenses() {
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Estimated Net Profit</span>
           <div class="text-2xl font-black ${report.netCollectionsRupees >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-mono mt-1">
-            ₹${report.netCollectionsRupees.toLocaleString('en-IN')}
+            ${report.netCollectionsRupees >= 0 ? '₹' + report.netCollectionsRupees.toLocaleString('en-IN') : '-₹' + Math.abs(report.netCollectionsRupees).toLocaleString('en-IN')}
           </div>
-          <div class="text-[11px] text-slate-400 mt-2">Collections minus expenses</div>
+          <div class="text-[11px] ${report.netCollectionsRupees >= 0 ? 'text-slate-400' : 'text-rose-400 font-semibold'} mt-2">
+            ${report.netCollectionsRupees >= 0 ? 'Collections minus expenses' : 'Operating deficit (expenses > revenue)'}
+          </div>
         </div>
       </div>
 
@@ -70,7 +72,7 @@ export function renderExpenses() {
             <tbody class="divide-y divide-white/5">
               ${expenses.map(exp => `
                 <tr class="hover:bg-slate-800/40 transition-colors">
-                  <td class="py-3 px-3 text-xs font-mono text-slate-400">${exp.expenseDate}</td>
+                  <td class="py-3 px-3 text-xs font-mono text-slate-400 whitespace-nowrap">${exp.expenseDate}</td>
                   <td class="py-3 px-3">
                     <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-200 border border-white/5">
                       ${exp.category}

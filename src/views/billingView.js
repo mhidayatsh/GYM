@@ -292,17 +292,32 @@ export function initBillingEvents() {
         const rPhone = document.getElementById('receipt-member-phone');
         const planName = document.getElementById('pos-plan-name');
         const basePrice = document.getElementById('pos-base-price');
+        const netPayable = document.getElementById('pos-net-payable');
+        const rItemName = document.getElementById('receipt-item-name');
+        const rItemPrice = document.getElementById('receipt-item-price');
+        const rTotal = document.getElementById('receipt-total-paid');
         
         if (rName) rName.textContent = member.fullName;
         if (rId) rId.textContent = member.memberId;
         if (rPhone) rPhone.textContent = member.phone;
         
-        if (member.currentSubscription && planName) {
-          planName.textContent = member.currentSubscription.planName + ' Renewal';
+        let feeRupees = 2500;
+        let planTitle = 'Membership Pass';
+        if (member.currentSubscription) {
+          feeRupees = member.currentSubscription.fee ? Math.round(member.currentSubscription.fee / 100) : 2500;
+          planTitle = member.currentSubscription.planName + ' Renewal';
+        } else if (member.totalOutstandingBalance > 0) {
+          feeRupees = Math.round(member.totalOutstandingBalance / 100);
+          planTitle = 'Pending Dues Settlement';
         }
-        if (member.currentSubscription && basePrice) {
-          basePrice.textContent = '₹' + (member.currentSubscription.fee / 100).toLocaleString('en-IN');
-        }
+
+        if (planName) planName.textContent = planTitle;
+        if (basePrice) basePrice.textContent = '₹' + feeRupees.toLocaleString('en-IN');
+        if (netPayable) netPayable.textContent = '₹' + feeRupees.toLocaleString('en-IN');
+        if (inputAmount) inputAmount.value = feeRupees;
+        if (rItemName) rItemName.textContent = planTitle;
+        if (rItemPrice) rItemPrice.textContent = '₹' + feeRupees.toLocaleString('en-IN') + '.00';
+        if (rTotal) rTotal.textContent = '₹' + feeRupees.toLocaleString('en-IN') + '.00';
       }
     });
   }

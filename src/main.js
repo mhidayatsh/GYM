@@ -345,7 +345,13 @@ function applyBranding() {
   const userNameEl = document.getElementById('sidebar-user-name');
   const userRoleEl = document.getElementById('sidebar-user-role');
   const userAvatarEl = document.getElementById('sidebar-user-avatar');
+  const selectPersona = document.getElementById('select-persona-role');
   const currentUser = auth.getCurrentUser();
+  const currentRole = auth.getCurrentRole();
+
+  if (selectPersona) {
+    selectPersona.value = currentRole;
+  }
 
   if (userNameEl) userNameEl.textContent = currentUser.fullName;
   if (userRoleEl) {
@@ -362,42 +368,97 @@ function applyBranding() {
     userAvatarEl.textContent = initials || 'FP';
   }
 
+  // Member-specific Topbar Adaptation (Privacy & RBAC Protection)
+  const topbarCheckIn = document.getElementById('topbar-btn-checkin');
+  const topbarNotif = document.getElementById('topbar-notif-wrapper');
+  const topbarContext = document.getElementById('topbar-context-badge');
+
+  if (currentRole === ROLES.MEMBER) {
+    if (topbarCheckIn) topbarCheckIn.style.display = 'none';
+    if (topbarNotif) topbarNotif.style.display = 'none';
+    if (topbarContext) topbarContext.textContent = `${gym.gymName} • Member Self-Service`;
+  } else {
+    if (topbarCheckIn) topbarCheckIn.style.display = 'flex';
+    if (topbarNotif) topbarNotif.style.display = 'block';
+    if (topbarContext) topbarContext.textContent = `FitPulse Cloud • Multi-Gym SaaS`;
+  }
+
   // Update sidebar nav visibility based on role
-  updateSidebarNavForRole(auth.getCurrentRole(), gym);
+  updateSidebarNavForRole(currentRole, gym);
   updateSubscriptionBanner();
   updateTopbarDate();
   updateNotifications();
 }
 
 function updateSidebarNavForRole(role, gym) {
-  // Hide super-admin nav item + section heading for non-super-admins
-  document.querySelectorAll('[data-route="super-admin"]').forEach(el => {
-    el.style.display = role === ROLES.SUPER_ADMIN ? '' : 'none';
-  });
-  const platformSection = document.getElementById('nav-section-platform');
-  if (platformSection) platformSection.style.display = role === ROLES.SUPER_ADMIN ? '' : 'none';
+  const isMember = role === ROLES.MEMBER;
+  const isSuperAdmin = role === ROLES.SUPER_ADMIN;
+  const isReceptionist = role === ROLES.RECEPTIONIST;
 
-  // Hide owner-only items from receptionist
-  const ownerOnlyRoutes = ['plans', 'expenses', 'reports', 'whitelabel'];
-  ownerOnlyRoutes.forEach(routeName => {
+  // ── All nav items categorized ──────────────────────────────────────────
+  const memberOnlyRoutes    = ['member-portal'];
+  const ownerOnlyRoutes     = ['plans', 'expenses', 'reports', 'whitelabel'];
+  const superAdminRoutes    = ['super-admin'];
+  const operationalRoutes   = ['dashboard', 'checkin', 'members', 'billing'];
+
+  // ── Section headings ───────────────────────────────────────────────────
+  const sections = {
+    'nav-section-platform': isSuperAdmin,
+    // hide section headings from members
+  };
+
+  const platformSection = document.getElementById('nav-section-platform');
+  if (platformSection) platformSection.style.display = isSuperAdmin ? '' : 'none';
+
+  // ── Hide ALL nav items from members except their portal ────────────────
+  [...operationalRoutes, ...ownerOnlyRoutes, 'whitelabel'].forEach(routeName => {
     document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
-      if (role === 'receptionist') {
-        el.style.display = 'none';
-      } else {
-        // Show but visually indicate if feature is locked
-        const featureKey = routes[routeName]?.requiredFeature;
-        const locked = featureKey && !hasFeature(featureKey, gym);
-        el.style.display = '';
-        const lockIcon = el.querySelector('.nav-lock-icon');
-        if (lockIcon) lockIcon.style.display = locked ? 'inline' : 'none';
-      }
+      el.style.display = isMember ? 'none' : '';
     });
   });
 
-  // Hide member portal from non-members (or show based on tier for owners)
-  document.querySelectorAll('[data-route="member-portal"]').forEach(el => {
-    el.style.display = role === 'member' ? '' : 'none';
+  // Also hide section labels from members
+  document.querySelectorAll('.nav-section-label').forEach(el => {
+    el.style.display = isMember ? 'none' : '';
   });
+
+  // ── Super admin nav ────────────────────────────────────────────────────
+  superAdminRoutes.forEach(routeName => {
+    document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
+      el.style.display = isSuperAdmin ? '' : 'none';
+    });
+  });
+
+  // ── Member portal (only for members) ──────────────────────────────────
+  memberOnlyRoutes.forEach(routeName => {
+    document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
+      el.style.display = isMember ? '' : 'none';
+    });
+  });
+
+  // ── Owner-only routes: hide from receptionist + show lock icon if tier-locked ──
+  ownerOnlyRoutes.forEach(routeName => {
+    document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
+      if (isMember) return; // already hidden above
+      if (isReceptionist) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = '';
+      const featureKey = routes[routeName]?.requiredFeature;
+      const locked = featureKey && !hasFeature(featureKey, gym);
+      const lockIcon = el.querySelector('.nav-lock-icon');
+      if (lockIcon) lockIcon.style.display = locked ? 'inline' : 'none';
+    });
+  });
+
+  // ── Workspace switcher: hide from members ─────────────────────────────
+  const gymSwitcherWrap = document.getElementById('select-active-gym')?.closest('div');
+  if (gymSwitcherWrap) gymSwitcherWrap.style.display = isMember ? 'none' : '';
+
+  // ── Subscription banner: hide from members ────────────────────────────
+  const subBanner = document.getElementById('subscription-status-banner');
+  if (subBanner && isMember) subBanner.style.display = 'none';
 }
 
 function handleNavigation() {
@@ -508,9 +569,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const selectPersona = document.getElementById('select-persona-role');
   selectPersona?.addEventListener('change', (e) => {
-    auth.switchPersona(e.target.value);
+    const targetRole = e.target.value;
+    auth.switchPersona(targetRole);
     applyBranding();
-    handleNavigation();
+    
+    if (targetRole === ROLES.MEMBER) {
+      window.location.hash = '#/member-portal';
+    } else {
+      const currentRoute = window.location.hash.replace(/^#\/?/, '').split('?')[0];
+      if (currentRoute === 'member-portal') {
+        window.location.hash = '#/dashboard';
+      } else {
+        handleNavigation();
+      }
+    }
     showToast(`Switched to: ${auth.getCurrentUser().fullName} (${auth.getCurrentUser().role.replace('_', ' ')})`, 'info');
   });
 
