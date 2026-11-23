@@ -33,7 +33,12 @@ const defaultSeedData = {
         tier: 'white_label_pro',
         pricePaid: 2499,
         status: 'active',
-        expiresAt: '2027-11-01'
+        expiresAt: '2027-11-01',
+        billingCycle: 'annual',
+        startedAt: '2026-11-01',
+        trialEndsAt: null,
+        featureOverrides: {},
+        suspendedReason: null
       },
       branding: {
         isWhiteLabelActive: true,
@@ -76,7 +81,12 @@ const defaultSeedData = {
         tier: 'standard',
         pricePaid: 999,
         status: 'active',
-        expiresAt: '2027-05-15'
+        expiresAt: '2027-05-15',
+        billingCycle: 'monthly',
+        startedAt: '2026-05-15',
+        trialEndsAt: null,
+        featureOverrides: {},
+        suspendedReason: null
       },
       branding: {
         isWhiteLabelActive: false,
@@ -98,6 +108,54 @@ const defaultSeedData = {
         expiringAlertDays: 7,
         allowMultipleDailyCheckIns: false,
         allowExpiredCheckInOverride: true
+      }
+    },
+    'gym_apex': {
+      gymId: 'gym_apex',
+      gymName: 'Apex Strength Studio',
+      legalEntity: 'Apex Fitness LLP',
+      slug: 'apex',
+      ownerUid: 'user_karan_03',
+      phone: '+91 40 2900 7788',
+      email: 'hello@apexstrength.in',
+      address: {
+        street: '7 Jubilee Hills, Road No. 36',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        pincode: '500033',
+        country: 'India'
+      },
+      subscriptionTier: {
+        tier: 'trial',
+        pricePaid: 0,
+        status: 'trial',
+        expiresAt: '2026-12-07',
+        billingCycle: 'monthly',
+        startedAt: '2026-11-23',
+        trialEndsAt: '2026-12-07',
+        featureOverrides: {},
+        suspendedReason: null
+      },
+      branding: {
+        isWhiteLabelActive: false,
+        logoText: 'APEX',
+        subText: 'Strength Studio',
+        logoUrl: '',
+        primaryColor: '#f59e0b',
+        secondaryColor: '#f97316',
+        receiptHeader: 'Apex Strength Studio',
+        gstin: '36AABCA1234X1Z3',
+        memberIdPrefix: 'APX-',
+        receiptPrefix: 'APX-REC-',
+        customDomain: ''
+      },
+      settings: {
+        currency: 'INR',
+        currencySymbol: '₹',
+        timezone: 'Asia/Kolkata',
+        expiringAlertDays: 7,
+        allowMultipleDailyCheckIns: false,
+        allowExpiredCheckInOverride: false
       }
     }
   },
@@ -944,6 +1002,186 @@ class StoreService {
       Notes: p.notes
     }));
     this.exportToCSV('gym_payments', rows);
+  }
+
+  // ─── SaaS Subscription Management (Super Admin Only) ────────────────────────
+
+  getAllGyms() {
+    return Object.values(this.data.gyms);
+  }
+
+  getGymById(gymId) {
+    return this.data.gyms[gymId] || null;
+  }
+
+  // Update subscription tier for any gym (developer/super-admin operation)
+  updateGymSubscription(gymId, tierData) {
+    const gym = this.data.gyms[gymId];
+    if (!gym) throw new Error(`Gym ${gymId} not found`);
+
+    const previousTier = gym.subscriptionTier?.tier;
+    Object.assign(gym.subscriptionTier, tierData);
+
+    // Auto-update white-label flag based on tier
+    if (tierData.tier === 'white_label_pro') {
+      gym.branding.isWhiteLabelActive = true;
+    } else if (tierData.tier && tierData.tier !== 'white_label_pro') {
+      gym.branding.isWhiteLabelActive = false;
+    }
+
+    this.logAudit('SUBSCRIPTION_CHANGED',
+      `Gym ${gym.gymName}: ${previousTier} → ${tierData.tier || previousTier} by ${this.data.currentUser.fullName}`);
+    this.save();
+    return gym;
+  }
+
+  // Suspend a gym (all features locked, read-only)
+  suspendGym(gymId, reason = 'Non-payment / Policy violation') {
+    const gym = this.data.gyms[gymId];
+    if (!gym) throw new Error(`Gym ${gymId} not found`);
+
+    gym.subscriptionTier.status = 'suspended';
+    gym.subscriptionTier.suspendedReason = reason;
+    this.logAudit('GYM_SUSPENDED', `Gym ${gym.gymName} SUSPENDED: ${reason}`);
+    this.save();
+    return gym;
+  }
+
+  // Reactivate a suspended gym
+  reactivateGym(gymId) {
+    const gym = this.data.gyms[gymId];
+    if (!gym) throw new Error(`Gym ${gymId} not found`);
+
+    gym.subscriptionTier.status = 'active';
+    gym.subscriptionTier.suspendedReason = null;
+    this.logAudit('GYM_REACTIVATED', `Gym ${gym.gymName} reactivated`);
+    this.save();
+    return gym;
+  }
+
+  // Convert trial to paid plan
+  convertTrialToPaid(gymId, newTier, billingCycle = 'monthly') {
+    const gym = this.data.gyms[gymId];
+    if (!gym) throw new Error(`Gym ${gymId} not found`);
+
+    const tierPrices = { standard: 999, professional: 1999, white_label_pro: 2499 };
+    const expiryDate = new Date();
+    expiryDate.setMonth(expiryDate.getMonth() + (billingCycle === 'annual' ? 12 : 1));
+
+    this.updateGymSubscription(gymId, {
+      tier: newTier,
+      pricePaid: tierPrices[newTier] || 999,
+      status: 'active',
+      expiresAt: expiryDate.toISOString().split('T')[0],
+      billingCycle,
+      trialEndsAt: null
+    });
+
+    this.logAudit('TRIAL_CONVERTED', `${gym.gymName}: Trial → ${newTier} (${billingCycle})`);
+    this.save();
+    return gym;
+  }
+
+  // Override individual feature for a specific gym (developer fine-grained control)
+  setFeatureOverride(gymId, featureName, allowed) {
+    const gym = this.data.gyms[gymId];
+    if (!gym) throw new Error(`Gym ${gymId} not found`);
+
+    if (!gym.subscriptionTier.featureOverrides) gym.subscriptionTier.featureOverrides = {};
+    gym.subscriptionTier.featureOverrides[featureName] = Boolean(allowed);
+
+    this.logAudit('FEATURE_OVERRIDE',
+      `${gym.gymName}: feature "${featureName}" ${allowed ? 'ENABLED' : 'DISABLED'} by override`);
+    this.save();
+    return gym;
+  }
+
+  // Remove a specific feature override (revert to tier default)
+  removeFeatureOverride(gymId, featureName) {
+    const gym = this.data.gyms[gymId];
+    if (!gym) return;
+    if (gym.subscriptionTier.featureOverrides) {
+      delete gym.subscriptionTier.featureOverrides[featureName];
+    }
+    this.logAudit('FEATURE_OVERRIDE_REMOVED', `${gym.gymName}: override for "${featureName}" removed`);
+    this.save();
+  }
+
+  // Provision a brand new gym workspace (super-admin creates gym)
+  provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, city, state, tier = 'trial' }) {
+    const gymId = 'gym_' + gymName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 10) + '_' + Date.now();
+    const prefix = gymName.substring(0, 3).toUpperCase() + '-';
+
+    const trialEnd = new Date();
+    trialEnd.setDate(trialEnd.getDate() + 14);
+
+    const newGym = {
+      gymId,
+      gymName,
+      legalEntity: gymName + ' Pvt. Ltd.',
+      slug: gymId.replace('gym_', ''),
+      ownerUid: 'user_' + ownerEmail.split('@')[0] + '_' + Date.now(),
+      phone: ownerPhone || '',
+      email: ownerEmail,
+      address: { street: '', city: city || '', state: state || '', pincode: '', country: 'India' },
+      subscriptionTier: {
+        tier,
+        pricePaid: 0,
+        status: tier === 'trial' ? 'trial' : 'active',
+        expiresAt: trialEnd.toISOString().split('T')[0],
+        billingCycle: 'monthly',
+        startedAt: new Date().toISOString().split('T')[0],
+        trialEndsAt: tier === 'trial' ? trialEnd.toISOString().split('T')[0] : null,
+        featureOverrides: {},
+        suspendedReason: null
+      },
+      branding: {
+        isWhiteLabelActive: false,
+        logoText: prefix.replace('-', ''),
+        subText: 'Fitness Center',
+        logoUrl: '',
+        primaryColor: '#10b981',
+        secondaryColor: '#06b6d4',
+        receiptHeader: gymName,
+        gstin: '',
+        memberIdPrefix: prefix,
+        receiptPrefix: prefix + 'REC-',
+        customDomain: ''
+      },
+      settings: {
+        currency: 'INR',
+        currencySymbol: '₹',
+        timezone: 'Asia/Kolkata',
+        expiringAlertDays: 7,
+        allowMultipleDailyCheckIns: false,
+        allowExpiredCheckInOverride: false
+      }
+    };
+
+    this.data.gyms[gymId] = newGym;
+    this.logAudit('GYM_PROVISIONED',
+      `New gym workspace created: ${gymName} (${gymId}) for ${ownerName} — Tier: ${tier}`);
+    this.save();
+    return newGym;
+  }
+
+  // Platform MRR calculation (all gyms)
+  getPlatformMRR() {
+    const tierPrices = { trial: 0, standard: 999, professional: 1999, white_label_pro: 2499 };
+    let totalMRR = 0;
+    const breakdown = { trial: 0, standard: 0, professional: 0, white_label_pro: 0 };
+
+    for (const gym of Object.values(this.data.gyms)) {
+      const sub = gym.subscriptionTier;
+      if (sub.status === 'active' || sub.status === 'trial') {
+        const price = tierPrices[sub.tier] || 0;
+        const monthly = sub.billingCycle === 'annual' ? Math.round(price / 1.1) : price; // ~10% annual discount
+        totalMRR += monthly;
+        breakdown[sub.tier] = (breakdown[sub.tier] || 0) + monthly;
+      }
+    }
+
+    return { totalMRR, breakdown };
   }
 
   logAudit(action, details) {

@@ -1,8 +1,11 @@
 import { store } from '../services/store.js';
+import { auth, ROLES } from '../services/auth.js';
 
 export function renderMembers() {
   const gym = store.getActiveGym();
   const members = store.getMembers();
+  const isReceptionist = auth.isReceptionist();
+  const isOwner = auth.isOwner();
   const plans = store.data.plans.filter(p => p.gymId === gym.gymId);
 
   const countActive = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'active').length;
@@ -65,7 +68,7 @@ export function renderMembers() {
                 <th class="py-3.5 px-4">Contact</th>
                 <th class="py-3.5 px-4">Active Plan</th>
                 <th class="py-3.5 px-4">Expiry Status</th>
-                <th class="py-3.5 px-4">Dues</th>
+                ${isReceptionist ? '' : '<th class="py-3.5 px-4">Dues</th>'}
                 <th class="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -104,7 +107,7 @@ export function renderMembers() {
                     `}
                   </td>
                   <td class="py-3.5 px-4 font-mono text-xs font-bold ${m.totalOutstandingBalance > 0 ? 'text-amber-400' : 'text-slate-400'}">
-                    ₹${(m.totalOutstandingBalance / 100).toLocaleString('en-IN')}
+                    ${isReceptionist ? '<span class="text-slate-600">—</span>' : '₹' + (m.totalOutstandingBalance / 100).toLocaleString('en-IN')}
                   </td>
                   <td class="py-3.5 px-4 text-right">
                     <div class="flex items-center justify-end gap-1.5">
@@ -309,6 +312,7 @@ export function renderMembers() {
 }
 
 export function initMembersEvents() {
+  const isReceptionist = auth.isReceptionist();
   const btnOpen = document.getElementById('btn-open-add-member-modal');
   const btnClose = document.getElementById('btn-close-modal');
   const btnCancel = document.getElementById('btn-cancel-modal');
@@ -321,9 +325,14 @@ export function initMembersEvents() {
   const profileModal = document.getElementById('modal-member-profile');
   const btnCloseProfile = document.getElementById('btn-close-profile-modal');
 
-  const openModal = () => modal?.classList.remove('hidden');
+  const openModal = () => {
+    if (isReceptionist) {
+      showToast('Only Gym Owners can register new members.', 'warning');
+      return;
+    }
+    modal?.classList.remove('hidden');
+  };
   const closeModal = () => modal?.classList.add('hidden');
-
   const closeProfile = () => profileModal?.classList.add('hidden');
 
   btnOpen?.addEventListener('click', openModal);

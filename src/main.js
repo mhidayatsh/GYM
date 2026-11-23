@@ -1,5 +1,6 @@
 import { store } from './services/store.js';
 import { auth, ROLES } from './services/auth.js';
+import { hasFeature, getUpgradePrompt, getTierLabel, getTierBadge, SUBSCRIPTION_TIERS } from './config/features.js';
 import { renderDashboard, initDashboardEvents } from './views/dashboardView.js';
 import { renderCheckIn, initCheckInEvents } from './views/checkInView.js';
 import { renderMembers, initMembersEvents } from './views/membersView.js';
@@ -16,9 +17,7 @@ import { renderLogin, initLoginEvents } from './views/loginView.js';
 window.showToast = function(message, type = 'success', duration = 3500) {
   const container = document.getElementById('toast-container');
   if (!container) return;
-
   const icons = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
-
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
   toast.innerHTML = `
@@ -26,27 +25,126 @@ window.showToast = function(message, type = 'success', duration = 3500) {
     <span>${message}</span>
   `;
   container.appendChild(toast);
-
   setTimeout(() => {
     toast.style.animation = 'toastOut 0.3s ease-in forwards';
     toast.addEventListener('animationend', () => toast.remove());
   }, duration);
 };
 
-// ─── Route Handlers Registry ───────────────────────────────────────────
+// ─── Route Registry with Feature-Gate Config ───────────────────────────
+// requiredRole: minimum role to access (super_admin > gym_owner > receptionist > member)
+// requiredFeature: feature key from FEATURE_MATRIX; null = always accessible
+// receptionistAllowed: explicitly mark if receptionist can access
 const routes = {
-  'dashboard': { render: renderDashboard, init: initDashboardEvents, ownerOnly: false },
-  'checkin': { render: renderCheckIn, init: initCheckInEvents, ownerOnly: false },
-  'members': { render: renderMembers, init: initMembersEvents, ownerOnly: false },
-  'billing': { render: renderBilling, init: initBillingEvents, ownerOnly: false },
-  'plans': { render: renderPlans, init: initPlansEvents, ownerOnly: true },
-  'expenses': { render: renderExpenses, init: initExpensesEvents, ownerOnly: true },
-  'reports': { render: renderReports, init: initReportsEvents, ownerOnly: true },
-  'whitelabel': { render: renderWhiteLabel, init: initWhiteLabelEvents, ownerOnly: true },
-  'member-portal': { render: renderMemberPortal, init: initMemberPortalEvents, ownerOnly: false },
-  'super-admin': { render: renderSuperAdmin, init: initSuperAdminEvents, ownerOnly: false },
-  'login': { render: renderLogin, init: initLoginEvents, ownerOnly: false }
+  'dashboard':     { render: renderDashboard,    init: initDashboardEvents,    requiredRole: 'receptionist',   requiredFeature: null             },
+  'checkin':       { render: renderCheckIn,       init: initCheckInEvents,       requiredRole: 'receptionist',   requiredFeature: 'checkIn'        },
+  'members':       { render: renderMembers,       init: initMembersEvents,       requiredRole: 'receptionist',   requiredFeature: 'memberDirectory' },
+  'billing':       { render: renderBilling,       init: initBillingEvents,       requiredRole: 'receptionist',   requiredFeature: 'billing'        },
+  'plans':         { render: renderPlans,         init: initPlansEvents,         requiredRole: 'gym_owner',      requiredFeature: 'memberPlans'    },
+  'expenses':      { render: renderExpenses,      init: initExpensesEvents,      requiredRole: 'gym_owner',      requiredFeature: 'expenses'       },
+  'reports':       { render: renderReports,       init: initReportsEvents,       requiredRole: 'gym_owner',      requiredFeature: 'basicReports'   },
+  'whitelabel':    { render: renderWhiteLabel,    init: initWhiteLabelEvents,    requiredRole: 'gym_owner',      requiredFeature: 'whiteLabel'     },
+  'member-portal': { render: renderMemberPortal,  init: initMemberPortalEvents,  requiredRole: 'member',         requiredFeature: null             },
+  'super-admin':   { render: renderSuperAdmin,    init: initSuperAdminEvents,    requiredRole: 'super_admin',    requiredFeature: null             },
+  'login':         { render: renderLogin,         init: initLoginEvents,         requiredRole: null,             requiredFeature: null             }
 };
+
+// Role hierarchy for comparison
+const ROLE_WEIGHT = {
+  super_admin: 100,
+  gym_owner: 50,
+  receptionist: 20,
+  member: 10,
+  guest: 0
+};
+
+function roleAllows(userRole, requiredRole) {
+  if (!requiredRole) return true;
+  return (ROLE_WEIGHT[userRole] || 0) >= (ROLE_WEIGHT[requiredRole] || 0);
+}
+
+// ─── Upgrade Prompt Card ───────────────────────────────────────────────
+function renderUpgradeCard(featureName, gym) {
+  const info = getUpgradePrompt(featureName, gym.subscriptionTier?.tier);
+  const tierInfo = SUBSCRIPTION_TIERS[info.requiredTier.toLowerCase().replace(/[^a-z_]/g, '_')] || {};
+  return `
+    <div class="flex flex-col items-center justify-center min-h-[460px] text-center p-8 animate-fadeIn">
+      <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-500/30 flex items-center justify-center mb-6">
+        <span class="material-symbols-outlined text-amber-400 text-4xl">${info.featureIcon}</span>
+      </div>
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold mb-4">
+        <span class="material-symbols-outlined text-sm">lock</span>
+        Feature Locked
+      </div>
+      <h2 class="text-2xl font-extrabold text-white mb-2">${info.featureLabel}</h2>
+      <p class="text-sm text-slate-400 max-w-md mb-6">
+        This feature is available from the <strong class="text-white">${info.requiredTier}</strong> plan 
+        (${info.requiredTierPrice}). Your current plan is <strong class="text-white">${info.currentTier}</strong> 
+        (${info.currentTierPrice}).
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <a href="mailto:sales@fitpulse.app?subject=Upgrade Request: ${info.featureLabel}" 
+          class="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">upgrade</span>
+          Upgrade to ${info.requiredTier}
+        </a>
+        <a href="#/dashboard" class="px-5 py-3 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 transition-colors">
+          Return to Dashboard
+        </a>
+      </div>
+      <p class="text-xs text-slate-500 mt-6">
+        Contact <a href="mailto:sales@fitpulse.app" class="text-emerald-400 hover:underline">sales@fitpulse.app</a> 
+        or call <strong>+91 99999 88888</strong> to upgrade your plan.
+      </p>
+    </div>
+  `;
+}
+
+// ─── Suspended Gym Block ───────────────────────────────────────────────
+function renderSuspendedBlock(gym) {
+  const reason = gym.subscriptionTier?.suspendedReason || 'Policy violation';
+  return `
+    <div class="flex flex-col items-center justify-center min-h-[460px] text-center p-8 animate-fadeIn">
+      <div class="w-20 h-20 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mb-6">
+        <span class="material-symbols-outlined text-rose-400 text-4xl">block</span>
+      </div>
+      <h2 class="text-2xl font-extrabold text-rose-400 mb-2">Account Suspended</h2>
+      <p class="text-sm text-slate-400 max-w-md mb-3">
+        Your gym workspace has been temporarily suspended by FitPulse Platform.
+      </p>
+      <div class="px-4 py-2.5 rounded-xl bg-slate-900 border border-rose-500/20 text-xs text-rose-300 mb-6 max-w-sm">
+        <strong>Reason:</strong> ${reason}
+      </div>
+      <p class="text-xs text-slate-500">
+        Contact <a href="mailto:support@fitpulse.app" class="text-cyan-400 hover:underline">support@fitpulse.app</a> 
+        or call <strong>+91 99999 88888</strong> to resolve this.
+      </p>
+    </div>
+  `;
+}
+
+// ─── Role Restricted Block ─────────────────────────────────────────────
+function renderRoleRestricted(userRole, requiredRole) {
+  const roleLabels = {
+    receptionist: 'Front-Desk Receptionist',
+    gym_owner: 'Gym Owner',
+    super_admin: 'Super Admin',
+    member: 'Member'
+  };
+  return `
+    <div class="flex flex-col items-center justify-center min-h-[400px] text-center p-8 bg-slate-900 border border-rose-500/20 rounded-2xl animate-fadeIn">
+      <span class="material-symbols-outlined text-rose-400 text-5xl mb-3">shield_lock</span>
+      <h2 class="text-xl font-bold text-white mb-2">Access Restricted</h2>
+      <p class="text-xs text-slate-400 max-w-md mb-4">
+        You are signed in as <strong class="text-white">${roleLabels[userRole] || userRole}</strong>. 
+        This section requires <strong class="text-white">${roleLabels[requiredRole] || requiredRole}</strong> access or higher.
+      </p>
+      <a href="#/dashboard" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
+        Return to Dashboard
+      </a>
+    </div>
+  `;
+}
 
 function render404() {
   return `
@@ -74,8 +172,9 @@ function updateGymDropdown() {
   if (!selectGym) return;
   const gyms = Object.values(store.data.gyms);
   const currentVal = store.data.activeGymId;
+  const tierLabels = { trial: 'Trial', standard: 'Standard', professional: 'Pro', white_label_pro: 'WL Pro' };
   selectGym.innerHTML = gyms.map(g =>
-    `<option value="${g.gymId}" ${g.gymId === currentVal ? 'selected' : ''}>${g.gymName} (${g.branding.isWhiteLabelActive ? 'White-Label' : 'Standard'})</option>`
+    `<option value="${g.gymId}" ${g.gymId === currentVal ? 'selected' : ''}>${g.gymName} (${tierLabels[g.subscriptionTier?.tier] || 'Std'})</option>`
   ).join('');
 }
 
@@ -88,19 +187,37 @@ function updateNotifications() {
   const members = store.getMembers();
   const alerts = [];
 
+  // Gym-level alerts (subscription)
+  const gym = store.getActiveGym();
+  const sub = gym?.subscriptionTier;
+  if (sub?.status === 'trial' && sub?.trialEndsAt) {
+    const daysLeft = Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000 * 60 * 60 * 24));
+    if (daysLeft >= 0) {
+      alerts.push({
+        type: 'trial',
+        title: `Free Trial — ${daysLeft} days left`,
+        desc: 'Upgrade before trial expires to keep your data',
+        link: 'mailto:sales@fitpulse.app',
+        action: 'Upgrade',
+        badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        dotColor: 'bg-amber-400'
+      });
+    }
+  }
+
   members.forEach(m => {
-    const sub = m.currentSubscription;
-    if (sub && sub.status === 'expiring_soon') {
+    const msub = m.currentSubscription;
+    if (msub && msub.status === 'expiring_soon') {
       alerts.push({
         type: 'expiring',
         title: `${m.fullName} — Plan Expiring`,
-        desc: `${sub.planName} expires in ${sub.daysRemaining} days`,
+        desc: `${msub.planName} expires in ${msub.daysRemaining} days`,
         link: '#/billing',
         action: 'Renew',
         badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
         dotColor: 'bg-amber-400'
       });
-    } else if (sub && sub.status === 'expired') {
+    } else if (msub && msub.status === 'expired') {
       alerts.push({
         type: 'expired',
         title: `${m.fullName} — Expired Membership`,
@@ -156,9 +273,49 @@ function updateNotifications() {
   `).join('');
 }
 
+function updateSubscriptionBanner() {
+  const bannerEl = document.getElementById('subscription-status-banner');
+  if (!bannerEl) return;
+
+  const gym = store.getActiveGym();
+  const sub = gym?.subscriptionTier;
+  if (!sub) { bannerEl.style.display = 'none'; return; }
+
+  if (sub.status === 'suspended') {
+    bannerEl.className = 'mx-3 mb-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center gap-2';
+    bannerEl.innerHTML = `<span class="material-symbols-outlined text-sm">block</span><span>Account Suspended</span>`;
+    bannerEl.style.display = 'flex';
+    return;
+  }
+
+  if (sub.status === 'trial' && sub.trialEndsAt) {
+    const daysLeft = Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000 * 60 * 60 * 24));
+    if (daysLeft >= 0) {
+      bannerEl.className = 'mx-3 mb-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold flex items-center gap-2';
+      bannerEl.innerHTML = `<span class="material-symbols-outlined text-sm">schedule</span><span>Trial: ${daysLeft}d left</span>`;
+      bannerEl.style.display = 'flex';
+      return;
+    }
+  }
+
+  // Check subscription expiry approaching
+  if (sub.expiresAt) {
+    const daysToExpiry = Math.ceil((new Date(sub.expiresAt) - new Date()) / (1000 * 60 * 60 * 24));
+    if (daysToExpiry <= 14 && daysToExpiry > 0) {
+      bannerEl.className = 'mx-3 mb-2 px-3 py-2 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-400 text-xs font-semibold flex items-center gap-2';
+      bannerEl.innerHTML = `<span class="material-symbols-outlined text-sm">warning</span><span>Renews in ${daysToExpiry}d</span>`;
+      bannerEl.style.display = 'flex';
+      return;
+    }
+  }
+
+  bannerEl.style.display = 'none';
+}
+
 function applyBranding() {
   const gym = store.getActiveGym();
   const branding = gym.branding;
+  const sub = gym.subscriptionTier;
 
   if (branding.primaryColor) document.documentElement.style.setProperty('--primary-accent', branding.primaryColor);
   if (branding.secondaryColor) document.documentElement.style.setProperty('--secondary-accent', branding.secondaryColor);
@@ -169,7 +326,7 @@ function applyBranding() {
   const pageTitle = document.querySelector('title');
 
   if (gymNameEl) gymNameEl.textContent = gym.gymName;
-  if (pageTitle) pageTitle.textContent = `${gym.gymName} — Gym SaaS Portal`;
+  if (pageTitle) pageTitle.textContent = `${gym.gymName} — FitPulse SaaS Portal`;
 
   if (logoIcon) {
     logoIcon.style.backgroundColor = branding.primaryColor || '#10b981';
@@ -177,13 +334,10 @@ function applyBranding() {
   }
 
   if (tierBadge) {
-    if (branding.isWhiteLabelActive) {
-      tierBadge.className = 'text-[9px] font-extrabold text-emerald-400 tracking-wider uppercase';
-      tierBadge.textContent = 'Pro White-Label';
-    } else {
-      tierBadge.className = 'text-[9px] font-extrabold text-blue-400 tracking-wider uppercase';
-      tierBadge.textContent = 'Standard SaaS';
-    }
+    const badge = getTierBadge(sub?.tier);
+    const label = getTierLabel(sub?.tier);
+    tierBadge.className = `text-[9px] font-extrabold tracking-wider uppercase px-1.5 py-0.5 rounded-md border ${badge}`;
+    tierBadge.textContent = label;
   }
 
   updateGymDropdown();
@@ -194,28 +348,80 @@ function applyBranding() {
   const currentUser = auth.getCurrentUser();
 
   if (userNameEl) userNameEl.textContent = currentUser.fullName;
-  if (userRoleEl) userRoleEl.textContent = currentUser.role.replace('_', ' ').toUpperCase();
+  if (userRoleEl) {
+    const roleDisplay = {
+      super_admin: '⚡ Super Admin',
+      gym_owner: '👑 Gym Owner',
+      receptionist: '🖥 Receptionist',
+      member: '🏋️ Member'
+    };
+    userRoleEl.textContent = roleDisplay[currentUser.role] || currentUser.role.replace('_', ' ').toUpperCase();
+  }
   if (userAvatarEl) {
     const initials = currentUser.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
     userAvatarEl.textContent = initials || 'FP';
   }
 
+  // Update sidebar nav visibility based on role
+  updateSidebarNavForRole(auth.getCurrentRole(), gym);
+  updateSubscriptionBanner();
   updateTopbarDate();
   updateNotifications();
+}
+
+function updateSidebarNavForRole(role, gym) {
+  // Hide super-admin nav item + section heading for non-super-admins
+  document.querySelectorAll('[data-route="super-admin"]').forEach(el => {
+    el.style.display = role === ROLES.SUPER_ADMIN ? '' : 'none';
+  });
+  const platformSection = document.getElementById('nav-section-platform');
+  if (platformSection) platformSection.style.display = role === ROLES.SUPER_ADMIN ? '' : 'none';
+
+  // Hide owner-only items from receptionist
+  const ownerOnlyRoutes = ['plans', 'expenses', 'reports', 'whitelabel'];
+  ownerOnlyRoutes.forEach(routeName => {
+    document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
+      if (role === 'receptionist') {
+        el.style.display = 'none';
+      } else {
+        // Show but visually indicate if feature is locked
+        const featureKey = routes[routeName]?.requiredFeature;
+        const locked = featureKey && !hasFeature(featureKey, gym);
+        el.style.display = '';
+        const lockIcon = el.querySelector('.nav-lock-icon');
+        if (lockIcon) lockIcon.style.display = locked ? 'inline' : 'none';
+      }
+    });
+  });
+
+  // Hide member portal from non-members (or show based on tier for owners)
+  document.querySelectorAll('[data-route="member-portal"]').forEach(el => {
+    el.style.display = role === 'member' ? '' : 'none';
+  });
 }
 
 function handleNavigation() {
   const rawHash = window.location.hash.replace(/^#\/?/, '') || 'dashboard';
   const cleanRoute = rawHash.split('?')[0] || 'dashboard';
 
-  // Auth gate: redirect unauthenticated users to login
+  // ── Auth gate ──────────────────────────────────────────────────────────
   if (!auth.isAuthenticated() && cleanRoute !== 'login') {
     window.location.hash = '#/login';
     return;
   }
 
+  const currentUser = auth.getCurrentUser();
+  const userRole = currentUser.role || 'guest';
+
+  // ── Members can ONLY see their portal ─────────────────────────────────
   if (auth.isMember() && cleanRoute !== 'member-portal' && cleanRoute !== 'login') {
     window.location.hash = '#/member-portal';
+    return;
+  }
+
+  // ── After login, non-members should NOT go to member-portal ───────────
+  if (!auth.isMember() && cleanRoute === 'member-portal') {
+    window.location.hash = '#/dashboard';
     return;
   }
 
@@ -228,17 +434,33 @@ function handleNavigation() {
     return;
   }
 
-  if (routeConfig.ownerOnly && auth.isReceptionist()) {
-    appContainer.innerHTML = `
-      <div class="flex flex-col items-center justify-center min-h-[400px] text-center p-8 bg-slate-900 border border-rose-500/30 rounded-2xl animate-fadeIn">
-        <span class="material-symbols-outlined text-rose-400 text-5xl mb-3">lock</span>
-        <h2 class="text-xl font-bold text-white mb-2">Access Restricted (Owner / Admin Only)</h2>
-        <p class="text-xs text-slate-400 max-w-md mb-4">You are currently signed in as a Front-Desk Receptionist. Financial reports, plans, expenses, and white-label settings are restricted to Gym Owners.</p>
-        <a href="#/dashboard" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">Return to Desk Dashboard</a>
-      </div>
-    `;
+  // ── Role-based access check ────────────────────────────────────────────
+  if (routeConfig.requiredRole && !roleAllows(userRole, routeConfig.requiredRole)) {
+    appContainer.innerHTML = renderRoleRestricted(userRole, routeConfig.requiredRole);
     updateNavHighlight(cleanRoute);
+    applyBranding();
     return;
+  }
+
+  // ── Feature-based access check (for gym_owner and below) ─────────────
+  if (routeConfig.requiredFeature && userRole !== ROLES.SUPER_ADMIN) {
+    const gym = store.getActiveGym();
+    const sub = gym?.subscriptionTier;
+
+    // Suspended gym = block everything except dashboard
+    if (sub?.status === 'suspended' && cleanRoute !== 'dashboard') {
+      appContainer.innerHTML = renderSuspendedBlock(gym);
+      updateNavHighlight(cleanRoute);
+      applyBranding();
+      return;
+    }
+
+    if (!hasFeature(routeConfig.requiredFeature, gym)) {
+      appContainer.innerHTML = renderUpgradeCard(routeConfig.requiredFeature, gym);
+      updateNavHighlight(cleanRoute);
+      applyBranding();
+      return;
+    }
   }
 
   appContainer.innerHTML = routeConfig.render();
@@ -292,7 +514,6 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Switched to: ${auth.getCurrentUser().fullName} (${auth.getCurrentUser().role.replace('_', ' ')})`, 'info');
   });
 
-  // Logout button
   document.getElementById('btn-sidebar-logout')?.addEventListener('click', () => {
     auth.logout();
     showToast('Signed out of session.', 'info');
@@ -312,20 +533,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  store.subscribe(() => { 
-    applyBranding(); 
-    updateGymDropdown(); 
+  store.subscribe(() => {
+    applyBranding();
+    updateGymDropdown();
     updateNotifications();
   });
 
   window.addEventListener('hashchange', handleNavigation);
-
   handleNavigation();
 
-  // Register PWA Service Worker if supported
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Offline caching active
-    });
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 });

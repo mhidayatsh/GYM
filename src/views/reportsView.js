@@ -1,10 +1,12 @@
 import { store } from '../services/store.js';
+import { hasFeature } from '../config/features.js';
 
 export function renderReports() {
   const gym = store.getActiveGym();
   const report = store.getFinancialReport();
   const members = store.getMembers();
   const payments = store.getPayments();
+  const canExportCSV = hasFeature('csvExport', gym);
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
@@ -19,6 +21,7 @@ export function renderReports() {
 
         <!-- CSV Export Buttons -->
         <div class="flex items-center gap-2 flex-wrap">
+          ${canExportCSV ? `
           <button id="btn-export-members-csv" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-sm text-emerald-400">download</span>
             <span>Members CSV</span>
@@ -31,6 +34,12 @@ export function renderReports() {
             <span class="material-symbols-outlined text-sm text-amber-400">download</span>
             <span>Payments CSV</span>
           </button>
+          ` : `
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/60 text-slate-500 border border-white/5">
+            <span class="material-symbols-outlined text-sm">lock</span>
+            <span>CSV Export — Professional Plan & above</span>
+          </div>
+          `}
         </div>
       </div>
 
@@ -140,18 +149,26 @@ export function renderReports() {
 }
 
 export function initReportsEvents() {
+  const gym = store.getActiveGym();
+  const canExportCSV = hasFeature('csvExport', gym);
+
+  const csvGuard = (action) => {
+    if (!canExportCSV) {
+      showToast('CSV Export requires Professional plan or higher. Contact sales@fitpulse.app to upgrade.', 'warning', 5000);
+      return;
+    }
+    action();
+  };
+
   document.getElementById('btn-export-members-csv')?.addEventListener('click', () => {
-    store.exportMembersCSV();
-    showToast('Members CSV exported successfully!', 'success');
+    csvGuard(() => { store.exportMembersCSV(); showToast('Members CSV exported!', 'success'); });
   });
 
   document.getElementById('btn-export-attendance-csv')?.addEventListener('click', () => {
-    store.exportAttendanceCSV();
-    showToast('Attendance CSV exported successfully!', 'success');
+    csvGuard(() => { store.exportAttendanceCSV(); showToast('Attendance CSV exported!', 'success'); });
   });
 
   document.getElementById('btn-export-payments-csv')?.addEventListener('click', () => {
-    store.exportPaymentsCSV();
-    showToast('Payments CSV exported successfully!', 'success');
+    csvGuard(() => { store.exportPaymentsCSV(); showToast('Payments CSV exported!', 'success'); });
   });
 }

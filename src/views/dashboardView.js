@@ -1,10 +1,18 @@
 import { store } from '../services/store.js';
+import { SUBSCRIPTION_TIERS, getTierLabel, getTierBadge, isAtMemberLimit } from '../config/features.js';
+import { auth } from '../services/auth.js';
 
 export function renderDashboard() {
   const gym = store.getActiveGym();
   const kpis = store.getDashboardKPIs();
   const todayAttendance = store.getTodayAttendance();
   const primaryColor = gym.branding.primaryColor || '#10b981';
+  const sub = gym.subscriptionTier || {};
+  const tierInfo = SUBSCRIPTION_TIERS[sub.tier] || SUBSCRIPTION_TIERS['standard'];
+  const atLimit = isAtMemberLimit(gym, kpis.totalMembers);
+  const daysToExpiry = sub.expiresAt ? Math.ceil((new Date(sub.expiresAt) - new Date()) / (1000*60*60*24)) : null;
+  const isTrialMode = sub.status === 'trial';
+  const isSuspended = sub.status === 'suspended';
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
@@ -17,11 +25,7 @@ export function renderDashboard() {
               <span class="w-2 h-2 rounded-full animate-pulse" style="background: ${primaryColor};"></span>
               <span>Terminal #01 Active</span>
             </span>
-            ${gym.branding.isWhiteLabelActive ? `
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">PRO WHITE-LABEL TENANT</span>
-            ` : `
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">STANDARD TENANT</span>
-            `}
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${tierInfo.label}</span>
           </div>
           <p class="text-sm text-slate-400">Managing <strong class="text-white">${gym.gymName}</strong> (${gym.address.city}).</p>
         </div>
@@ -104,6 +108,40 @@ export function renderDashboard() {
       </div>
 
       <!-- Main Operational Split Section -->
+      <!-- Subscription Alert Banners -->
+      ${isSuspended ? `
+      <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-3">
+        <span class="material-symbols-outlined text-rose-400 text-2xl">block</span>
+        <div>
+          <div class="font-bold text-rose-400 text-sm">Account Suspended</div>
+          <div class="text-xs text-rose-300/70 mt-0.5">${sub.suspendedReason || 'Contact FitPulse support.'} — <a href="mailto:support@fitpulse.app" class="underline">support@fitpulse.app</a></div>
+        </div>
+      </div>` : ''}
+
+      ${isTrialMode && sub.trialEndsAt ? `
+      <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-amber-400 text-2xl">schedule</span>
+          <div>
+            <div class="font-bold text-amber-400 text-sm">Free Trial Active — ${Math.max(0, Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000*60*60*24)))} days remaining</div>
+            <div class="text-xs text-amber-300/70 mt-0.5">Trial ends on ${sub.trialEndsAt}. Upgrade to keep your data and unlock all features.</div>
+          </div>
+        </div>
+        <a href="mailto:sales@fitpulse.app?subject=Upgrade from Trial" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0">Upgrade Now</a>
+      </div>` : ''}
+
+      ${!isTrialMode && !isSuspended && atLimit ? `
+      <div class="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-between gap-3 flex-wrap">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-orange-400 text-2xl">group_off</span>
+          <div>
+            <div class="font-bold text-orange-400 text-sm">Member Limit Reached (${kpis.totalMembers}/${tierInfo.maxMembers})</div>
+            <div class="text-xs text-orange-300/70 mt-0.5">Your ${tierInfo.label} plan allows up to ${tierInfo.maxMembers} members. Upgrade to add more.</div>
+          </div>
+        </div>
+        <a href="mailto:sales@fitpulse.app?subject=Upgrade Plan - Member Limit" class="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-colors shrink-0">Upgrade Plan</a>
+      </div>` : ''}
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 bg-slate-900/80 border border-white/5 rounded-2xl p-6 shadow-md flex flex-col">
           <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
