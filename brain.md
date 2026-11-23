@@ -150,20 +150,24 @@ GYM/
 ├── package.json                  # NPM config & scripts
 ├── vite.config.js                # Vite build configuration
 ├── public/
-│   └── manifest.json             # PWA Web App Manifest
+│   ├── manifest.json             # PWA Web App Manifest
+│   └── sw.js                     # Offline Service Worker cache
 ├── src/
 │   ├── main.js                   # Router, toast system, branding, event wiring
 │   ├── config/
-│   │   └── firebase.js           # Firebase config placeholder (Phase 2)
+│   │   └── firebase.js           # Firebase config placeholder
 │   ├── services/
 │   │   ├── store.js              # Reactive data store (964 lines)
-│   │   └── auth.js               # Role-based auth simulation
+│   │   └── auth.js               # Role-based auth simulation & sessions
+│   ├── utils/
+│   │   └── audio.js              # Web Audio API synthesizers (chimes/alerts)
 │   ├── styles/
 │   │   └── main.css              # Custom CSS (animations, toasts, scrollbar)
 │   └── views/
+│       ├── loginView.js          # Authentication & multi-persona portal
 │       ├── dashboardView.js      # KPI dashboard with clickable cards
-│       ├── checkInView.js        # Front-desk check-in terminal
-│       ├── membersView.js        # Member directory with search/filter
+│       ├── checkInView.js        # Front-desk check-in terminal with audio
+│       ├── membersView.js        # Member directory, search, filter, profile modal
 │       ├── billingView.js        # POS billing & GST invoice preview
 │       ├── plansView.js          # Membership plan management
 │       ├── expensesView.js       # Facility expense tracker
@@ -300,6 +304,7 @@ Hash-based SPA routing via `window.hashchange`.
 
 | Route | View | Access | Description |
 |-------|------|--------|-------------|
+| `#/login` | loginView | Public | Branded authentication, member lookup, quick demo logins |
 | `#/dashboard` | dashboardView | All | KPI cards, today's check-ins, quick links |
 | `#/checkin` | checkInView | All | Front-desk check-in terminal with search |
 | `#/members` | membersView | All | Member directory, search, filter, enroll |

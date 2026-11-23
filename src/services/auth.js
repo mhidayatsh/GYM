@@ -45,8 +45,16 @@ class AuthService {
     }
   }
 
+  isAuthenticated() {
+    return Boolean(this.session?.isAuthenticated && this.session?.user);
+  }
+
   getCurrentUser() {
-    return this.session.user;
+    return this.session?.user || {
+      fullName: 'Guest User',
+      role: 'guest',
+      email: ''
+    };
   }
 
   getCurrentRole() {

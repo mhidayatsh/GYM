@@ -10,6 +10,7 @@ import { renderReports, initReportsEvents } from './views/reportsView.js';
 import { renderWhiteLabel, initWhiteLabelEvents } from './views/whiteLabelView.js';
 import { renderMemberPortal, initMemberPortalEvents } from './views/memberPortalView.js';
 import { renderSuperAdmin, initSuperAdminEvents } from './views/superAdminView.js';
+import { renderLogin, initLoginEvents } from './views/loginView.js';
 
 // ─── Toast Notification System ─────────────────────────────────────────
 window.showToast = function(message, type = 'success', duration = 3500) {
@@ -43,7 +44,8 @@ const routes = {
   'reports': { render: renderReports, init: initReportsEvents, ownerOnly: true },
   'whitelabel': { render: renderWhiteLabel, init: initWhiteLabelEvents, ownerOnly: true },
   'member-portal': { render: renderMemberPortal, init: initMemberPortalEvents, ownerOnly: false },
-  'super-admin': { render: renderSuperAdmin, init: initSuperAdminEvents, ownerOnly: false }
+  'super-admin': { render: renderSuperAdmin, init: initSuperAdminEvents, ownerOnly: false },
+  'login': { render: renderLogin, init: initLoginEvents, ownerOnly: false }
 };
 
 function render404() {
@@ -75,6 +77,83 @@ function updateGymDropdown() {
   selectGym.innerHTML = gyms.map(g =>
     `<option value="${g.gymId}" ${g.gymId === currentVal ? 'selected' : ''}>${g.gymName} (${g.branding.isWhiteLabelActive ? 'White-Label' : 'Standard'})</option>`
   ).join('');
+}
+
+function updateNotifications() {
+  const notifBadge = document.getElementById('topbar-notif-badge');
+  const notifCount = document.getElementById('notif-count-text');
+  const container = document.getElementById('notif-list-container');
+  if (!container) return;
+
+  const members = store.getMembers();
+  const alerts = [];
+
+  members.forEach(m => {
+    const sub = m.currentSubscription;
+    if (sub && sub.status === 'expiring_soon') {
+      alerts.push({
+        type: 'expiring',
+        title: `${m.fullName} — Plan Expiring`,
+        desc: `${sub.planName} expires in ${sub.daysRemaining} days`,
+        link: '#/billing',
+        action: 'Renew',
+        badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        dotColor: 'bg-amber-400'
+      });
+    } else if (sub && sub.status === 'expired') {
+      alerts.push({
+        type: 'expired',
+        title: `${m.fullName} — Expired Membership`,
+        desc: `Plan expired. Gate check-in requires override.`,
+        link: '#/checkin',
+        action: 'Override',
+        badgeBg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+        dotColor: 'bg-rose-400'
+      });
+    }
+    if (m.totalOutstandingBalance > 0) {
+      alerts.push({
+        type: 'dues',
+        title: `${m.fullName} — Outstanding Balance`,
+        desc: `Pending dues: ₹${(m.totalOutstandingBalance / 100).toLocaleString('en-IN')}`,
+        link: '#/billing',
+        action: 'Collect Fee',
+        badgeBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
+        dotColor: 'bg-cyan-400'
+      });
+    }
+  });
+
+  if (notifBadge) {
+    notifBadge.textContent = alerts.length;
+    notifBadge.style.display = alerts.length > 0 ? 'flex' : 'none';
+  }
+  if (notifCount) notifCount.textContent = `${alerts.length} Alerts`;
+
+  if (alerts.length === 0) {
+    container.innerHTML = `
+      <div class="py-6 text-center text-slate-500">
+        <span class="material-symbols-outlined text-2xl block mb-1 text-slate-600">verified</span>
+        <span>All clear! No overdue memberships or pending dues.</span>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = alerts.map(a => `
+    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-start justify-between gap-2 hover:bg-slate-950 transition-colors">
+      <div>
+        <div class="font-bold text-white text-xs flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full ${a.dotColor}"></span>
+          <span>${a.title}</span>
+        </div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${a.desc}</div>
+      </div>
+      <a href="${a.link}" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${a.badgeBg} hover:brightness-110 shrink-0">
+        ${a.action}
+      </a>
+    </div>
+  `).join('');
 }
 
 function applyBranding() {
@@ -111,18 +190,31 @@ function applyBranding() {
 
   const userNameEl = document.getElementById('sidebar-user-name');
   const userRoleEl = document.getElementById('sidebar-user-role');
+  const userAvatarEl = document.getElementById('sidebar-user-avatar');
   const currentUser = auth.getCurrentUser();
+
   if (userNameEl) userNameEl.textContent = currentUser.fullName;
   if (userRoleEl) userRoleEl.textContent = currentUser.role.replace('_', ' ').toUpperCase();
+  if (userAvatarEl) {
+    const initials = currentUser.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    userAvatarEl.textContent = initials || 'FP';
+  }
 
   updateTopbarDate();
+  updateNotifications();
 }
 
 function handleNavigation() {
   const rawHash = window.location.hash.replace(/^#\/?/, '') || 'dashboard';
   const cleanRoute = rawHash.split('?')[0] || 'dashboard';
 
-  if (auth.isMember() && cleanRoute !== 'member-portal') {
+  // Auth gate: redirect unauthenticated users to login
+  if (!auth.isAuthenticated() && cleanRoute !== 'login') {
+    window.location.hash = '#/login';
+    return;
+  }
+
+  if (auth.isMember() && cleanRoute !== 'member-portal' && cleanRoute !== 'login') {
     window.location.hash = '#/member-portal';
     return;
   }
@@ -200,9 +292,40 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Switched to: ${auth.getCurrentUser().fullName} (${auth.getCurrentUser().role.replace('_', ' ')})`, 'info');
   });
 
-  store.subscribe(() => { applyBranding(); updateGymDropdown(); });
+  // Logout button
+  document.getElementById('btn-sidebar-logout')?.addEventListener('click', () => {
+    auth.logout();
+    showToast('Signed out of session.', 'info');
+    window.location.hash = '#/login';
+  });
+
+  // Notification Bell Popover Toggle
+  const btnNotif = document.getElementById('btn-toggle-notifications');
+  const menuNotif = document.getElementById('dropdown-notifications');
+  btnNotif?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    menuNotif?.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (menuNotif && !menuNotif.contains(e.target) && !btnNotif?.contains(e.target)) {
+      menuNotif.classList.add('hidden');
+    }
+  });
+
+  store.subscribe(() => { 
+    applyBranding(); 
+    updateGymDropdown(); 
+    updateNotifications();
+  });
 
   window.addEventListener('hashchange', handleNavigation);
 
   handleNavigation();
+
+  // Register PWA Service Worker if supported
+  if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Offline caching active
+    });
+  }
 });

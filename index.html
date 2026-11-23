@@ -135,7 +135,7 @@
 
       <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border border-white/5">
         <div class="flex items-center gap-2 truncate">
-          <div class="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-bold text-white shrink-0">
+          <div class="w-6 h-6 rounded-full bg-slate-800 flex items-center justify-center text-[10px] font-bold text-white shrink-0" id="sidebar-user-avatar">
             RS
           </div>
           <div class="flex flex-col truncate">
@@ -143,6 +143,9 @@
             <span class="text-[9px] text-slate-400 font-semibold" id="sidebar-user-role">GYM OWNER</span>
           </div>
         </div>
+        <button id="btn-sidebar-logout" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Sign Out">
+          <span class="material-symbols-outlined text-base">logout</span>
+        </button>
       </div>
     </div>
   </aside>
@@ -164,15 +167,37 @@
       </div>
 
       <!-- Quick Role & Shortcut Station -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 sm:gap-3 relative">
         <div class="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-xs text-slate-400 border border-white/5">
           <span class="material-symbols-outlined text-emerald-400 text-sm">schedule</span>
           <span id="topbar-date">Today: Loading...</span>
         </div>
 
+        <!-- Notification Bell Dropdown Button -->
+        <div class="relative">
+          <button id="btn-toggle-notifications" class="p-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white hover:border-emerald-500/40 transition-colors relative flex items-center justify-center" title="Notifications">
+            <span class="material-symbols-outlined text-lg">notifications</span>
+            <span id="topbar-notif-badge" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center animate-pulse">3</span>
+          </button>
+
+          <!-- Notification Dropdown Menu -->
+          <div id="dropdown-notifications" class="absolute right-0 mt-2 w-80 sm:w-96 bg-slate-900 border border-white/10 rounded-2xl p-4 shadow-2xl z-50 hidden animate-scaleUp">
+            <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-amber-400 text-base">notifications_active</span>
+                <span class="text-xs font-bold text-white">Actionable Front-Desk Alerts</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 font-mono" id="notif-count-text">3 Alerts</span>
+            </div>
+            <div id="notif-list-container" class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1 text-xs">
+              <!-- Dynamically rendered -->
+            </div>
+          </div>
+        </div>
+
         <a href="#/checkin" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-sm shadow-emerald-500/20">
           <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
-          <span>Desk Scanner</span>
+          <span class="hidden sm:inline">Desk Scanner</span>
         </a>
       </div>
     </header>

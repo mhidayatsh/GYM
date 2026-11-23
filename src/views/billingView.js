@@ -1,4 +1,5 @@
 import { store } from '../services/store.js';
+import { playCashChime } from '../utils/audio.js';
 
 export function renderBilling() {
   const gym = store.getActiveGym();
@@ -339,6 +340,7 @@ export function initBillingEvents() {
           notes
         });
 
+        playCashChime();
         showToast(`Payment Successful! Receipt: ${payment.receiptNo} | ₹${(payment.amount/100).toLocaleString('en-IN')} via ${payment.method}`, 'success');
         window.location.hash = '#/dashboard';
       } catch (err) {

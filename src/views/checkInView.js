@@ -1,4 +1,5 @@
 import { store } from '../services/store.js';
+import { playSuccessChime, playAlertChime } from '../utils/audio.js';
 
 export function renderCheckIn() {
   const gym = store.getActiveGym();
@@ -343,9 +344,11 @@ function selectMember(member) {
 function triggerCheckIn(memberId, overrideReason = '') {
   try {
     const record = store.checkInMember(memberId, overrideReason);
+    playSuccessChime();
     showToast(`✅ Check-In recorded for ${record.memberName} at ${record.checkInTime}`, 'success');
     setTimeout(() => { window.location.hash = '#/checkin'; }, 500);
   } catch (err) {
+    playAlertChime();
     showToast(`⚠️ ${err.message}`, 'error');
   }
 }
