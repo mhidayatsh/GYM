@@ -574,3 +574,202 @@ For questions about this codebase, refer to:
 ---
 
 *Built with ❤️ for the Indian fitness industry. Designed to scale from 1 gym to 1,000.*
+
+
+---
+
+## 🔐 Subscription Tiers & Feature Access Matrix (v2.0)
+
+> Added in commit `7a89724` — Full SaaS developer control system
+
+### Subscription Tiers
+
+| Tier | Price | Max Members | Max Staff | Key Features |
+|------|-------|-------------|-----------|--------------|
+| **Free Trial** | ₹0 (14 days) | 25 | 1 | Dashboard, Check-In, Members, Billing only |
+| **Standard** | ₹999/mo | 150 | 2 | + Plans, Expenses, Basic Reports, Receipt Branding |
+| **Professional** | ₹1,999/mo | 500 | 5 | + CSV Export, Advanced Analytics, Member Portal, Multi-Staff, Audit Logs |
+| **White-Label Pro** | ₹2,499/mo | Unlimited | Unlimited | + White-Label Branding, Custom Domain, SMS Notifications, Dedicated Manager |
+
+### Feature Access Matrix (src/config/features.js)
+
+```
+Feature            | Trial | Standard | Professional | WL Pro
+-------------------+-------+----------+--------------+-------
+dashboard          |  ✅   |    ✅    |      ✅      |   ✅
+checkIn            |  ✅   |    ✅    |      ✅      |   ✅
+memberDirectory    |  ✅   |    ✅    |      ✅      |   ✅
+billing            |  ✅   |    ✅    |      ✅      |   ✅
+memberPlans        |  ❌   |    ✅    |      ✅      |   ✅
+expenses           |  ❌   |    ✅    |      ✅      |   ✅
+basicReports       |  ❌   |    ✅    |      ✅      |   ✅
+csvExport          |  ❌   |    ❌    |      ✅      |   ✅
+advancedAnalytics  |  ❌   |    ❌    |      ✅      |   ✅
+memberPortal       |  ✅   |    ❌    |      ✅      |   ✅
+multiStaff         |  ❌   |    ❌    |      ✅      |   ✅
+staffAuditLog      |  ❌   |    ❌    |      ✅      |   ✅
+whiteLabel         |  ❌   |    ❌    |      ❌      |   ✅
+customDomain       |  ❌   |    ❌    |      ❌      |   ✅
+smsNotifications   |  ❌   |    ❌    |      ❌      |   ✅
+```
+
+### Role-Based Access Matrix (Updated)
+
+| Action / Route | Super Admin | Gym Owner | Receptionist | Member |
+|----------------|:-----------:|:---------:|:------------:|:------:|
+| Dashboard | ✅ | ✅ | ✅ | ❌ |
+| Fast Check-In | ✅ | ✅ | ✅ | ❌ |
+| Members Directory (view) | ✅ | ✅ | ✅ | ❌ |
+| Members — See Dues Column | ✅ | ✅ | **Hidden** | ❌ |
+| Members — Add/Register | ✅ | ✅ | **Blocked** | ❌ |
+| POS Billing | ✅ | ✅ | ✅ | ❌ |
+| Membership Plans | ✅ | ✅ (if tier≥Standard) | **Hidden** | ❌ |
+| Expenses | ✅ | ✅ (if tier≥Standard) | **Hidden** | ❌ |
+| Reports | ✅ | ✅ (if tier≥Standard) | **Hidden** | ❌ |
+| CSV Export | ✅ | ✅ (if tier≥Professional) | **Hidden** | ❌ |
+| White-Label Customizer | ✅ | ✅ (if WL Pro tier) | **Hidden** | ❌ |
+| Member Portal | ❌ | ❌ | ❌ | ✅ |
+| Developer Console | **✅ Only** | ❌ | ❌ | ❌ |
+
+### How Feature Gating Works
+
+```javascript
+// 1. Route navigation — handleNavigation() in main.js
+if (routeConfig.requiredFeature && userRole !== 'super_admin') {
+  if (!hasFeature(routeConfig.requiredFeature, gym)) {
+    // Shows upgrade card instead of content
+    appContainer.innerHTML = renderUpgradeCard(featureName, gym);
+  }
+}
+
+// 2. Feature check helper — src/config/features.js
+export function hasFeature(featureName, gym) {
+  const tier = gym.subscriptionTier?.tier;
+  // Developer override takes priority
+  if (sub.featureOverrides?.[featureName] !== undefined) {
+    return sub.featureOverrides[featureName]; // true or false
+  }
+  return FEATURE_MATRIX[featureName]?.[tier] === true;
+}
+
+// 3. Developer override per gym — store.js
+store.setFeatureOverride('gym_metrofit', 'csvExport', true);  // Enable
+store.removeFeatureOverride('gym_metrofit', 'csvExport');     // Revert to tier default
+```
+
+---
+
+## ⚡ Developer Console — Super Admin Features
+
+The **Platform Developer Console** (`#/super-admin`) is only accessible to `super_admin` role.
+
+### Available Developer Controls
+
+| Action | Method | Description |
+|--------|--------|-------------|
+| **View all gyms** | `store.getAllGyms()` | List all tenants with status, tier, MRR |
+| **Provision new gym** | `store.provisionGym({...})` | Create new tenant workspace |
+| **Change tier** | `store.updateGymSubscription(gymId, tierData)` | Upgrade/downgrade plan |
+| **Suspend gym** | `store.suspendGym(gymId, reason)` | Block all features, read-only |
+| **Reactivate gym** | `store.reactivateGym(gymId)` | Restore after suspension |
+| **Convert trial** | `store.convertTrialToPaid(gymId, tier, billing)` | Trial → paid plan |
+| **Override feature** | `store.setFeatureOverride(gymId, feature, bool)` | Per-gym feature toggle |
+| **Remove override** | `store.removeFeatureOverride(gymId, feature)` | Revert to tier default |
+| **Platform MRR** | `store.getPlatformMRR()` | Total + per-tier breakdown |
+
+### Subscription Schema (per gym)
+
+```javascript
+subscriptionTier: {
+  tier: 'trial' | 'standard' | 'professional' | 'white_label_pro',
+  pricePaid: 0 | 999 | 1999 | 2499,          // in RUPEES (SaaS fee)
+  status: 'active' | 'trial' | 'suspended' | 'cancelled',
+  expiresAt: '2027-11-01',
+  billingCycle: 'monthly' | 'annual',
+  startedAt: '2026-11-01',
+  trialEndsAt: null | '2026-12-07',           // Only for trial gyms
+  featureOverrides: {                          // Developer per-gym overrides
+    'csvExport': true,                         // override enabled
+    'whiteLabel': false                        // override disabled
+  },
+  suspendedReason: null | 'Non-payment...'
+}
+```
+
+---
+
+## 🏢 Demo Gym Workspaces
+
+| Gym | Tier | Status | City | Owner |
+|-----|------|--------|------|-------|
+| Iron Forge Fitness (`gym_ironforge`) | White-Label Pro | Active | Bengaluru | Rahul Sharma |
+| Metro Fitness Center (`gym_metrofit`) | Standard | Active | Mumbai | Anita Sharma |
+| Apex Strength Studio (`gym_apex`) | Trial | Trial (14d) | Hyderabad | Karan (new) |
+
+---
+
+## 🗂 Updated File Structure (v2.0)
+
+```
+GYM/
+├── index.html                    # App shell with sidebar nav (role-aware visibility)
+├── brain.md                      # THIS FILE — developer handoff doc
+├── firebase.json                 # Firebase Hosting + Firestore config
+├── firestore.rules               # Security rules (gym isolation)
+├── public/
+│   ├── manifest.json             # PWA manifest
+│   └── sw.js                     # Service Worker (offline support)
+└── src/
+    ├── main.js                   # Router + toast + feature-gated navigation
+    ├── config/
+    │   ├── features.js           # ★ NEW: Subscription tiers + feature matrix
+    │   └── firebase.js           # Firebase placeholder
+    ├── services/
+    │   ├── store.js              # Reactive multi-tenant store (1150+ lines)
+    │   └── auth.js               # Role-based session management
+    ├── utils/
+    │   └── audio.js              # Web Audio API (success/alert/cash chimes)
+    ├── styles/
+    │   └── main.css              # Toast CSS, animations, custom scrollbar
+    └── views/
+        ├── loginView.js          # Login page (staff + member tabs)
+        ├── dashboardView.js      # KPI cards + subscription alert banners
+        ├── checkInView.js        # Attendance terminal with audio
+        ├── membersView.js        # Directory + RBAC (dues hidden from receptionist)
+        ├── billingView.js        # POS terminal
+        ├── plansView.js          # Plan CRUD (owner-only)
+        ├── expensesView.js       # Expense tracking (owner-only)
+        ├── reportsView.js        # Reports + tier-gated CSV export
+        ├── whiteLabelView.js     # Brand customizer (WL Pro only)
+        ├── memberPortalView.js   # Member self-service (member-only)
+        └── superAdminView.js     # ★ REWRITTEN: Full SaaS developer console
+```
+
+---
+
+## 🚀 Phase 2 Roadmap (Firebase Integration)
+
+When connecting real Firebase, replace these:
+
+```javascript
+// auth.js → Replace switchPersona() with:
+import { signInWithEmailAndPassword } from 'firebase/auth';
+await signInWithEmailAndPassword(auth, email, password);
+
+// store.js → Replace localStorage with:
+import { doc, setDoc, getDoc, collection, query, where } from 'firebase/firestore';
+
+// Security is enforced by firestore.rules (already written)
+// Rules ensure gym data isolation: request.auth.uid must match ownerUid
+```
+
+**Phase 2 Features:**
+- Real Firebase Auth (email/password + phone OTP for members)
+- Firestore real-time sync (replace localStorage)
+- Razorpay/Stripe integration for SaaS billing
+- SMS via Twilio / MSG91 (White-Label Pro tier)
+- Cloud Functions for subscription expiry cron jobs
+- Firebase Storage for gym logos + member photos
+
+---
+*Last updated: 23 November 2026 — Commit `7a89724`*
