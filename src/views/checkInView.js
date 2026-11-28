@@ -16,14 +16,14 @@ export function renderCheckIn() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Desk Terminal Context Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
-        <div class="flex items-center gap-3">
-          <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400">
-            <span class="material-symbols-outlined text-2xl">sensors</span>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="p-2.5 sm:p-3 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
+            <span class="material-symbols-outlined text-xl sm:text-2xl">sensors</span>
           </div>
-          <div>
-            <h1 class="text-xl font-bold text-white tracking-tight">Front-Desk Check-In Terminal</h1>
-            <p class="text-xs text-slate-400">
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Front-Desk Check-In Terminal</h1>
+            <p class="text-xs text-slate-400 truncate">
               Terminal #01 (Operator: <strong class="text-white">${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</strong>) • Turnstile Sync Active
             </p>
           </div>
@@ -45,23 +45,22 @@ export function renderCheckIn() {
       </div>
 
       <!-- Giant Instant Search Station -->
-      <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-6 shadow-xl relative">
+      <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl relative">
         <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">
           Instant Member Lookup (Name, Phone, or Member ID)
         </label>
         <div class="relative">
-          <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-2xl pointer-events-none select-none">
+          <span class="material-symbols-outlined absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl sm:text-2xl pointer-events-none select-none">
             search
           </span>
           <input 
             type="text" 
             id="input-member-search" 
             autofocus
-            placeholder="Type 'Vikram', '9876543210', or 'IFF-00214'... (Press Enter to Check In)"
-            style="padding-left: 3.5rem;"
-            class="w-full pr-32 py-4 bg-slate-950 border border-white/10 rounded-xl text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
+            placeholder="Name, phone, or ID (e.g. IFF-00214)..."
+            class="w-full pl-11 sm:pl-14 pr-4 sm:pr-32 py-3.5 sm:py-4 bg-slate-950 border border-white/10 rounded-xl text-sm sm:text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
           />
-          <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-1">
             <span class="px-2 py-1 rounded bg-slate-800 text-slate-400 font-mono text-xs border border-white/5">
               Enter ↵
             </span>
@@ -85,41 +84,41 @@ export function renderCheckIn() {
 
       <!-- Member Verification & Access Card (Dynamic Focus) -->
       ${!firstMember ? `
-        <div class="p-8 rounded-2xl bg-slate-900 border border-white/10 text-center">
+        <div class="p-6 sm:p-8 rounded-2xl bg-slate-900 border border-white/10 text-center">
           <span class="material-symbols-outlined text-slate-600 text-5xl mb-2">person_add</span>
           <h3 class="text-base font-bold text-white mb-1">No Members Enrolled in ${escapeHtml(gym.gymName)} Yet</h3>
           <p class="text-xs text-slate-400 mb-4">Register your first gym member to start tracking gate check-ins.</p>
           <a href="#/members" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members Directory</a>
         </div>
       ` : `
-      <div id="member-verification-card" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div id="member-verification-card" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <!-- Dynamic First Member Preview -->
-        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
           <div class="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none"></div>
 
           <div>
-            <div class="flex items-start justify-between gap-4 mb-6">
-              <div class="flex items-center gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
+              <div class="flex items-center gap-3 sm:gap-4 min-w-0">
                 <img 
                   id="target-member-photo"
                   src="${escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor))}" 
-                  class="w-16 h-16 rounded-2xl object-cover ring-2 ring-emerald-500/30"
+                  class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-emerald-500/30 shrink-0"
                   alt="${escapeHtml(firstMember.fullName)}"
                 />
-                <div>
+                <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <h2 id="target-member-name" class="text-2xl font-bold text-white tracking-tight">${escapeHtml(firstMember.fullName)}</h2>
+                    <h2 id="target-member-name" class="text-xl sm:text-2xl font-bold text-white tracking-tight">${escapeHtml(firstMember.fullName)}</h2>
                     <span id="target-member-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold ${firstMember.currentSubscription?.status === 'frozen' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}">
                       ${firstMember.currentSubscription?.status === 'frozen' ? 'FROZEN ❄' : firstMember.currentSubscription?.status === 'expired' ? 'EXPIRED 🔴' : 'ACTIVE 🟢'}
                     </span>
                   </div>
-                  <div class="text-sm font-mono text-slate-400 mt-0.5">
+                  <div class="text-xs sm:text-sm font-mono text-slate-400 mt-0.5 break-all">
                     ID: <span id="target-member-id" class="text-slate-200 font-bold">${escapeHtml(firstMember.memberId)}</span> • Phone: <span id="target-member-phone">${escapeHtml(firstMember.phone)}</span>
                   </div>
                 </div>
               </div>
 
-              <div class="text-right">
+              <div class="text-left sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 border-white/5 shrink-0">
                 <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Enrolled Plan</span>
                 <div id="target-member-plan" class="text-base font-bold text-white">${escapeHtml(firstMember.currentSubscription?.planName || 'No Active Plan')}</div>
                 <div id="target-member-expiry" class="text-xs font-semibold text-emerald-400">${firstMember.currentSubscription ? `${firstMember.currentSubscription.daysRemaining} Days Remaining` : '—'}</div>
@@ -127,8 +126,8 @@ export function renderCheckIn() {
             </div>
 
             <!-- Access Rule & Status Banner -->
-            <div id="access-rule-banner" class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6">
-              <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
+            <div id="access-rule-banner" class="p-3.5 sm:p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-5 sm:mb-6">
+              <span class="material-symbols-outlined text-emerald-400 text-2xl shrink-0">verified</span>
               <div>
                 <div class="text-sm font-bold text-emerald-300">Member Ready For Check-In</div>
                 <div class="text-xs text-emerald-400/80">Click below or press Enter to verify check-in at ${escapeHtml(gym.gymName)}.</div>
@@ -137,24 +136,24 @@ export function renderCheckIn() {
           </div>
 
           <!-- Giant Check-In Action Button -->
-          <div class="flex flex-col sm:flex-row items-center gap-3">
+          <div class="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3">
             <button 
               id="btn-confirm-checkin"
               data-id="${escapeHtml(firstMember.memberId)}"
-              class="w-full sm:flex-1 py-4 px-6 rounded-xl text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
+              class="w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
               style="background: ${primaryColor};"
             >
               <span class="material-symbols-outlined text-xl">bolt</span>
-              <span>CONFIRM CHECK-IN (PRESS ENTER)</span>
+              <span>CONFIRM CHECK-IN</span>
             </button>
-            <a id="btn-checkin-billing-link" href="#/billing?member=${encodeURIComponent(firstMember.memberId)}" class="w-full sm:w-auto px-5 py-4 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors text-center">
+            <a id="btn-checkin-billing-link" href="#/billing?member=${encodeURIComponent(firstMember.memberId)}" class="w-full sm:w-auto px-5 py-3.5 sm:py-4 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors text-center">
               Renew / Pay Fee
             </a>
           </div>
         </div>
 
         <!-- Right Side: Selected Member Gate Override & Expired Queue -->
-        <div class="lg:col-span-5 bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
+        <div class="lg:col-span-5 bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/5 mb-4">
               <div class="flex items-center gap-2">
@@ -215,8 +214,8 @@ export function renderCheckIn() {
       `}
 
       <!-- Today's Check-in Log Table -->
-      <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
-        <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+      <div class="bg-slate-900 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/5 mb-4">
           <h3 class="text-base font-bold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">history</span>
             <span>Today's Real-Time Attendance Stream</span>
@@ -224,7 +223,31 @@ export function renderCheckIn() {
           <span class="text-xs text-slate-400 font-mono">${todayAttendance.length} records verified today</span>
         </div>
 
-        <div class="overflow-x-auto">
+        <!-- Mobile Attendance Cards -->
+        <div class="md:hidden space-y-2.5">
+          ${todayAttendance.length === 0 ? `
+            <div class="py-6 text-center text-xs text-slate-500">No check-ins recorded today yet.</div>
+          ` : todayAttendance.map(att => `
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 flex items-center justify-between gap-3 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-white truncate">${escapeHtml(att.memberName)}</div>
+                <div class="font-mono text-[11px] text-slate-400 mt-0.5">${escapeHtml(att.memberId)} · ${escapeHtml(att.method)}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">By: ${escapeHtml(att.recordedBy)}</div>
+              </div>
+              <div class="text-right shrink-0 space-y-1">
+                <div class="font-mono font-bold text-emerald-400">${escapeHtml(att.checkInTime)}</div>
+                ${att.overrideUsed ? `
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">OVERRIDE</span>
+                ` : `
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">VERIFIED</span>
+                `}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead>
               <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">
@@ -264,14 +287,14 @@ export function renderCheckIn() {
     </div>
 
     <!-- Live QR Scanner Modal -->
-    <div id="modal-qr-scanner" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scaleUp space-y-4">
+    <div id="modal-qr-scanner" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl w-full max-w-md p-4 sm:p-6 shadow-2xl animate-scaleUp space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-white/5">
           <div class="flex items-center gap-2">
             <span class="material-symbols-outlined text-cyan-400">qr_code_scanner</span>
             <h3 class="text-base font-bold text-white">Scan Member Portal QR Pass</h3>
           </div>
-          <button type="button" id="btn-close-qr-scanner" class="text-slate-400 hover:text-white">
+          <button type="button" id="btn-close-qr-scanner" class="text-slate-400 hover:text-white p-1">
             <span class="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -282,8 +305,8 @@ export function renderCheckIn() {
           </div>
         </div>
         <form id="form-qr-manual-token" class="flex items-center gap-2 text-xs">
-          <input type="text" id="input-qr-manual-token" placeholder="Or scan USB scanner token (e.g. MEM-IFF-00214)" class="flex-1 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold bg-emerald-500 text-slate-950">Check In</button>
+          <input type="text" id="input-qr-manual-token" placeholder="MEM-ID token (e.g. MEM-IFF-00214)" class="flex-1 min-w-0 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold bg-emerald-500 text-slate-950 shrink-0">Check In</button>
         </form>
       </div>
     </div>

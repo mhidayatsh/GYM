@@ -33,20 +33,20 @@ export function renderPlans() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Plans Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5">
         <div>
-          <h1 class="text-xl font-bold text-white tracking-tight">Membership Plans &amp; Offers</h1>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Membership Plans &amp; Offers</h1>
           <p class="text-xs text-slate-400">
             Configure subscription pricing, promotional offers, and discount codes for <strong class="text-white">${escapeHtml(gym.gymName)}</strong>
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <button type="button" id="btn-open-add-promo" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 active:scale-95 transition-all">
+        <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <button type="button" id="btn-open-add-promo" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 active:scale-95 transition-all">
             <span class="material-symbols-outlined text-base">confirmation_number</span>
             <span>Create Promo Code</span>
           </button>
-          <button type="button" id="btn-open-add-plan" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-md shadow-emerald-500/20 active:scale-95 transition-all">
+          <button type="button" id="btn-open-add-plan" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-md shadow-emerald-500/20 active:scale-95 transition-all">
             <span class="material-symbols-outlined text-base">add_circle</span>
             <span>Create New Plan</span>
           </button>
@@ -135,10 +135,10 @@ export function renderPlans() {
       `}
 
       <!-- Promo Codes & Discount Campaigns Section -->
-      <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl">
+      <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5 mb-5">
           <div>
-            <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <h2 class="text-base font-bold text-white flex items-center gap-2 flex-wrap">
               <span class="material-symbols-outlined text-amber-400">local_offer</span>
               <span>Promo Codes &amp; Discount Campaigns</span>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
@@ -149,7 +149,7 @@ export function renderPlans() {
               Apply codes at POS Billing or New Member Enrollment. Codes marked <strong>Portal Visible</strong> also appear inside members' renewal view.
             </p>
           </div>
-          <button type="button" id="btn-open-add-promo-inline" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 flex items-center gap-1.5 self-start sm:self-auto transition-colors">
+          <button type="button" id="btn-open-add-promo-inline" class="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 flex items-center gap-1.5 self-start sm:self-auto transition-colors">
             <span class="material-symbols-outlined text-sm">add</span>
             <span>Add Promo Code</span>
           </button>
@@ -219,14 +219,14 @@ export function renderPlans() {
       </div>
 
       <!-- Add / Edit Plan Modal -->
-      <div id="modal-add-plan" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div id="modal-add-plan" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto">
           <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-400">card_membership</span>
               <span id="plan-modal-title">Create Membership Plan</span>
             </h3>
-            <button type="button" id="btn-close-plan-modal" class="text-slate-400 hover:text-white">
+            <button type="button" id="btn-close-plan-modal" class="text-slate-400 hover:text-white p-1">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
@@ -238,7 +238,7 @@ export function renderPlans() {
               <input type="text" id="new-plan-name" required maxlength="100" placeholder="e.g. 3 Months Student Special" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Duration *</label>
                 <input type="number" id="new-plan-duration" required value="3" min="1" max="3650" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
@@ -253,7 +253,7 @@ export function renderPlans() {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Selling Price (₹) *</label>
                 <input type="number" id="new-plan-price" required value="5000" min="0" step="50" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
@@ -274,7 +274,7 @@ export function renderPlans() {
               <input type="text" id="new-plan-desc" maxlength="300" placeholder="e.g. Access to gym floor and morning sauna" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
             </div>
 
-            <div class="pt-3 border-t border-white/5 flex items-center justify-end gap-2 mt-2">
+            <div class="pt-3 border-t border-white/5 flex flex-wrap items-center justify-end gap-2 mt-2">
               <button type="button" id="btn-cancel-plan-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>
@@ -287,21 +287,21 @@ export function renderPlans() {
       </div>
 
       <!-- Create / Edit Promo Code Modal -->
-      <div id="modal-promo-code" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div id="modal-promo-code" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 max-w-md w-full shadow-2xl max-h-[92vh] overflow-y-auto">
           <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-amber-400">confirmation_number</span>
               <span id="promo-modal-title">Create Promo Code</span>
             </h3>
-            <button type="button" id="btn-close-promo-modal" class="text-slate-400 hover:text-white">
+            <button type="button" id="btn-close-promo-modal" class="text-slate-400 hover:text-white p-1">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
 
           <form id="form-promo-code" class="flex flex-col gap-3.5 text-xs">
             <input type="hidden" id="edit-promo-id" value="" />
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Promo Code *</label>
                 <input type="text" id="promo-input-code" required maxlength="24" placeholder="e.g. NEWYEAR20" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
@@ -312,7 +312,7 @@ export function renderPlans() {
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Type *</label>
                 <select id="promo-input-type" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
@@ -330,7 +330,7 @@ export function renderPlans() {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Applicable Plan</label>
                 <select id="promo-input-plan" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
@@ -346,7 +346,7 @@ export function renderPlans() {
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Valid From</label>
                 <input type="date" id="promo-input-from" class="w-full px-2.5 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500" />
@@ -369,7 +369,7 @@ export function renderPlans() {
               </div>
             </label>
 
-            <div class="pt-3 border-t border-white/5 flex items-center justify-end gap-2 mt-1">
+            <div class="pt-3 border-t border-white/5 flex flex-wrap items-center justify-end gap-2 mt-1">
               <button type="button" id="btn-cancel-promo-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>

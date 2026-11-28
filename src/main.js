@@ -10,10 +10,10 @@ import { renderPlans, initPlansEvents } from './views/plansView.js';
 import { renderExpenses, initExpensesEvents } from './views/expensesView.js';
 import { renderReports, initReportsEvents } from './views/reportsView.js';
 import { renderWhiteLabel, initWhiteLabelEvents } from './views/whiteLabelView.js';
-import { renderMemberPortal, initMemberPortalEvents } from './views/memberPortalView.js';
+import { renderMemberPortal, initMemberPortalEvents, syncMemberPortalLive } from './views/memberPortalView.js';
 import { renderSuperAdmin, initSuperAdminEvents } from './views/superAdminView.js';
 import { renderLogin, initLoginEvents } from './views/loginView.js';
-import { renderCommunications, initCommunicationsEvents } from './views/communicationsView.js';
+import { renderCommunications, initCommunicationsEvents, syncCommunicationsLive } from './views/communicationsView.js';
 import { renderSettings, initSettingsEvents } from './views/settingsView.js';
 import { renderLeads, initLeadsEvents } from './views/leadsView.js';
 import { escapeHtml } from './utils/media.js';
@@ -348,6 +348,28 @@ function updateNotifications() {
       });
     }
   });
+
+  const unreadMsgs = store.getMessages().filter(msg => !msg.readByStaff);
+  if (unreadMsgs.length > 0) {
+    const byMember = new Map();
+    unreadMsgs.forEach((msg) => {
+      const prev = byMember.get(msg.memberId) || { count: 0, name: msg.memberName || msg.memberId, lastBody: '' };
+      prev.count += 1;
+      prev.lastBody = msg.body || '';
+      byMember.set(msg.memberId, prev);
+    });
+    byMember.forEach((info, memberId) => {
+      alerts.unshift({
+        type: 'message',
+        title: `${info.name} — ${info.count} Unread Message${info.count > 1 ? 's' : ''}`,
+        desc: info.lastBody.slice(0, 70),
+        link: `#/communications?tab=messages&member=${encodeURIComponent(memberId)}`,
+        action: 'Reply',
+        badgeBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        dotColor: 'bg-emerald-400'
+      });
+    });
+  }
 
   if (notifBadge) {
     notifBadge.textContent = alerts.length;
@@ -808,8 +830,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   store.subscribe(() => {
     if (auth.isAuthenticated()) {
       applyBranding();
-      updateGymDropdown();
-      updateNotifications();
+      const cleanRoute = (window.location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0] || 'dashboard';
+      if (cleanRoute === 'communications') {
+        syncCommunicationsLive();
+      } else if (cleanRoute === 'member-portal') {
+        syncMemberPortalLive();
+      }
     }
   });
 

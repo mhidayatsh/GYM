@@ -26,9 +26,9 @@ export function renderReports() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Header -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5">
         <div>
-          <h1 class="text-xl font-bold text-white tracking-tight">Executive Reports &amp; Data Export</h1>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Executive Reports &amp; Data Export</h1>
           <p class="text-xs text-slate-400">
             Reconcile collections, expenses, and attendance analytics for <strong class="text-white">${escapeHtml(gym.gymName)}</strong>
           </p>
@@ -63,62 +63,62 @@ export function renderReports() {
       </div>
 
       <!-- Date Range Filter Bar -->
-      <div class="p-4 rounded-2xl bg-slate-900 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+      <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Period:</span>
           <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold ${!_reportStart && !_reportEnd ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-300'}" data-preset="all">All Time</button>
           <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-preset="month">This Month</button>
           <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-preset="30d">Last 30 Days</button>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <input type="date" id="report-date-start" value="${escapeHtml(_reportStart)}" class="px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
-          <span class="text-slate-500">to</span>
-          <input type="date" id="report-date-end" value="${escapeHtml(_reportEnd)}" class="px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
-          <button type="button" id="btn-apply-report-dates" class="px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Apply</button>
+        <div class="flex items-center gap-2 flex-wrap w-full md:w-auto">
+          <input type="date" id="report-date-start" value="${escapeHtml(_reportStart)}" class="flex-1 min-w-0 sm:flex-none px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+          <span class="text-slate-500 shrink-0">to</span>
+          <input type="date" id="report-date-end" value="${escapeHtml(_reportEnd)}" class="flex-1 min-w-0 sm:flex-none px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+          <button type="button" id="btn-apply-report-dates" class="w-full sm:w-auto px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Apply</button>
         </div>
       </div>
 
       <!-- Financial Snapshot -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Gross Collections</span>
-          <div class="text-2xl font-black text-white font-mono mt-1">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</div>
-          <div class="text-xs text-emerald-400 mt-2 font-semibold">${payments.length} receipt${payments.length !== 1 ? 's' : ''}${report.totalDiscountsRupees > 0 ? ` • ₹${report.totalDiscountsRupees.toLocaleString('en-IN')} disc` : ''}</div>
+          <div class="text-xl sm:text-2xl font-black text-white font-mono mt-1">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</div>
+          <div class="text-[11px] sm:text-xs text-emerald-400 mt-2 font-semibold">${payments.length} receipt${payments.length !== 1 ? 's' : ''}${report.totalDiscountsRupees > 0 ? ` • ₹${report.totalDiscountsRupees.toLocaleString('en-IN')} disc` : ''}</div>
         </div>
 
-        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+        <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Total Expenses</span>
-          <div class="text-2xl font-black text-rose-400 font-mono mt-1">₹${report.totalExpensesRupees.toLocaleString('en-IN')}</div>
-          <div class="text-xs text-slate-400 mt-2">${expenses.length} voucher${expenses.length !== 1 ? 's' : ''}</div>
+          <div class="text-xl sm:text-2xl font-black text-rose-400 font-mono mt-1">₹${report.totalExpensesRupees.toLocaleString('en-IN')}</div>
+          <div class="text-[11px] sm:text-xs text-slate-400 mt-2">${expenses.length} voucher${expenses.length !== 1 ? 's' : ''}</div>
         </div>
 
-        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+        <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Net Profit</span>
-          <div class="text-2xl font-black ${report.netCollectionsRupees >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-mono mt-1">
+          <div class="text-xl sm:text-2xl font-black ${report.netCollectionsRupees >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-mono mt-1">
             ${report.netCollectionsRupees >= 0 ? '₹' + report.netCollectionsRupees.toLocaleString('en-IN') : '-₹' + Math.abs(report.netCollectionsRupees).toLocaleString('en-IN')}
           </div>
-          <div class="text-xs ${report.netCollectionsRupees >= 0 ? 'text-slate-400' : 'text-rose-400 font-semibold'} mt-2">
+          <div class="text-[11px] sm:text-xs ${report.netCollectionsRupees >= 0 ? 'text-slate-400' : 'text-rose-400 font-semibold'} mt-2">
             ${report.netCollectionsRupees >= 0 ? 'Operating profit' : 'Operating deficit'}
           </div>
         </div>
 
-        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+        <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Unpaid Dues</span>
-          <div class="text-2xl font-black text-amber-400 font-mono mt-1">₹${report.pendingDuesRupees.toLocaleString('en-IN')}</div>
-          <div class="text-xs text-slate-400 mt-2">To be collected</div>
+          <div class="text-xl sm:text-2xl font-black text-amber-400 font-mono mt-1">₹${report.pendingDuesRupees.toLocaleString('en-IN')}</div>
+          <div class="text-[11px] sm:text-xs text-slate-400 mt-2">To be collected</div>
         </div>
 
-        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+        <div class="col-span-2 lg:col-span-1 bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Gate Check-Ins</span>
-          <div class="text-2xl font-black text-cyan-400 font-mono mt-1">${attendance.length}</div>
-          <div class="text-xs text-slate-400 mt-2">In selected period</div>
+          <div class="text-xl sm:text-2xl font-black text-cyan-400 font-mono mt-1">${attendance.length}</div>
+          <div class="text-[11px] sm:text-xs text-slate-400 mt-2">In selected period</div>
         </div>
       </div>
 
       <!-- Visual Analytics Row -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <!-- Payment Channel Bar Breakdown -->
-        <div class="lg:col-span-7 bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
+        <div class="lg:col-span-7 bg-slate-900 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md">
           <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">pie_chart</span>
             <span>Payment Channel Breakdown</span>
@@ -142,12 +142,12 @@ export function renderReports() {
         </div>
 
         <!-- Revenue vs Expense Comparison Chart -->
-        <div class="lg:col-span-5 bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md flex flex-col justify-between">
+        <div class="lg:col-span-5 bg-slate-900 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md flex flex-col justify-between">
           <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
             <span class="material-symbols-outlined text-cyan-400">bar_chart</span>
             <span>Cashflow Comparison</span>
           </h3>
-          <div class="flex items-end justify-around h-40 px-4 pt-4 pb-2 bg-slate-950/60 rounded-2xl border border-white/5 gap-6">
+          <div class="flex items-end justify-around h-40 px-3 sm:px-4 pt-4 pb-2 bg-slate-950/60 rounded-2xl border border-white/5 gap-4 sm:gap-6">
             <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end">
               <span class="text-[11px] font-mono font-bold text-emerald-400">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</span>
               <div class="w-full max-w-[64px] rounded-t-xl bg-emerald-500 transition-all" style="height:${Math.max(8, Math.round((report.grossCollectionsRupees / revVsExpMax) * 100))}%;"></div>
@@ -163,13 +163,42 @@ export function renderReports() {
       </div>
 
       <!-- Recent Transactions Audit Log -->
-      <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
+      <div class="bg-slate-900 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md">
         <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
           <span class="material-symbols-outlined text-emerald-400">receipt</span>
           <span>Receipts Reconciled (${payments.length})</span>
         </h3>
 
-        <div class="overflow-x-auto">
+        <!-- Mobile Receipts Cards -->
+        <div class="md:hidden space-y-2.5">
+          ${payments.length === 0 ? `
+            <div class="py-8 text-center text-xs text-slate-500">No payment receipts found in this date range.</div>
+          ` : payments.map(p => `
+            <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate">${escapeHtml(p.memberName)}</div>
+                  <div class="font-mono text-[11px] text-emerald-400 font-bold">${escapeHtml(p.receiptNo)}</div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono font-bold text-white">₹${(p.amount / 100).toLocaleString('en-IN')}</div>
+                  ${(p.discountAmount > 0 || p.promoCode) ? `
+                    <div class="text-[10px] text-amber-400">
+                      ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/5 text-[11px] text-slate-400">
+                <span>${escapeHtml(p.method)} • <span class="font-mono">${escapeHtml(p.reference || 'DIRECT')}</span></span>
+                <span class="whitespace-nowrap">${escapeHtml(p.paidAt)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Desktop Receipts Table -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead>
               <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">

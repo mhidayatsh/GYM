@@ -61,43 +61,43 @@ export function renderBilling() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- POS Top Bar -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
-        <div class="flex items-center gap-3">
-          <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400">
-            <span class="material-symbols-outlined text-2xl">point_of_sale</span>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="p-2.5 sm:p-3 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
+            <span class="material-symbols-outlined text-xl sm:text-2xl">point_of_sale</span>
           </div>
-          <div>
-            <h1 class="text-xl font-bold text-white tracking-tight">POS Billing &amp; Payment Terminal</h1>
-            <p class="text-xs text-slate-400">
+          <div class="min-w-0">
+            <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">POS Billing &amp; Payment Terminal</h1>
+            <p class="text-xs text-slate-400 truncate">
               Terminal #01 (Operator: <strong class="text-white">${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</strong>) • Fast Payment Ledger
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           ${isOwner && payments.length > 0 ? `
-            <button type="button" id="btn-pos-export-csv" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+            <button type="button" id="btn-pos-export-csv" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
               <span class="material-symbols-outlined text-base text-emerald-400">download</span>
               <span>Export CSV</span>
             </button>
           ` : ''}
-          <button type="button" onclick="window.print()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+          <button type="button" onclick="window.print()" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-base">print</span>
-            <span>Print Invoice (Ctrl+P)</span>
+            <span>Print Invoice</span>
           </button>
         </div>
       </div>
 
       <!-- Two-Column POS Split -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <!-- Left: Payment Entry Form (7 cols) -->
-        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl flex flex-col gap-5">
-          <div class="flex items-center justify-between pb-3 border-b border-white/5">
+        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col gap-4 sm:gap-5">
+          <div class="flex items-center justify-between pb-3 border-b border-white/5 gap-2">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-400">receipt_long</span>
               <span>1. Enter Payment Details</span>
             </h3>
-            <span class="text-xs text-slate-400">Step 1 of 2</span>
+            <span class="text-xs text-slate-400 shrink-0">Step 1 of 2</span>
           </div>
 
           <!-- Select Member -->
@@ -126,7 +126,7 @@ export function renderBilling() {
             </div>
             <select 
               id="billing-member-select" 
-              class="w-full px-4 py-3 bg-slate-950 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500 font-medium"
+              class="w-full px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-950 border border-white/10 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500 font-medium"
             >
               ${members.map((m) => `
                 <option value="${escapeHtml(m.memberId)}" ${m.memberId === initialMember.memberId ? 'selected' : ''}>
@@ -159,8 +159,8 @@ export function renderBilling() {
           </div>
 
           <!-- Promo Code & Discount Controls -->
-          <div id="pos-discount-controls" class="${isDuesDefault || plans.length === 0 ? 'hidden' : ''} p-4 rounded-xl bg-slate-950/70 border border-white/10 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+          <div id="pos-discount-controls" class="${isDuesDefault || plans.length === 0 ? 'hidden' : ''} p-3.5 sm:p-4 rounded-xl bg-slate-950/70 border border-white/10 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-sm text-amber-400">local_offer</span>
                 <span>Promo Code &amp; Discount</span>
@@ -204,39 +204,39 @@ export function renderBilling() {
           </div>
 
           <!-- Line Items & Fee Selection -->
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5 flex flex-col gap-3">
-            <div class="flex items-center justify-between text-sm">
+          <div class="p-3.5 sm:p-4 rounded-xl bg-slate-950/70 border border-white/5 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
               <span class="text-slate-300 font-medium">Billing Item:</span>
-              <span id="pos-plan-name" class="font-bold text-white">${escapeHtml(firstPlanTitle)}</span>
+              <span id="pos-plan-name" class="font-bold text-white text-right">${escapeHtml(firstPlanTitle)}</span>
             </div>
-            <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
               <span class="text-slate-400">Item Fee / Pending Dues:</span>
-              <span id="pos-base-price" class="font-mono text-slate-200">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
+              <span id="pos-base-price" class="font-mono text-slate-200 shrink-0">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
             </div>
-            <div id="pos-discount-line" class="hidden items-center justify-between text-xs pt-1 border-t border-white/5 text-emerald-400 font-semibold">
+            <div id="pos-discount-line" class="hidden items-center justify-between gap-2 text-xs pt-1 border-t border-white/5 text-emerald-400 font-semibold">
               <span id="pos-discount-label">Offer / Discount Applied:</span>
-              <span id="pos-discount-amt" class="font-mono font-bold">-₹0</span>
+              <span id="pos-discount-amt" class="font-mono font-bold shrink-0">-₹0</span>
             </div>
-            <div id="pos-prior-dues-row" class="${!isDuesDefault && initialDuesRupees > 0 && plans.length > 0 ? '' : 'hidden'} flex items-center justify-between text-xs pt-1 border-t border-white/5">
+            <div id="pos-prior-dues-row" class="${!isDuesDefault && initialDuesRupees > 0 && plans.length > 0 ? '' : 'hidden'} flex items-center justify-between flex-wrap gap-2 text-xs pt-1 border-t border-white/5">
               <label class="flex items-center gap-2 text-amber-400 font-semibold cursor-pointer">
                 <input type="checkbox" id="cb-include-prior-dues" class="rounded border-white/20 bg-slate-900 text-amber-500 focus:ring-amber-500" />
                 <span>Also settle prior pending dues (+₹<span id="pos-prior-dues-amt">${initialDuesRupees.toLocaleString('en-IN')}</span>)</span>
               </label>
               <span class="font-mono text-amber-400 font-bold" id="pos-prior-dues-badge">₹${initialDuesRupees.toLocaleString('en-IN')}</span>
             </div>
-            <div class="pt-2 border-t border-white/10 flex items-center justify-between">
-              <span class="text-base font-bold text-white">Net Amount Payable:</span>
-              <span id="pos-net-payable" class="text-2xl font-extrabold text-emerald-400 font-mono">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <span class="text-sm sm:text-base font-bold text-white">Net Amount Payable:</span>
+              <span id="pos-net-payable" class="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
             </div>
           </div>
 
           <!-- Payment Amount Input (Support Partial Payments) -->
           <div>
-            <div class="flex items-center justify-between mb-1.5">
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
               <label class="text-xs uppercase tracking-wider text-slate-400 font-bold">
                 Amount Collecting Now (₹)
               </label>
-              <span class="text-xs text-slate-500">Partial payments supported</span>
+              <span class="text-[11px] sm:text-xs text-slate-500">Partial payments supported</span>
             </div>
             <div class="relative">
               <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg font-bold">₹</span>
@@ -277,13 +277,13 @@ export function renderBilling() {
           </div>
 
           <!-- Dynamic UPI Box Preview -->
-          <div id="dynamic-upi-container" class="p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30 flex items-center gap-4">
-            <div class="w-20 h-20 bg-white p-1 rounded-lg flex items-center justify-center shrink-0">
+          <div id="dynamic-upi-container" class="p-3.5 sm:p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
+            <div class="w-20 h-20 bg-white p-1 rounded-lg flex items-center justify-center shrink-0 self-start sm:self-center">
               <img id="pos-upi-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`upi://pay?pa=${gymUpiId}&pn=${gym.gymName}&am=${firstFeeRupees}`)}" alt="UPI QR" class="w-full h-full object-contain"/>
             </div>
-            <div class="flex-1 min-w-0">
+            <div class="flex-1 min-w-0 w-full">
               <div class="text-xs font-bold text-emerald-400">Scan QR to pay via GPay / PhonePe / Paytm</div>
-              <div class="text-xs text-slate-400 mt-1">UPI ID: <span class="text-white font-mono">${escapeHtml(gymUpiId)}</span></div>
+              <div class="text-xs text-slate-400 mt-1 break-all">UPI ID: <span class="text-white font-mono">${escapeHtml(gymUpiId)}</span></div>
               <input 
                 type="text" 
                 id="input-pos-reference" 
@@ -307,7 +307,7 @@ export function renderBilling() {
           </div>
 
           <!-- Target Member Safeguard Strip -->
-          <div id="pos-target-member-guard" class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between gap-3">
+          <div id="pos-target-member-guard" class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="material-symbols-outlined text-emerald-400 text-xl shrink-0">verified_user</span>
               <div class="min-w-0">
@@ -318,7 +318,7 @@ export function renderBilling() {
                 </div>
               </div>
             </div>
-            <div class="text-right shrink-0 text-xs">
+            <div class="text-left sm:text-right shrink-0 text-xs pt-1.5 sm:pt-0 border-t sm:border-t-0 border-emerald-500/20">
               <div id="pos-guard-status" class="font-bold text-slate-200">${escapeHtml(initialMember.currentSubscription?.status === 'expired' ? 'EXPIRED' : initialMember.currentSubscription?.status === 'frozen' ? 'FROZEN' : (initialMember.currentSubscription?.planName || 'No Plan'))}</div>
               <div id="pos-guard-dues" class="text-[11px] font-mono ${initialDuesRupees > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}">Dues: ₹${initialDuesRupees.toLocaleString('en-IN')}</div>
             </div>
@@ -327,7 +327,7 @@ export function renderBilling() {
           <!-- Confirm Payment Button -->
           <button 
             id="btn-submit-payment" 
-            class="w-full py-4 px-6 rounded-xl text-sm font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
+            class="w-full py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-xs sm:text-sm font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
             style="background: ${primaryColor};"
           >
             <span class="material-symbols-outlined text-lg">verified</span>
@@ -347,20 +347,20 @@ export function renderBilling() {
           </div>
 
           <!-- Printable Area (Designed for A4 & Screen) -->
-          <div id="printable-receipt-area" class="bg-white text-slate-900 p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col justify-between min-h-[460px]">
+          <div id="printable-receipt-area" class="bg-white text-slate-900 p-4 sm:p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col justify-between min-h-[380px] sm:min-h-[460px]">
             <div>
               <!-- Invoice Header -->
-              <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4 gap-3">
+              <div class="flex flex-col sm:flex-row items-start justify-between border-b border-slate-200 pb-4 mb-4 gap-3">
                 <div class="flex items-start gap-2.5 min-w-0">
                   ${isWL && branding.logoUrl ? `<img src="${escapeHtml(branding.logoUrl)}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" alt="" />` : ''}
                   <div class="min-w-0">
-                    <h2 class="text-lg font-black text-slate-950 tracking-tight uppercase">${escapeHtml(branding.receiptHeader || gym.gymName)}</h2>
+                    <h2 class="text-base sm:text-lg font-black text-slate-950 tracking-tight uppercase break-words">${escapeHtml(branding.receiptHeader || gym.gymName)}</h2>
                     <div class="text-[11px] text-slate-600 font-medium">${escapeHtml(gym.legalEntity || gym.gymName)}</div>
                     <div class="text-[10px] text-slate-500">${gym.address?.street ? `${escapeHtml(gym.address.street)}, ` : ''}${escapeHtml(gym.address?.city || '')}</div>
                     <div class="text-[10px] text-slate-500">GSTIN: <strong class="text-slate-800">${escapeHtml(branding.gstin || 'N/A')}</strong></div>
                   </div>
                 </div>
-                <div class="text-right shrink-0">
+                <div class="text-left sm:text-right shrink-0">
                   <span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 uppercase tracking-widest border border-emerald-300">
                     TAX INVOICE
                   </span>
@@ -390,19 +390,19 @@ export function renderBilling() {
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   <tr>
-                    <td class="py-2">
+                    <td class="py-2 pr-2">
                       <div class="font-bold text-slate-800" id="receipt-item-name">${escapeHtml(firstPlanTitle)}</div>
                       <div class="text-[10px] text-slate-500">Official Receipt</div>
                     </td>
-                    <td class="py-2 text-right font-mono font-bold text-slate-900" id="receipt-item-price">
+                    <td class="py-2 text-right font-mono font-bold text-slate-900 whitespace-nowrap" id="receipt-item-price">
                       ₹${firstFeeRupees.toLocaleString('en-IN')}.00
                     </td>
                   </tr>
                   <tr id="receipt-discount-row" class="hidden">
-                    <td class="py-1.5">
+                    <td class="py-1.5 pr-2">
                       <div class="font-semibold text-emerald-700" id="receipt-discount-label">Discount Applied</div>
                     </td>
-                    <td class="py-1.5 text-right font-mono font-bold text-emerald-700" id="receipt-discount-amt">
+                    <td class="py-1.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap" id="receipt-discount-amt">
                       -₹0.00
                     </td>
                   </tr>
@@ -421,7 +421,7 @@ export function renderBilling() {
                 <span class="font-semibold text-slate-800" id="receipt-payment-mode">UPI</span>
               </div>
 
-              <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-[10px] text-slate-500">
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[10px] text-slate-500 flex-wrap">
                 <span>Verified by: ${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</span>
                 <span class="font-bold text-emerald-800">● PAID &amp; VERIFIED</span>
               </div>
@@ -432,18 +432,59 @@ export function renderBilling() {
       </div>
 
       <!-- Recent Receipts Ledger -->
-      <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl">
-        <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
+      <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/5 mb-4">
           <h3 class="text-base font-bold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">receipt</span>
             <span>Recent POS Receipts</span>
           </h3>
-          <span class="text-xs text-slate-400 font-mono">${payments.length} receipts</span>
+          <span class="text-xs text-slate-400 font-mono shrink-0">${payments.length} receipts</span>
         </div>
         ${payments.length === 0 ? `
           <div class="py-8 text-center text-xs text-slate-500">No payments collected yet.</div>
         ` : `
-          <div class="overflow-x-auto">
+          <!-- Mobile Receipts Cards -->
+          <div class="md:hidden space-y-2.5">
+            ${payments.slice(0, 15).map(p => {
+              const isVoid = p.status === 'void';
+              return `
+              <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-2 text-xs ${isVoid ? 'opacity-65' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-white truncate">${escapeHtml(p.memberName)} <span class="text-slate-500 font-mono font-normal">(${escapeHtml(p.memberId)})</span></div>
+                    <div class="font-mono font-bold mt-0.5 ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'}">
+                      ${escapeHtml(p.receiptNo)}
+                      ${isVoid ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-400 no-underline inline-block">VOID</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-mono font-bold text-sm text-white">₹${((p.amount || 0) / 100).toLocaleString('en-IN')}</div>
+                    ${(p.discountAmount > 0 || p.promoCode) ? `
+                      <div class="text-[10px] text-amber-400">
+                        ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-[11px] text-slate-400 flex-wrap">
+                  <span>${escapeHtml(p.method)} · ${escapeHtml(p.paidAt)}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" class="btn-pos-load-receipt px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold" data-id="${escapeHtml(p.paymentId)}">
+                      Print Copy
+                    </button>
+                    ${isOwner && !isVoid ? `
+                      <button type="button" class="btn-pos-void-receipt px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-semibold" data-id="${escapeHtml(p.paymentId)}" data-rec="${escapeHtml(p.receiptNo)}">
+                        Void
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            `; }).join('')}
+          </div>
+
+          <!-- Desktop Receipts Table -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead>
                 <tr class="text-slate-400 uppercase tracking-wider border-b border-white/5">

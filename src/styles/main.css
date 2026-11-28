@@ -331,6 +331,10 @@ html.light .bg-white.text-slate-950 {
 }
 
 /* ─── Toast Notification System ───────────────────────────── */
+html, body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
 .toast-container {
   position: fixed;
   top: 1rem;
@@ -356,6 +360,19 @@ html.light .bg-white.text-slate-950 {
   box-shadow: 0 8px 32px rgba(0,0,0,0.4);
   animation: toastIn 0.3s ease-out both;
   max-width: 420px;
+}
+@media (max-width: 640px) {
+  .toast-container {
+    top: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+  }
+  .toast {
+    width: 100%;
+    max-width: 100%;
+    padding: 0.65rem 0.9rem;
+    font-size: 0.75rem;
+  }
 }
 .toast.success { background: rgba(16, 185, 129, 0.94); }
 .toast.error { background: rgba(239, 68, 68, 0.94); }

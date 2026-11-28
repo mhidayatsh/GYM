@@ -714,6 +714,20 @@ class StoreService {
     this.liveHydrated = false;
     this.data = isLiveFirebaseConfigured() ? this._createEmptyState() : this.load();
     this.recalculateAllMemberStatuses();
+
+    if (!isLiveFirebaseConfigured() && typeof window !== 'undefined') {
+      window.addEventListener('storage', (e) => {
+        if (e.key !== STORAGE_KEY) return;
+        const currentUser = this.data?.currentUser;
+        const loaded = this.load();
+        if (currentUser && currentUser.uid) {
+          loaded.currentUser = currentUser;
+        }
+        this.data = loaded;
+        this.recalculateAllMemberStatuses();
+        this.notify();
+      });
+    }
   }
 
   _createEmptyState() {

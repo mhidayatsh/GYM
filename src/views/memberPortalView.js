@@ -6,6 +6,159 @@ import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
 
 let _portalActiveTab = 'home';
 let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
+let _portalKnownAnnIds = new Set();
+let _portalKnownMsgIds = new Set();
+let _portalScopeKey = '';
+
+const PORTAL_PRIORITY_STYLES = {
+  urgent: 'border-rose-500/40 bg-rose-500/10',
+  important: 'border-amber-500/30 bg-amber-500/10',
+  info: 'border-white/10 bg-slate-900'
+};
+
+function getPortalAnnSig(announcements) {
+  return announcements
+    .map(a => `${a.annId}:${a.pinned ? 1 : 0}:${a.priority}:${a.category}:${a.title}:${a.message}`)
+    .join('|');
+}
+
+function getPortalChatSig(chatMessages) {
+  return chatMessages.map(m => `${m.msgId}:${m.createdAtMs || ''}`).join('|');
+}
+
+function buildPortalAnnouncementsHtml(announcements, gymName) {
+  if (announcements.length === 0) {
+    return `
+      <div class="p-4 rounded-2xl bg-slate-900/70 border border-white/5 flex items-start gap-3 text-slate-400">
+        <span class="material-symbols-outlined text-slate-500 text-xl shrink-0 mt-0.5">campaign</span>
+        <div class="text-[11px] leading-relaxed">
+          <strong class="text-slate-200 block mb-0.5">No Active Club Announcements</strong>
+          Holiday schedules, batch updates, and member broadcasts published by ${escapeHtml(gymName)} appear here live.
+        </div>
+      </div>
+    `;
+  }
+
+  return announcements.map(ann => `
+    <div class="p-3.5 rounded-2xl border ${PORTAL_PRIORITY_STYLES[ann.priority] || PORTAL_PRIORITY_STYLES.info} space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          ${ann.pinned ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500/20 text-emerald-400 whitespace-nowrap">PINNED</span>` : ''}
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-300 uppercase whitespace-nowrap">${escapeHtml(ann.category)}</span>
+          ${ann.priority === 'urgent' ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-500/20 text-rose-400 whitespace-nowrap">URGENT</span>` : ''}
+        </div>
+        <span class="text-[10px] text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(ann.createdAt)}</span>
+      </div>
+      <div class="text-xs font-bold text-white break-words">${escapeHtml(ann.title)}</div>
+      <p class="text-[11px] text-slate-300 leading-relaxed whitespace-pre-line break-words">${escapeHtml(ann.message)}</p>
+    </div>
+  `).join('');
+}
+
+function buildPortalChatMessagesHtml(chatMessages, gymName) {
+  if (chatMessages.length === 0) {
+    return `
+      <div class="h-full flex flex-col items-center justify-center py-8 text-center text-slate-500 text-xs px-4">
+        <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">forum</span>
+        Need help with renewal, freeze, workout routine, or coaching? Tap a quick prompt or send a message directly to ${escapeHtml(gymName)}!
+      </div>
+    `;
+  }
+
+  return chatMessages.map(msg => {
+    const isMine = msg.senderRole === 'member';
+    return `
+      <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
+        <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${isMine ? 'bg-emerald-500/15 border border-emerald-500/30 text-white rounded-br-sm' : 'bg-slate-800 border border-white/10 text-slate-100 rounded-bl-sm'}">
+          <div class="flex items-center justify-between gap-3 text-[10px] mb-1">
+            <span class="font-bold truncate ${isMine ? 'text-emerald-300' : 'text-cyan-400'}">${isMine ? 'You' : escapeHtml(msg.senderName)}</span>
+            <span class="text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(msg.createdAt)}</span>
+          </div>
+          <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.body)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+export function syncMemberPortalLive() {
+  const noticesEl = document.getElementById('portal-notices-list');
+  const chatScrollEl = document.getElementById('portal-chat-scroll');
+  if (!noticesEl && !chatScrollEl) return;
+
+  const member = auth.getLinkedMember();
+  if (!member) return;
+  const gym = store.getActiveGym();
+  const announcements = store.getAnnouncements({ member });
+  const chatMessages = store.getMessages(member.memberId);
+  const unreadReplies = store.getUnreadMessagesCount('member', member.memberId);
+
+  const scopeKey = `${gym.gymId || ''}:${member.memberId}`;
+  if (_portalScopeKey !== scopeKey) {
+    _portalScopeKey = scopeKey;
+    _portalKnownAnnIds = new Set(announcements.map(a => a.annId));
+    _portalKnownMsgIds = new Set(chatMessages.map(m => m.msgId));
+  }
+
+  if (!isLiveFirebaseConfigured() || store.liveHydrated) {
+    announcements.forEach(ann => {
+      if (!_portalKnownAnnIds.has(ann.annId)) {
+        _portalKnownAnnIds.add(ann.annId);
+        window.showToast?.(`📢 Notice: ${ann.title}`, 'info', 4500);
+      }
+    });
+    chatMessages.forEach(msg => {
+      if (!_portalKnownMsgIds.has(msg.msgId)) {
+        _portalKnownMsgIds.add(msg.msgId);
+        if (msg.senderRole !== 'member' && _portalActiveTab !== 'messages') {
+          window.showToast?.(`💬 New message from ${gym.gymName}`, 'info', 4000);
+        }
+      }
+    });
+  }
+
+  if (noticesEl) {
+    const nextAnnSig = getPortalAnnSig(announcements);
+    if (noticesEl.dataset.sig !== nextAnnSig) {
+      noticesEl.innerHTML = buildPortalAnnouncementsHtml(announcements, gym.gymName);
+      noticesEl.dataset.sig = nextAnnSig;
+    }
+  }
+
+  const noticesCountEl = document.getElementById('portal-notices-count');
+  if (noticesCountEl) {
+    noticesCountEl.textContent = `${announcements.length} Active Notice${announcements.length !== 1 ? 's' : ''}`;
+    noticesCountEl.className = `text-[10px] font-semibold whitespace-nowrap ${announcements.length > 0 ? 'text-emerald-400' : 'text-slate-500'}`;
+  }
+
+  if (chatScrollEl) {
+    const nextChatSig = getPortalChatSig(chatMessages);
+    if (chatScrollEl.dataset.sig !== nextChatSig) {
+      const wasNearBottom = chatScrollEl.scrollHeight - chatScrollEl.scrollTop - chatScrollEl.clientHeight < 90;
+      chatScrollEl.innerHTML = buildPortalChatMessagesHtml(chatMessages, gym.gymName);
+      chatScrollEl.dataset.sig = nextChatSig;
+      if (wasNearBottom || _portalActiveTab === 'messages') {
+        chatScrollEl.scrollTop = chatScrollEl.scrollHeight;
+      }
+    }
+  }
+
+  const quickCountEl = document.getElementById('portal-quick-chat-count');
+  if (quickCountEl) quickCountEl.textContent = String(chatMessages.length);
+
+  const quickDotEl = document.getElementById('portal-quick-chat-dot');
+  if (quickDotEl) quickDotEl.classList.toggle('hidden', unreadReplies <= 0);
+
+  const navBadgeEl = document.getElementById('portal-nav-unread-badge');
+  if (navBadgeEl) {
+    navBadgeEl.textContent = String(unreadReplies);
+    navBadgeEl.classList.toggle('hidden', unreadReplies <= 0);
+  }
+
+  if (_portalActiveTab === 'messages' && unreadReplies > 0) {
+    store.markConversationRead(member.memberId, 'member');
+  }
+}
 
 function formatRupees(paise) {
   return `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
@@ -304,9 +457,9 @@ export function renderMemberPortal() {
                 <span class="text-[10px] text-slate-400">Invoices</span>
               </button>
               <button type="button" id="btn-quick-messages" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-cyan-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95 relative">
-                ${unreadReplies > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
+                <span id="portal-quick-chat-dot" class="${unreadReplies > 0 ? '' : 'hidden '}absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
                 <span class="material-symbols-outlined text-xl text-cyan-300">forum</span>
-                <span class="text-xs font-bold text-white">${chatMessages.length}</span>
+                <span id="portal-quick-chat-count" class="text-xs font-bold text-white">${chatMessages.length}</span>
                 <span class="text-[10px] text-slate-400">Support</span>
               </button>
               <button type="button" id="btn-quick-renew" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-amber-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
@@ -336,33 +489,14 @@ export function renderMemberPortal() {
             <div class="space-y-2.5">
               <div class="flex items-center justify-between px-1 gap-2">
                 <span class="text-[10px] uppercase font-bold tracking-wider text-slate-500">Gym Notices &amp; Updates</span>
-                <span class="text-[10px] font-semibold whitespace-nowrap ${announcements.length > 0 ? 'text-emerald-400' : 'text-slate-500'}">
+                <span id="portal-notices-count" class="text-[10px] font-semibold whitespace-nowrap ${announcements.length > 0 ? 'text-emerald-400' : 'text-slate-500'}">
                   ${announcements.length} Active Notice${announcements.length !== 1 ? 's' : ''}
                 </span>
               </div>
 
-              ${announcements.length === 0 ? `
-                <div class="p-4 rounded-2xl bg-slate-900/70 border border-white/5 flex items-start gap-3 text-slate-400">
-                  <span class="material-symbols-outlined text-slate-500 text-xl shrink-0 mt-0.5">campaign</span>
-                  <div class="text-[11px] leading-relaxed">
-                    <strong class="text-slate-200 block mb-0.5">No Active Club Announcements</strong>
-                    Holiday schedules, batch updates, and member broadcasts published by ${escapeHtml(gym.gymName)} appear here live.
-                  </div>
-                </div>
-              ` : announcements.map(ann => `
-                <div class="p-3.5 rounded-2xl border ${priorityStyles[ann.priority] || priorityStyles.info} space-y-1">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      ${ann.pinned ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500/20 text-emerald-400 whitespace-nowrap">PINNED</span>` : ''}
-                      <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-300 uppercase whitespace-nowrap">${escapeHtml(ann.category)}</span>
-                      ${ann.priority === 'urgent' ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-500/20 text-rose-400 whitespace-nowrap">URGENT</span>` : ''}
-                    </div>
-                    <span class="text-[10px] text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(ann.createdAt)}</span>
-                  </div>
-                  <div class="text-xs font-bold text-white break-words">${escapeHtml(ann.title)}</div>
-                  <p class="text-[11px] text-slate-300 leading-relaxed whitespace-pre-line break-words">${escapeHtml(ann.message)}</p>
-                </div>
-              `).join('')}
+              <div id="portal-notices-list" data-sig="${escapeHtml(getPortalAnnSig(announcements))}" class="space-y-2.5">
+                ${buildPortalAnnouncementsHtml(announcements, gym.gymName)}
+              </div>
             </div>
 
             <!-- Live Club Info & Desk Contact -->
@@ -764,26 +898,8 @@ export function renderMemberPortal() {
               </button>
             </div>
 
-            <div id="portal-chat-scroll" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 p-3 rounded-2xl bg-slate-900/70 border border-white/5">
-              ${chatMessages.length === 0 ? `
-                <div class="h-full flex flex-col items-center justify-center py-8 text-center text-slate-500 text-xs px-4">
-                  <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">forum</span>
-                  Need help with renewal, freeze, workout routine, or coaching? Tap a quick prompt or send a message directly to ${escapeHtml(gym.gymName)}!
-                </div>
-              ` : chatMessages.map(msg => {
-                const isMine = msg.senderRole === 'member';
-                return `
-                  <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
-                    <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${isMine ? 'bg-emerald-500/15 border border-emerald-500/30 text-white rounded-br-sm' : 'bg-slate-800 border border-white/10 text-slate-100 rounded-bl-sm'}">
-                      <div class="flex items-center justify-between gap-3 text-[10px] mb-1">
-                        <span class="font-bold truncate ${isMine ? 'text-emerald-300' : 'text-cyan-400'}">${isMine ? 'You' : escapeHtml(msg.senderName)}</span>
-                        <span class="text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(msg.createdAt)}</span>
-                      </div>
-                      <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.body)}</div>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
+            <div id="portal-chat-scroll" data-sig="${escapeHtml(getPortalChatSig(chatMessages))}" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 p-3 rounded-2xl bg-slate-900/70 border border-white/5">
+              ${buildPortalChatMessagesHtml(chatMessages, gym.gymName)}
             </div>
 
             <form id="form-portal-send-msg" class="shrink-0 flex items-center gap-2 pt-1 min-w-0">
@@ -816,7 +932,7 @@ export function renderMemberPortal() {
             <span class="text-[10px]">Invoices</span>
           </button>
           <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'messages' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="messages">
-            ${unreadReplies > 0 ? `<span class="absolute top-1 right-3 px-1 min-w-[14px] rounded-full text-[9px] font-black bg-rose-500 text-white">${unreadReplies}</span>` : ''}
+            <span id="portal-nav-unread-badge" class="${unreadReplies > 0 ? '' : 'hidden '}absolute top-1 right-3 px-1 min-w-[14px] rounded-full text-[9px] font-black bg-rose-500 text-white">${unreadReplies}</span>
             <span class="material-symbols-outlined text-xl">forum</span>
             <span class="text-[10px]">Messages</span>
           </button>
@@ -1084,6 +1200,14 @@ export function initMemberPortalEvents() {
     }
   });
 
+  const initMember = auth.getLinkedMember();
+  const initGym = store.getActiveGym();
+  if (initMember) {
+    _portalScopeKey = `${initGym.gymId || ''}:${initMember.memberId}`;
+    _portalKnownAnnIds = new Set(store.getAnnouncements({ member: initMember }).map(a => a.annId));
+    _portalKnownMsgIds = new Set(store.getMessages(initMember.memberId).map(m => m.msgId));
+  }
+
   if (_portalActiveTab === 'messages') {
     const chatScroll = document.getElementById('portal-chat-scroll');
     if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
@@ -1116,7 +1240,10 @@ export function initMemberPortalEvents() {
       await store.sendMessage({ memberId, body });
       if (input) input.value = '';
       _portalActiveTab = 'messages';
-      window.fitpulseRefreshView?.();
+      syncMemberPortalLive();
+      const chatScroll = document.getElementById('portal-chat-scroll');
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+      input?.focus();
     } catch (err) {
       showToast(err.message || 'Could not send message.', 'error');
     } finally {

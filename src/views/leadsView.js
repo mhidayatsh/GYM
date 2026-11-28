@@ -41,9 +41,9 @@ export function renderLeads() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5 shadow-lg">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5 shadow-lg">
         <div>
-          <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
             <span class="material-symbols-outlined text-amber-400">person_search</span>
             <span>Enquiries, Walk-Ins &amp; Trial CRM</span>
           </h1>
@@ -52,12 +52,12 @@ export function renderLeads() {
           </p>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" id="btn-export-leads-csv" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+        <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <button type="button" id="btn-export-leads-csv" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-sm text-emerald-400">download</span>
             <span>Export CSV</span>
           </button>
-          <button type="button" id="btn-open-add-lead" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+          <button type="button" id="btn-open-add-lead" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
             <span class="material-symbols-outlined text-sm">add</span>
             <span>Log New Enquiry</span>
           </button>
@@ -188,8 +188,8 @@ export function renderLeads() {
     </div>
 
     <!-- Add / Edit Lead Modal -->
-    <div id="modal-lead-form" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div class="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
+    <div id="modal-lead-form" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
           <h3 id="lead-modal-title" class="text-base font-bold text-white">Log New Enquiry</h3>
           <button type="button" class="btn-close-lead-modal text-slate-400 hover:text-white">
@@ -261,14 +261,14 @@ export function renderLeads() {
     </div>
 
     <!-- Convert Lead to Member Modal -->
-    <div id="modal-convert-lead" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scaleUp">
+    <div id="modal-convert-lead" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl w-full max-w-md p-4 sm:p-6 shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
           <div>
             <h3 class="text-base font-bold text-white">Convert Lead to Member</h3>
             <p id="convert-lead-subtitle" class="text-xs text-slate-400"></p>
           </div>
-          <button type="button" class="btn-close-convert-modal text-slate-400 hover:text-white">
+          <button type="button" class="btn-close-convert-modal text-slate-400 hover:text-white p-1">
             <span class="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -281,7 +281,7 @@ export function renderLeads() {
               ${plans.map(p => `<option value="${p.planId}" data-price="${Math.round((p.price || 0) / 100)}">${escapeHtml(p.name)} — ₹${Math.round((p.price || 0) / 100).toLocaleString('en-IN')}</option>`).join('')}
             </select>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-slate-300 font-semibold mb-1">Paid Now (₹)</label>
               <input type="number" id="convert-lead-paid" min="0" value="0" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
@@ -302,7 +302,7 @@ export function renderLeads() {
               </div>
             </div>
           </div>
-          <div class="pt-2 border-t border-white/5 flex justify-end gap-2">
+          <div class="pt-2 border-t border-white/5 flex flex-wrap justify-end gap-2">
             <button type="button" class="btn-close-convert-modal px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold">Cancel</button>
             <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Convert &amp; Enroll</button>
           </div>

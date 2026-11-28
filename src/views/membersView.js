@@ -22,29 +22,29 @@ export function renderMembers() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-slate-900 border border-white/5">
         <div>
-          <h1 class="text-xl font-bold text-white tracking-tight">Members Directory</h1>
+          <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Members Directory</h1>
           <p class="text-xs text-slate-400">
             Total <strong class="text-white">${members.length}</strong>${tierInfo.maxMembers > 0 ? ` / ${tierInfo.maxMembers}` : ''} registered members in ${escapeHtml(gym.gymName)}
           </p>
         </div>
 
-        <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           ${isOwner && members.length > 0 ? `
-            <button id="btn-export-members-dir-csv" type="button" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-all">
+            <button id="btn-export-members-dir-csv" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-all">
               <span class="material-symbols-outlined text-base text-emerald-400">download</span>
               <span>CSV</span>
             </button>
           ` : ''}
           ${!isReceptionist ? `
             ${isLiveFirebaseConfigured() && members.length > 0 ? `
-              <button id="btn-bulk-member-logins" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-all">
+              <button id="btn-bulk-member-logins" class="flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-all">
                 <span class="material-symbols-outlined text-base">key</span>
                 <span>Temp Passwords</span>
               </button>
             ` : ''}
-            <button id="btn-open-add-member-modal" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 ${atLimit ? 'bg-amber-500 hover:bg-amber-400' : 'bg-emerald-500 hover:bg-emerald-400'} shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
+            <button id="btn-open-add-member-modal" class="flex-1 sm:flex-none justify-center flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-950 ${atLimit ? 'bg-amber-500 hover:bg-amber-400' : 'bg-emerald-500 hover:bg-emerald-400'} shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
               <span class="material-symbols-outlined text-lg">${atLimit ? 'lock' : 'person_add'}</span>
               <span>${atLimit ? 'Member Limit Reached' : 'Enroll New Member'}</span>
             </button>
@@ -53,7 +53,7 @@ export function renderMembers() {
       </div>
 
       <!-- Search & Filters -->
-      <div class="flex flex-col sm:flex-row gap-3 items-center justify-between bg-slate-900/80 p-4 rounded-xl border border-white/5">
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-slate-900/80 p-3.5 sm:p-4 rounded-xl border border-white/5">
         <div class="relative w-full sm:w-80">
           <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
           <input 
@@ -64,7 +64,7 @@ export function renderMembers() {
           />
         </div>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto flex-wrap">
           <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" data-filter="all">
             All (${members.length})
           </button>
@@ -83,9 +83,69 @@ export function renderMembers() {
         </div>
       </div>
 
-      <!-- Member Table -->
+      <!-- Member Directory (Mobile Cards + Desktop Table) -->
       <div class="bg-slate-900 border border-white/5 rounded-2xl overflow-hidden shadow-md">
-        <div class="overflow-x-auto">
+        <!-- Mobile Card List -->
+        <div id="member-dir-mobile-cards" class="md:hidden divide-y divide-white/5">
+          ${members.map(m => {
+            const subStatus = m.currentSubscription ? m.currentSubscription.status : 'no_plan';
+            const badgeHtml = !m.currentSubscription
+              ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>'
+              : m.currentSubscription.status === 'frozen'
+                ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>'
+                : m.currentSubscription.status === 'expired'
+                  ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">EXPIRED 🔴</span>'
+                  : m.currentSubscription.status === 'expiring_soon'
+                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">${m.currentSubscription.daysRemaining}d LEFT ⚠️</span>`
+                    : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">ACTIVE 🟢</span>';
+            return `
+            <div class="p-3.5 space-y-2.5 member-row" data-name="${escapeHtml(m.fullName.toLowerCase())}" data-phone="${escapeHtml(m.phone)}" data-id="${escapeHtml(m.memberId.toLowerCase())}" data-status="${escapeHtml(subStatus)}">
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${escapeHtml(m.photoUrl || getAvatarFallbackDataUrl(m.fullName, gym.branding?.primaryColor))}" class="w-10 h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}"/>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm text-white truncate">${escapeHtml(m.fullName)}</div>
+                    <div class="text-[11px] font-mono text-slate-400 truncate">
+                      <span class="text-emerald-400 font-bold">${escapeHtml(m.memberId)}</span> · ${escapeHtml(m.phone)}
+                    </div>
+                  </div>
+                </div>
+                <div class="shrink-0">${badgeHtml}</div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 text-xs bg-slate-950/60 px-3 py-2 rounded-xl border border-white/5">
+                <span class="font-semibold text-slate-200 truncate">${m.currentSubscription ? escapeHtml(m.currentSubscription.planName) : 'No Active Plan'}</span>
+                ${isReceptionist ? '' : `
+                  <span class="font-mono font-bold shrink-0 ${m.totalOutstandingBalance > 0 ? 'text-amber-400' : 'text-slate-400'}">
+                    ${m.totalOutstandingBalance > 0 ? `Dues: ₹${(m.totalOutstandingBalance / 100).toLocaleString('en-IN')}` : '₹0 due'}
+                  </span>
+                `}
+              </div>
+
+              <div class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
+                <button type="button" class="btn-view-member-profile py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 flex items-center justify-center gap-1 transition-colors" data-id="${m.memberId}">
+                  <span class="material-symbols-outlined text-sm">badge</span>
+                  <span>Profile</span>
+                </button>
+                <a href="#/communications?tab=messages&member=${encodeURIComponent(m.memberId)}" class="py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 flex items-center justify-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-sm">forum</span>
+                  <span>Chat</span>
+                </a>
+                <a href="#/billing?member=${encodeURIComponent(m.memberId)}" class="py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-sm">payment</span>
+                  <span>Pay</span>
+                </a>
+                <a href="#/checkin?member=${encodeURIComponent(m.memberId)}" class="py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 flex items-center justify-center gap-1 transition-colors">
+                  <span class="material-symbols-outlined text-sm">how_to_reg</span>
+                  <span>Check</span>
+                </a>
+              </div>
+            </div>
+          `; }).join('')}
+        </div>
+
+        <!-- Desktop Member Table -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead>
               <tr class="text-xs text-slate-400 uppercase tracking-wider bg-slate-950/60 border-b border-white/5">
@@ -167,37 +227,37 @@ export function renderMembers() {
       </div>
 
       <!-- Member Detail Profile Modal -->
-      <div id="modal-member-profile" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-3xl p-6 max-w-2xl w-full shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
-          <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
-            <div class="flex items-center gap-3">
-              <img id="profile-modal-photo" src="" class="w-12 h-12 rounded-2xl object-cover ring-2 ring-emerald-500/30" alt="Athlete"/>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 id="profile-modal-name" class="text-lg font-black text-white tracking-tight"></h3>
+      <div id="modal-member-profile" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-6 max-w-2xl w-full shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
+          <div class="flex items-start justify-between gap-2 pb-4 border-b border-white/5 mb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <img id="profile-modal-photo" src="" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl object-cover ring-2 ring-emerald-500/30 shrink-0" alt="Athlete"/>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="profile-modal-name" class="text-base sm:text-lg font-black text-white tracking-tight"></h3>
                   <span id="profile-modal-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"></span>
                 </div>
-                <div class="text-xs text-slate-400 font-mono mt-0.5">
+                <div class="text-xs text-slate-400 font-mono mt-0.5 break-all">
                   ID: <span id="profile-modal-id" class="text-emerald-400 font-bold"></span> • Joined: <span id="profile-modal-joined"></span>
                 </div>
               </div>
             </div>
-            <button id="btn-close-profile-modal" class="text-slate-400 hover:text-white transition-colors">
+            <button id="btn-close-profile-modal" class="text-slate-400 hover:text-white transition-colors p-1 shrink-0">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
 
           <!-- Contact & Personal Details Card -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-2xl bg-slate-950/70 border border-white/5 mb-4 text-xs">
-            <div>
+            <div class="min-w-0">
               <span class="text-[10px] uppercase font-bold text-slate-500 block">Phone</span>
-              <span id="profile-modal-phone" class="font-mono text-white font-semibold"></span>
+              <span id="profile-modal-phone" class="font-mono text-white font-semibold break-all"></span>
             </div>
-            <div>
+            <div class="min-w-0">
               <span class="text-[10px] uppercase font-bold text-slate-500 block">Email</span>
               <span id="profile-modal-email" class="text-white truncate block"></span>
             </div>
-            <div>
+            <div class="min-w-0">
               <span class="text-[10px] uppercase font-bold text-slate-500 block">Emergency Contact</span>
               <span id="profile-modal-emergency" class="text-white truncate block"></span>
             </div>
@@ -208,8 +268,8 @@ export function renderMembers() {
           </div>
 
           <!-- Active Plan Details + Freeze Control -->
-          <div class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 mb-5 space-y-3">
-            <div class="flex items-center justify-between">
+          <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-950/80 border border-white/10 mb-5 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-xs uppercase tracking-wider font-bold text-slate-400">Current Subscription</span>
               <span id="profile-modal-plan-status" class="text-xs font-bold font-mono"></span>
             </div>
@@ -218,7 +278,7 @@ export function renderMembers() {
                 <div id="profile-modal-plan-name" class="text-base font-extrabold text-white"></div>
                 <div id="profile-modal-plan-dates" class="text-xs text-slate-400 mt-0.5"></div>
               </div>
-              <div class="text-right">
+              <div class="text-left sm:text-right">
                 <span class="text-xs text-slate-500">Plan Value</span>
                 <div id="profile-modal-plan-fee" class="text-base font-mono font-black text-emerald-400"></div>
               </div>
@@ -241,7 +301,7 @@ export function renderMembers() {
           </div>
 
           <!-- Coach Routine & Body Metrics (BMI) Tracker -->
-          <div class="p-4 rounded-2xl bg-slate-950/60 border border-white/10 mb-5 space-y-3 text-xs">
+          <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-white/10 mb-5 space-y-3 text-xs">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="font-bold text-white flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-sm text-cyan-400">monitor_weight</span>
@@ -257,7 +317,7 @@ export function renderMembers() {
               <input type="number" step="0.5" min="80" max="260" id="asm-height" required placeholder="Height cm" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
               <input type="number" step="0.1" min="2" max="70" id="asm-fat" placeholder="Body Fat %" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
               <input type="text" id="asm-notes" maxlength="200" placeholder="Note (e.g. Week 4)" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white" />
-              <button type="submit" class="px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
+              <button type="submit" class="col-span-2 sm:col-span-1 px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
                 + Log BMI
               </button>
             </form>
@@ -297,7 +357,7 @@ export function renderMembers() {
 
           ${isOwner && isLiveFirebaseConfigured() ? `
             <!-- Member Portal Login & Password Card -->
-            <div class="p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/20 mb-4 space-y-2.5 text-xs">
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/20 mb-4 space-y-2.5 text-xs">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-2">
                   <span class="material-symbols-outlined text-base text-cyan-400">vpn_key</span>
@@ -325,7 +385,7 @@ export function renderMembers() {
 
           <!-- Footer Actions -->
           <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-3 flex-wrap">
-            <span id="profile-modal-notes" class="text-[11px] text-slate-500 italic truncate max-w-xs"></span>
+            <span id="profile-modal-notes" class="text-[11px] text-slate-500 italic truncate max-w-full sm:max-w-xs"></span>
             <div class="flex items-center gap-2 flex-wrap">
               ${isOwner ? `
                 <button type="button" id="btn-open-edit-member" class="px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 transition-colors">
@@ -353,22 +413,22 @@ export function renderMembers() {
       </div>
 
       <!-- Edit Member Modal -->
-      <div id="modal-edit-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
+      <div id="modal-edit-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 max-w-lg w-full shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-cyan-400">edit</span>
               <span>Edit Member Profile</span>
             </h3>
-            <button type="button" id="btn-close-edit-member" class="text-slate-400 hover:text-white">
+            <button type="button" id="btn-close-edit-member" class="text-slate-400 hover:text-white p-1">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
           <form id="form-edit-member" class="flex flex-col gap-3.5 text-xs">
             <input type="hidden" id="edit-member-id" />
-            <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
               <img id="edit-member-photo-preview" src="" class="w-12 h-12 rounded-xl object-cover border border-white/10 bg-slate-800 shrink-0" alt="" />
-              <div class="flex-1 space-y-1.5">
+              <div class="flex-1 min-w-0 space-y-1.5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold cursor-pointer">
                     Upload Photo
@@ -376,10 +436,10 @@ export function renderMembers() {
                   </label>
                   <button type="button" id="btn-clear-edit-member-photo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300">Clear</button>
                 </div>
-                <input type="text" id="edit-member-photo-url" placeholder="Or paste https://... photo URL" class="w-full px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
+                <input type="text" id="edit-member-photo-url" placeholder="Or paste https://... photo URL" class="w-full min-w-0 px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Full Name *</label>
                 <input type="text" id="edit-member-name" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
@@ -389,7 +449,7 @@ export function renderMembers() {
                 <input type="tel" id="edit-member-phone" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Email</label>
                 <input type="email" id="edit-member-email" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
@@ -403,7 +463,7 @@ export function renderMembers() {
                 </select>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Emergency Contact Name</label>
                 <input type="text" id="edit-member-em-name" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
@@ -413,7 +473,7 @@ export function renderMembers() {
                 <input type="tel" id="edit-member-em-phone" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Assigned Trainer / Coach</label>
                 <input type="text" id="edit-member-trainer" maxlength="100" placeholder="e.g. Coach Arjun" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
@@ -435,7 +495,7 @@ export function renderMembers() {
               <label class="block text-slate-300 font-semibold mb-1">Internal Front-Desk Notes</label>
               <input type="text" id="edit-member-notes" maxlength="500" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
             </div>
-            <div class="pt-3 border-t border-white/5 flex justify-end gap-2">
+            <div class="pt-3 border-t border-white/5 flex flex-wrap justify-end gap-2">
               <button type="button" id="btn-cancel-edit-member" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">Cancel</button>
               <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Save Changes</button>
             </div>
@@ -444,25 +504,25 @@ export function renderMembers() {
       </div>
 
       <!-- Add Member Modal -->
-      <div id="modal-add-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-scaleUp modal-content">
-          <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
-            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+      <div id="modal-add-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 max-w-lg w-full shadow-2xl animate-scaleUp modal-content max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 sm:pb-4 border-b border-white/5 mb-4">
+            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-400">person_add</span>
               <span>Register New Member</span>
             </h3>
-            <button id="btn-close-modal" class="text-slate-400 hover:text-white transition-colors">
+            <button id="btn-close-modal" class="text-slate-400 hover:text-white transition-colors p-1">
               <span class="material-symbols-outlined">close</span>
             </button>
           </div>
 
-          <form id="form-new-member" class="flex flex-col gap-4 text-xs">
+          <form id="form-new-member" class="flex flex-col gap-3.5 sm:gap-4 text-xs">
             <div>
               <label class="block text-slate-300 font-semibold mb-1">Full Name *</label>
               <input type="text" id="new-member-name" required placeholder="e.g. Arjun Kapoor" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Phone Number *</label>
                 <input type="tel" id="new-member-phone" required placeholder="+91 98765 00000" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500 font-mono"/>
@@ -489,7 +549,7 @@ export function renderMembers() {
             </div>
 
             <div class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Promo Code &amp; Discount (Optional)</span>
                 <span id="new-member-net-badge" class="text-[11px] font-mono font-bold text-emerald-400">Net Payable: ₹${defaultPaidRupees.toLocaleString('en-IN')}</span>
               </div>
@@ -507,7 +567,7 @@ export function renderMembers() {
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Initial Paid (₹)</label>
                 <input type="number" id="new-member-paid" value="${defaultPaidRupees}" min="0" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
@@ -527,12 +587,12 @@ export function renderMembers() {
               </div>
             </div>
 
-            <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
-              <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold cursor-pointer shrink-0">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
+              <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold cursor-pointer shrink-0 text-center">
                 Upload Photo
                 <input type="file" id="new-member-photo-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
               </label>
-              <input type="text" id="new-member-photo-url" placeholder="Optional member photo URL (or upload left)" class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
+              <input type="text" id="new-member-photo-url" placeholder="Optional member photo URL" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
             </div>
 
             ${isLiveFirebaseConfigured() ? `

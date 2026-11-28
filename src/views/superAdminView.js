@@ -279,9 +279,9 @@ export function renderSuperAdmin() {
     </div>
 
     <!-- Provision Gym Modal -->
-    <div id="modal-provision-gym" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div class="bg-slate-900 border border-violet-500/30 rounded-2xl w-full max-w-lg shadow-2xl animate-fadeIn">
-        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+    <div id="modal-provision-gym" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-violet-500/30 rounded-2xl w-full max-w-lg shadow-2xl animate-fadeIn max-h-[90vh] overflow-y-auto">
+        <div class="p-4 sm:p-6 border-b border-white/5 flex items-center justify-between">
           <div>
             <h3 class="text-base font-extrabold text-white">Provision New Gym Workspace</h3>
             <p class="text-xs text-slate-400 mt-0.5">Creates a new tenant with 14-day free trial</p>
@@ -290,9 +290,9 @@ export function renderSuperAdmin() {
             <span class="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
-        <form onsubmit="return false;" class="p-6 space-y-4">
-          <div class="grid grid-cols-2 gap-4">
-            <div class="col-span-2">
+        <form onsubmit="return false;" class="p-4 sm:p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+            <div class="sm:col-span-2">
               <label class="text-xs text-slate-400 block mb-1">Gym / Business Name *</label>
               <input id="provision-gym-name" type="text" placeholder="e.g. FitZone Wellness Center" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
             </div>
@@ -304,12 +304,12 @@ export function renderSuperAdmin() {
               <label class="text-xs text-slate-400 block mb-1">Owner Phone</label>
               <input id="provision-owner-phone" type="tel" placeholder="+91 98xxx xxxxx" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
             </div>
-            <div class="col-span-2">
+            <div class="sm:col-span-2">
               <label class="text-xs text-slate-400 block mb-1">Owner Email *</label>
               <input id="provision-owner-email" type="email" autocomplete="email" placeholder="owner@gymname.com" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
             </div>
             ${isLiveFirebaseConfigured() ? `
-              <div class="col-span-2">
+              <div class="sm:col-span-2">
                 <label class="text-xs text-slate-400 block mb-1">Owner Initial Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
                 <input id="provision-owner-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank if owner will sign in via Google invite" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
               </div>
@@ -329,7 +329,7 @@ export function renderSuperAdmin() {
             </div>
           </div>
         </form>
-        <div class="p-5 border-t border-white/5 flex gap-3">
+        <div class="p-4 sm:p-5 border-t border-white/5 flex flex-wrap gap-3">
           <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
           <button type="button" id="btn-submit-provision" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all">
             Create Workspace
@@ -339,9 +339,9 @@ export function renderSuperAdmin() {
     </div>
 
     <!-- Subscription Edit Modal -->
-    <div id="modal-edit-subscription" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl w-full max-w-md shadow-2xl animate-fadeIn">
-        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+    <div id="modal-edit-subscription" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl w-full max-w-md shadow-2xl animate-fadeIn max-h-[90vh] overflow-y-auto">
+        <div class="p-4 sm:p-6 border-b border-white/5 flex items-center justify-between">
           <div>
             <h3 class="text-base font-extrabold text-white">Edit Subscription</h3>
             <p id="sub-modal-gym-name" class="text-xs text-slate-400 mt-0.5"></p>
@@ -350,7 +350,7 @@ export function renderSuperAdmin() {
             <span class="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
-        <div class="p-6 space-y-4">
+        <div class="p-4 sm:p-6 space-y-4">
           <input type="hidden" id="sub-modal-gym-id">
           <div>
             <label class="text-xs text-slate-400 block mb-1">Subscription Tier</label>

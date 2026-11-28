@@ -26,46 +26,46 @@ export function renderDashboard() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Operational Header & Facility Status -->
-      <div class="dashboard-hero-banner flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-6 rounded-2xl relative overflow-hidden shadow-lg border border-white/5">
-        <div class="flex flex-col gap-1 z-10">
-          <div class="flex items-center gap-3 flex-wrap">
-            <h1 class="text-2xl xl:text-3xl font-extrabold text-white tracking-tight">Good Day, ${escapeHtml(store.data.currentUser?.fullName || 'Team')} 👋</h1>
-            <span class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider" style="background: rgba(16, 185, 129, 0.15); color: ${primaryColor};">
+      <div class="dashboard-hero-banner flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl relative overflow-hidden shadow-lg border border-white/5">
+        <div class="flex flex-col gap-1 z-10 min-w-0">
+          <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <h1 class="text-xl sm:text-2xl xl:text-3xl font-extrabold text-white tracking-tight">Good Day, ${escapeHtml(store.data.currentUser?.fullName || 'Team')} 👋</h1>
+            <span class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider" style="background: rgba(16, 185, 129, 0.15); color: ${primaryColor};">
               <span class="w-2 h-2 rounded-full animate-pulse" style="background: ${primaryColor};"></span>
               <span>Terminal #01 Active</span>
             </span>
             <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${escapeHtml(tierInfo.label)}</span>
           </div>
-          <p class="text-sm text-slate-400">Managing <strong class="text-white">${escapeHtml(gym.gymName)}</strong> (${escapeHtml(gym.address?.city || 'Cloud')}).</p>
+          <p class="text-xs sm:text-sm text-slate-400">Managing <strong class="text-white">${escapeHtml(gym.gymName)}</strong> (${escapeHtml(gym.address?.city || 'Cloud')}).</p>
         </div>
 
         ${!isSuspended ? `
-          <div class="flex items-center gap-2.5 z-10 flex-wrap">
-            <a href="#/checkin" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 transition-all transform active:scale-95 shadow-md shadow-emerald-500/20" style="background: ${primaryColor};">
-              <span class="material-symbols-outlined text-lg">bolt</span>
+          <div class="flex items-center gap-2 sm:gap-2.5 z-10 flex-wrap">
+            <a href="#/checkin" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-950 transition-all transform active:scale-95 shadow-md shadow-emerald-500/20" style="background: ${primaryColor};">
+              <span class="material-symbols-outlined text-base sm:text-lg">bolt</span>
               <span>Fast Check-In Desk</span>
             </a>
-            <a href="#/leads" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/10 transition-colors">
-              <span class="material-symbols-outlined text-lg">person_search</span>
+            <a href="#/leads" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base sm:text-lg">person_search</span>
               <span>Enquiries (${kpis.openLeadsCount || 0})</span>
             </a>
-            <a href="#/billing" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-              <span class="material-symbols-outlined text-lg">point_of_sale</span>
+            <a href="#/billing" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base sm:text-lg">point_of_sale</span>
               <span>Record Payment</span>
             </a>
-            <a href="#/communications" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 transition-colors">
-              <span class="material-symbols-outlined text-lg">forum</span>
+            <a href="#/communications" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base sm:text-lg">forum</span>
               <span>Notices &amp; Chat</span>
             </a>
             ${isOwner ? `
-              <a href="#/members" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-                <span class="material-symbols-outlined text-lg">person_add</span>
+              <a href="#/members" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+                <span class="material-symbols-outlined text-base sm:text-lg">person_add</span>
                 <span>New Member</span>
               </a>
             ` : ''}
             ${isLive && isOwner && gym.gymId ? `
-              <button id="btn-open-staff-modal" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition-colors">
-                <span class="material-symbols-outlined text-lg">manage_accounts</span>
+              <button id="btn-open-staff-modal" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition-colors">
+                <span class="material-symbols-outlined text-base sm:text-lg">manage_accounts</span>
                 <span>Team Logins</span>
               </button>
             ` : ''}
@@ -169,67 +169,91 @@ export function renderDashboard() {
         <a href="mailto:sales@fitpulse.app?subject=Upgrade Plan - Member Limit" class="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-colors shrink-0">Upgrade Plan</a>
       </div>` : ''}
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-7 bg-slate-900/80 border border-white/5 rounded-2xl p-6 shadow-md flex flex-col">
-          <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
-            <div class="flex items-center gap-2.5">
-              <span class="w-2.5 h-2.5 rounded-full animate-ping bg-emerald-400"></span>
-              <h3 class="text-lg font-bold text-white">Today's Check-In Log</h3>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        <div class="lg:col-span-7 bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md flex flex-col">
+          <div class="flex items-center justify-between gap-2 flex-wrap pb-4 border-b border-white/5 mb-4">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full animate-ping bg-emerald-400 shrink-0"></span>
+              <h3 class="text-base sm:text-lg font-bold text-white">Today's Check-In Log</h3>
               <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">${todayAttendance.length} visits</span>
             </div>
             <a href="#/checkin" class="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1">
-              Open Check-in Terminal <span class="material-symbols-outlined text-sm">arrow_forward</span>
+              Open Terminal <span class="material-symbols-outlined text-sm">arrow_forward</span>
             </a>
           </div>
 
-          <div class="overflow-x-auto flex-1">
+          <div class="flex-1">
             ${todayAttendance.length === 0 ? `
-              <div class="flex flex-col items-center justify-center py-12 text-center">
+              <div class="flex flex-col items-center justify-center py-10 sm:py-12 text-center">
                 <span class="material-symbols-outlined text-slate-700 text-5xl mb-3">how_to_reg</span>
                 <div class="text-sm font-semibold text-slate-500">No check-ins recorded yet today</div>
                 <div class="text-xs text-slate-600 mt-1">Members will appear here once they check in.</div>
                 <a href="#/checkin" class="mt-4 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors">Open Check-In Desk</a>
               </div>
             ` : `
-              <table class="w-full text-left text-sm">
-                <thead>
-                  <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">
-                    <th class="py-3 px-3">Athlete</th>
-                    <th class="py-3 px-3">Member ID</th>
-                    <th class="py-3 px-3">Time</th>
-                    <th class="py-3 px-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                  ${todayAttendance.map(att => `
-                    <tr class="hover:bg-slate-800/40 transition-colors">
-                      <td class="py-3 px-3 font-semibold text-white flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">${escapeHtml(att.memberName.charAt(0))}</div>
-                        ${escapeHtml(att.memberName)}
-                      </td>
-                      <td class="py-3 px-3 font-mono text-xs text-slate-400">${escapeHtml(att.memberId)}</td>
-                      <td class="py-3 px-3 text-slate-300 font-medium">${escapeHtml(att.checkInTime)}</td>
-                      <td class="py-3 px-3">
-                        ${att.overrideUsed
-                          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
-                          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">VERIFIED 🟢</span>'}
-                      </td>
+              <!-- Mobile Check-In Cards -->
+              <div class="md:hidden space-y-2">
+                ${todayAttendance.map(att => `
+                  <div class="p-3 rounded-xl bg-slate-800/60 border border-white/5 flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10 shrink-0">${escapeHtml(att.memberName.charAt(0))}</div>
+                      <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${escapeHtml(att.memberName)}</div>
+                        <div class="font-mono text-[11px] text-slate-400">${escapeHtml(att.memberId)}</div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-slate-200 font-mono font-semibold">${escapeHtml(att.checkInTime)}</div>
+                      ${att.overrideUsed
+                        ? '<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
+                        : '<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">VERIFIED</span>'}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Desktop Check-In Table -->
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead>
+                    <tr class="text-xs text-slate-400 uppercase tracking-wider border-b border-white/5">
+                      <th class="py-3 px-3">Athlete</th>
+                      <th class="py-3 px-3">Member ID</th>
+                      <th class="py-3 px-3">Time</th>
+                      <th class="py-3 px-3">Status</th>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody class="divide-y divide-white/5">
+                    ${todayAttendance.map(att => `
+                      <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3 px-3 font-semibold text-white flex items-center gap-2">
+                          <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">${escapeHtml(att.memberName.charAt(0))}</div>
+                          ${escapeHtml(att.memberName)}
+                        </td>
+                        <td class="py-3 px-3 font-mono text-xs text-slate-400">${escapeHtml(att.memberId)}</td>
+                        <td class="py-3 px-3 text-slate-300 font-medium">${escapeHtml(att.checkInTime)}</td>
+                        <td class="py-3 px-3">
+                          ${att.overrideUsed
+                            ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
+                            : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">VERIFIED 🟢</span>'}
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
             `}
           </div>
         </div>
 
-        <div class="lg:col-span-5 flex flex-col gap-6">
-          <div class="bg-slate-900/80 border border-white/5 rounded-2xl p-6 shadow-md">
-            <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+        <div class="lg:col-span-5 flex flex-col gap-4 sm:gap-6">
+          <div class="bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md">
+            <div class="flex items-center justify-between gap-2 flex-wrap pb-4 border-b border-white/5 mb-4">
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-amber-400 text-xl">warning</span>
-                <h3 class="text-lg font-bold text-white">Expiring Within 7 Days</h3>
+                <h3 class="text-base sm:text-lg font-bold text-white">Expiring Within 7 Days</h3>
               </div>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300">${kpis.expiringSoonMembers.length} Members</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 shrink-0">${kpis.expiringSoonMembers.length} Members</span>
             </div>
             <div class="flex flex-col gap-3">
               ${kpis.expiringSoonMembers.length === 0 ? `
@@ -241,16 +265,16 @@ export function renderDashboard() {
                 const waRemind = buildWhatsAppLink(m.phone, `Hi ${m.fullName}, your ${m.currentSubscription?.planName || 'gym membership'} at ${gym.gymName} expires in ${m.currentSubscription?.daysRemaining ?? 0} days (${m.currentSubscription?.endDate || ''}). Renew at reception or via your Member Portal.`);
                 return `
                 <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/60 border border-white/5 hover:border-amber-500/30 transition-all">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <img src="${escapeHtml(m.photoUrl || '')}" class="w-10 h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}" onerror="this.style.display='none'"/>
+                  <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <img src="${escapeHtml(m.photoUrl || '')}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}" onerror="this.style.display='none'"/>
                     <div class="min-w-0">
-                      <div class="text-sm font-bold text-white truncate">${escapeHtml(m.fullName)}</div>
-                      <div class="text-xs text-amber-400 font-semibold truncate">${escapeHtml(m.currentSubscription.planName)} • ${m.currentSubscription.daysRemaining}d left</div>
+                      <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(m.fullName)}</div>
+                      <div class="text-[11px] sm:text-xs text-amber-400 font-semibold truncate">${escapeHtml(m.currentSubscription.planName)} • ${m.currentSubscription.daysRemaining}d left</div>
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    ${waRemind ? `<a href="${waRemind}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" title="Send WhatsApp Renewal Reminder">WA</a>` : ''}
-                    <a href="#/billing?member=${encodeURIComponent(m.memberId)}" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">Renew</a>
+                    ${waRemind ? `<a href="${waRemind}" target="_blank" rel="noopener noreferrer" class="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" title="Send WhatsApp Renewal Reminder">WA</a>` : ''}
+                    <a href="#/billing?member=${encodeURIComponent(m.memberId)}" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">Renew</a>
                   </div>
                 </div>
               `; }).join('')}
@@ -258,7 +282,7 @@ export function renderDashboard() {
           </div>
 
           ${isOwner ? `
-            <div class="p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
+            <div class="p-4 sm:p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
               <div class="flex items-center gap-3 mb-2">
                 <span class="material-symbols-outlined text-cyan-400 text-2xl">verified_user</span>
                 <h4 class="text-base font-bold text-white">White-Label Brand Edition</h4>
