@@ -7,6 +7,7 @@ import {
   db,
   serverTimestamp,
   isLiveFirebaseConfigured,
+  isDemoModeAllowed,
   getSecondaryAuth,
   SUPER_ADMIN_EMAIL
 } from '../config/firebase.js';
@@ -20,6 +21,9 @@ import {
   signInWithPhoneNumber,
   sendPasswordResetEmail,
   sendEmailVerification,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
   updateProfile,
   signOut
 } from 'firebase/auth';
@@ -35,7 +39,7 @@ import {
 } from 'firebase/firestore';
 import { store } from './store.js';
 import { normalizePhoneE164, normalizeEmail, phoneLast10 } from '../utils/phone.js';
-import { isValidImageReference } from '../utils/media.js';
+import { isValidImageReference, generateSecureTempPassword } from '../utils/media.js';
 
 export const ROLES = {
   SUPER_ADMIN: 'super_admin',
@@ -93,8 +97,9 @@ class AuthService {
   constructor() {
     this.sessionKey = 'FITPULSE_AUTH_SESSION_V1';
     this.isLive = isLiveFirebaseConfigured();
+    this.demoAllowed = isDemoModeAllowed();
     this.initialized = !this.isLive;
-    this.lastAuthError = '';
+    this.lastAuthError = this.isLive || this.demoAllowed ? '' : 'Firebase configuration is missing in this build.';
     this.authListeners = new Set();
     this._initPromise = null;
     this._recaptchaVerifier = null;
@@ -102,9 +107,9 @@ class AuthService {
     this._pendingPhone = '';
     this._pendingSignupHints = null;
     this._activeResolution = null;
-    this.session = this.isLive
-      ? { isAuthenticated: false, user: null }
-      : this.loadDemoSession();
+    this.session = (!this.isLive && this.demoAllowed)
+      ? this.loadDemoSession()
+      : { isAuthenticated: false, user: null };
   }
 
   onChange(listener) {
@@ -242,7 +247,8 @@ class AuthService {
         gymId: data.gymId || '',
         memberId: data.memberId || null,
         status: data.status || 'active',
-        authProvider: data.authProvider || 'firebase'
+        authProvider: data.authProvider || 'firebase',
+        mustChangePassword: Boolean(data.mustChangePassword)
       };
     }
 
@@ -626,6 +632,62 @@ class AuthService {
     }
   }
 
+  async changeOwnPassword({ currentPassword = '', newPassword }) {
+    const cur = this.getCurrentUser();
+    if (!cur || !this.isAuthenticated()) {
+      throw new Error('You must be signed in to change your password.');
+    }
+    const nextPwd = String(newPassword || '');
+    if (nextPwd.length < 8) {
+      throw new Error('New password must be at least 8 characters long.');
+    }
+    if (currentPassword && nextPwd === currentPassword) {
+      throw new Error('New password must be different from your temporary password.');
+    }
+
+    if (!this.isLive || !firebaseAuth?.currentUser || !db) {
+      this.session = {
+        isAuthenticated: true,
+        user: { ...cur, mustChangePassword: false }
+      };
+      this.saveDemoSession();
+      store.setCurrentUser(this.session.user);
+      this._notifyAuthChange();
+      return true;
+    }
+
+    const fbUser = firebaseAuth.currentUser;
+    const hasPasswordProvider = (fbUser.providerData || []).some((p) => p.providerId === 'password');
+    try {
+      if (hasPasswordProvider) {
+        if (!currentPassword) {
+          throw new Error('Enter your current password to confirm your identity.');
+        }
+        if (fbUser.email) {
+          const cred = EmailAuthProvider.credential(fbUser.email, currentPassword);
+          await reauthenticateWithCredential(fbUser, cred);
+        }
+      }
+      await updatePassword(fbUser, nextPwd);
+      await updateDoc(doc(db, 'users', fbUser.uid), {
+        mustChangePassword: false,
+        lastLoginAt: serverTimestamp()
+      });
+      this.session = {
+        isAuthenticated: true,
+        user: { ...cur, mustChangePassword: false }
+      };
+      store.setCurrentUser(this.session.user);
+      this._notifyAuthChange();
+      return true;
+    } catch (err) {
+      if (err?.code === 'auth/requires-recent-login') {
+        throw new Error('For security, enter your current password or sign out and back in before setting a new password.');
+      }
+      throw new Error(mapFirebaseAuthError(err));
+    }
+  }
+
   clearRecaptcha() {
     if (this._recaptchaVerifier) {
       try { this._recaptchaVerifier.clear(); } catch (_) {}
@@ -690,7 +752,7 @@ class AuthService {
    * Provisions a Staff, Owner, or Member login account from Admin/Owner UI
    * without signing out the current administrator.
    */
-  async provisionAccount({ fullName, email, password = '', phone = '', role, gymId, memberId = null }) {
+  async provisionAccount({ fullName, email, password = '', phone = '', role, gymId, memberId = null, mustChangePassword = true }) {
     if (!this.isLive) {
       return { mode: 'demo', email };
     }
@@ -730,6 +792,7 @@ class AuthService {
           memberId: resolvedMemberId,
           status: 'active',
           authProvider: 'password',
+          mustChangePassword: Boolean(mustChangePassword),
           createdAt: serverTimestamp(),
           lastLoginAt: serverTimestamp()
         });
@@ -761,17 +824,33 @@ class AuthService {
    * Sequentially creates temporary Email/Password logins in Firebase Auth + /users/{uid}
    * for existing Gym Owners and Members who do not have a login account yet.
    */
-  async provisionBulkTempAccounts({ gyms = [], members = [], ownerPassword = '', memberPassword = '', fetchAllMembers = false }) {
+  async provisionBulkTempAccounts({ gyms = [], members = [], ownerPassword = '', memberPassword = '', randomPerUser = true, fetchAllMembers = false }) {
     const actor = this.getCurrentUser();
     if (!actor || (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.GYM_OWNER)) {
       throw new Error('Only Super Admins or Gym Owners can bulk-create temporary logins.');
     }
 
-    if (gyms.length > 0 && ownerPassword && ownerPassword.length < 6) {
-      throw new Error('Temporary Owner password must be at least 6 characters.');
+    const resolvePassword = (explicitPwd) => {
+      if (explicitPwd) return explicitPwd;
+      if (randomPerUser) return generateSecureTempPassword(12);
+      return '';
+    };
+
+    if (gyms.length > 0) {
+      if (!randomPerUser && ownerPassword.length < 8) {
+        throw new Error('Custom temporary Owner password must be at least 8 characters (or enable unique random passwords).');
+      }
+      if (ownerPassword && ownerPassword.length < 6) {
+        throw new Error('Temporary Owner password must be at least 6 characters.');
+      }
     }
-    if (members.length > 0 && memberPassword && memberPassword.length < 6) {
-      throw new Error('Temporary Member password must be at least 6 characters.');
+    if (members.length > 0) {
+      if (!randomPerUser && memberPassword.length < 8) {
+        throw new Error('Custom temporary Member password must be at least 8 characters (or enable unique random passwords).');
+      }
+      if (memberPassword && memberPassword.length < 6) {
+        throw new Error('Temporary Member password must be at least 6 characters.');
+      }
     }
 
     const results = [];
@@ -779,11 +858,13 @@ class AuthService {
     if (!this.isLive || !db) {
       for (const g of gyms) {
         if (!g.email) continue;
-        results.push({ role: 'gym_owner', name: g.gymName + ' Owner', gymName: g.gymName, email: g.email, memberId: '', tempPassword: ownerPassword, status: 'Demo Ready' });
+        const pwd = resolvePassword(ownerPassword);
+        results.push({ role: 'gym_owner', name: g.gymName + ' Owner', gymName: g.gymName, email: g.email, memberId: '', tempPassword: pwd, status: 'Demo Ready' });
       }
       for (const m of members) {
         if (!m.email) continue;
-        results.push({ role: 'member', name: m.fullName, gymName: store.getGymById(m.gymId)?.gymName || '', email: m.email, memberId: m.memberId, tempPassword: memberPassword, status: 'Demo Ready' });
+        const pwd = resolvePassword(memberPassword);
+        results.push({ role: 'member', name: m.fullName, gymName: store.getGymById(m.gymId)?.gymName || '', email: m.email, memberId: m.memberId, tempPassword: pwd, status: 'Demo Ready' });
       }
       return results;
     }
@@ -814,7 +895,7 @@ class AuthService {
     }
 
     // 1. Gym Owners (Super Admin only)
-    if (actor.role === ROLES.SUPER_ADMIN && gyms.length > 0 && ownerPassword) {
+    if (actor.role === ROLES.SUPER_ADMIN && gyms.length > 0 && (randomPerUser || ownerPassword)) {
       for (const gym of gyms) {
         const cleanEmail = normalizeEmail(gym.email);
         if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -825,15 +906,17 @@ class AuthService {
           results.push({ role: 'gym_owner', name: gym.gymName + ' Owner', gymName: gym.gymName, email: cleanEmail, memberId: '', tempPassword: '(Already Active)', status: 'Already Active' });
           continue;
         }
+        const acctPwd = resolvePassword(ownerPassword);
         try {
           const ownerName = `${gym.gymName} Owner`;
           const res = await this.provisionAccount({
             fullName: ownerName,
             email: cleanEmail,
-            password: ownerPassword,
+            password: acctPwd,
             phone: gym.phone || '',
             role: ROLES.GYM_OWNER,
-            gymId: gym.gymId
+            gymId: gym.gymId,
+            mustChangePassword: true
           });
           if (res.uid) {
             try {
@@ -842,7 +925,7 @@ class AuthService {
             } catch (_) {}
           }
           existingEmails.set(cleanEmail, { email: cleanEmail, role: ROLES.GYM_OWNER });
-          results.push({ role: 'gym_owner', name: ownerName, gymName: gym.gymName, email: cleanEmail, memberId: '', tempPassword: ownerPassword, status: 'Created' });
+          results.push({ role: 'gym_owner', name: ownerName, gymName: gym.gymName, email: cleanEmail, memberId: '', tempPassword: acctPwd, status: 'Created' });
         } catch (err) {
           const isDup = err.code === 'auth/email-already-in-use' || String(err.message).toLowerCase().includes('already exists');
           results.push({
@@ -859,7 +942,7 @@ class AuthService {
     }
 
     // 2. Members (Owner or Super Admin)
-    if (targetMembers.length > 0 && memberPassword) {
+    if (targetMembers.length > 0 && (randomPerUser || memberPassword)) {
       for (const m of targetMembers) {
         const cleanEmail = normalizeEmail(m.email);
         const gName = store.getGymById(m.gymId)?.gymName || m.gymId;
@@ -871,18 +954,20 @@ class AuthService {
           results.push({ role: 'member', name: m.fullName, gymName: gName, email: cleanEmail, memberId: m.memberId, tempPassword: '(Already Active)', status: 'Already Active' });
           continue;
         }
+        const acctPwd = resolvePassword(memberPassword);
         try {
           await this.provisionAccount({
             fullName: m.fullName,
             email: cleanEmail,
-            password: memberPassword,
+            password: acctPwd,
             phone: m.phone || '',
             role: ROLES.MEMBER,
             gymId: m.gymId,
-            memberId: m.memberId
+            memberId: m.memberId,
+            mustChangePassword: true
           });
           existingEmails.set(cleanEmail, { email: cleanEmail, role: ROLES.MEMBER });
-          results.push({ role: 'member', name: m.fullName, gymName: gName, email: cleanEmail, memberId: m.memberId, tempPassword: memberPassword, status: 'Created' });
+          results.push({ role: 'member', name: m.fullName, gymName: gName, email: cleanEmail, memberId: m.memberId, tempPassword: acctPwd, status: 'Created' });
         } catch (err) {
           const isDup = err.code === 'auth/email-already-in-use' || String(err.message).toLowerCase().includes('already exists');
           results.push({
@@ -904,8 +989,8 @@ class AuthService {
   // ─── Demo Mode Methods (Strictly disabled when Live Firebase is active) ─────
 
   switchPersona(roleName, memberId = null) {
-    if (this.isLive) {
-      throw new Error('Demo persona switcher is disabled when Live Firebase Auth is active.');
+    if (this.isLive || !this.demoAllowed) {
+      throw new Error('Demo persona switcher is disabled.');
     }
 
     if (roleName === ROLES.GYM_OWNER) {
@@ -971,8 +1056,10 @@ class AuthService {
   }
 
   login({ email, password, phone }) {
-    if (this.isLive) {
-      throw new Error('Use loginWithEmailPassword or sendPhoneOtp in Live Firebase mode.');
+    if (this.isLive || !this.demoAllowed) {
+      throw new Error(this.isLive
+        ? 'Use loginWithEmailPassword or sendPhoneOtp in Live Firebase mode.'
+        : 'Firebase configuration is required in production builds.');
     }
 
     if (phone) {

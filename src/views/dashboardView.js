@@ -2,13 +2,13 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { SUBSCRIPTION_TIERS, getTierLabel, getTierBadge, isAtMemberLimit } from '../config/features.js';
 import { auth, ROLES } from '../services/auth.js';
-import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
+import { escapeHtml, buildWhatsAppLink, sanitizeHexColor } from '../utils/media.js';
 
 export function renderDashboard() {
   const gym = store.getActiveGym();
   const kpis = store.getDashboardKPIs();
   const todayAttendance = store.getTodayAttendance();
-  const primaryColor = gym.branding.primaryColor || '#10b981';
+  const primaryColor = sanitizeHexColor(gym.branding?.primaryColor, '#10b981');
   const sub = gym.subscriptionTier || {};
   const tierInfo = SUBSCRIPTION_TIERS[sub.tier] || SUBSCRIPTION_TIERS['standard'];
   const atLimit = isAtMemberLimit(gym, kpis.totalMembers);
@@ -75,7 +75,7 @@ export function renderDashboard() {
 
       <!-- Top KPI Stat Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/members'">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" data-nav-hash="#/members">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Total Active Members</span>
@@ -91,7 +91,7 @@ export function renderDashboard() {
           </div>
         </div>
 
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-cyan-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/checkin'">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-cyan-500/30 transition-all group cursor-pointer" data-nav-hash="#/checkin">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Today's Check-ins</span>
@@ -107,7 +107,7 @@ export function renderDashboard() {
           </div>
         </div>
 
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/reports'">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" data-nav-hash="#/reports">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Confirmed Collections</span>
@@ -120,7 +120,7 @@ export function renderDashboard() {
           <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400"><span>Reconciled source receipts</span></div>
         </div>
 
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group cursor-pointer" onclick="window.location.hash='#/billing'">
+        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group cursor-pointer" data-nav-hash="#/billing">
           <div class="flex items-start justify-between">
             <div>
               <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Pending Dues Balance</span>
@@ -151,7 +151,7 @@ export function renderDashboard() {
           <span class="material-symbols-outlined text-amber-400 text-2xl">schedule</span>
           <div>
             <div class="font-bold text-amber-400 text-sm">Free Trial Active — ${Math.max(0, Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000*60*60*24)))} days remaining</div>
-            <div class="text-xs text-amber-300/70 mt-0.5">Trial ends on ${sub.trialEndsAt}. Upgrade to keep your data and unlock all features.</div>
+            <div class="text-xs text-amber-300/70 mt-0.5">Trial ends on ${escapeHtml(sub.trialEndsAt)}. Upgrade to keep your data and unlock all features.</div>
           </div>
         </div>
         <a href="mailto:sales@fitpulse.app?subject=Upgrade from Trial" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0">Upgrade Now</a>
@@ -266,7 +266,7 @@ export function renderDashboard() {
                 return `
                 <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/60 border border-white/5 hover:border-amber-500/30 transition-all">
                   <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <img src="${escapeHtml(m.photoUrl || '')}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}" onerror="this.style.display='none'"/>
+                    <img src="${escapeHtml(m.photoUrl || '')}" data-hide-on-error="true" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}"/>
                     <div class="min-w-0">
                       <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(m.fullName)}</div>
                       <div class="text-[11px] sm:text-xs text-amber-400 font-semibold truncate">${escapeHtml(m.currentSubscription.planName)} • ${m.currentSubscription.daysRemaining}d left</div>
@@ -366,13 +366,13 @@ export function renderDashboard() {
                   ${staffList.map(u => `
                     <div class="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="font-bold text-white truncate">${u.fullName}</div>
-                        <div class="text-[11px] text-slate-400 truncate">${u.email}</div>
+                        <div class="font-bold text-white truncate">${escapeHtml(u.fullName)}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${escapeHtml(u.email)}</div>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.status === 'disabled' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}">${u.status === 'disabled' ? 'DISABLED' : u.role}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.status === 'disabled' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}">${u.status === 'disabled' ? 'DISABLED' : escapeHtml(u.role)}</span>
                         ${u.role === 'receptionist' ? `
-                          <button type="button" class="btn-toggle-staff-status px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10" data-uid="${u.uid}" data-status="${u.status || 'active'}">
+                          <button type="button" class="btn-toggle-staff-status px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10" data-uid="${escapeHtml(u.uid)}" data-status="${escapeHtml(u.status || 'active')}">
                             ${u.status === 'disabled' ? 'Enable' : 'Disable'}
                           </button>
                         ` : ''}
@@ -382,10 +382,10 @@ export function renderDashboard() {
                   ${pendingInvites.map(inv => `
                     <div class="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/20 flex items-center justify-between">
                       <div>
-                        <div class="font-bold text-white">${inv.fullName}</div>
-                        <div class="text-[11px] text-slate-400">${inv.email}</div>
+                        <div class="font-bold text-white">${escapeHtml(inv.fullName)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(inv.email)}</div>
                       </div>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">INVITED (${inv.role})</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">INVITED (${escapeHtml(inv.role)})</span>
                     </div>
                   `).join('')}
                   ${staffList.length === 0 && pendingInvites.length === 0 ? '<div class="text-slate-500 py-2 text-center">No additional staff logins yet.</div>' : ''}

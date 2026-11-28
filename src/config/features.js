@@ -142,7 +142,7 @@ export function hasFeature(featureName, gym) {
   }
 
   const matrix = FEATURE_MATRIX[featureName];
-  if (!matrix) return true; // Unknown feature = allow (safe default for new features)
+  if (!matrix) return false; // Unknown feature = fail-closed deny
 
   return matrix[tier] === true;
 }

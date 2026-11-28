@@ -159,22 +159,22 @@ export function renderLeads() {
                         <span class="material-symbols-outlined text-sm">chat</span> WhatsApp
                       </a>
                     ` : ''}
-                    <select class="select-lead-status px-2 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-[11px] text-slate-200 font-semibold" data-id="${l.leadId}">
+                    <select class="select-lead-status px-2 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-[11px] text-slate-200 font-semibold" data-id="${escapeHtml(l.leadId)}">
                       ${Object.entries(STATUS_META).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}
                     </select>
                   </div>
 
                   <div class="flex items-center gap-1.5">
                     ${l.status !== 'converted' ? `
-                      <button type="button" class="btn-convert-lead px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap" data-id="${l.leadId}" data-name="${escapeHtml(l.fullName)}">
+                      <button type="button" class="btn-convert-lead px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap" data-id="${escapeHtml(l.leadId)}" data-name="${escapeHtml(l.fullName)}">
                         Convert →
                       </button>
                     ` : ''}
-                    <button type="button" class="btn-edit-lead p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${l.leadId}" title="Edit Lead">
+                    <button type="button" class="btn-edit-lead p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${escapeHtml(l.leadId)}" title="Edit Lead">
                       <span class="material-symbols-outlined text-sm">edit</span>
                     </button>
                     ${isOwner ? `
-                      <button type="button" class="btn-delete-lead p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400" data-id="${l.leadId}" data-name="${escapeHtml(l.fullName)}" title="Delete Lead">
+                      <button type="button" class="btn-delete-lead p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400" data-id="${escapeHtml(l.leadId)}" data-name="${escapeHtml(l.fullName)}" title="Delete Lead">
                         <span class="material-symbols-outlined text-sm">delete</span>
                       </button>
                     ` : ''}

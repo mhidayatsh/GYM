@@ -1,4 +1,5 @@
 import { store } from '../services/store.js';
+import { escapeHtml } from '../utils/media.js';
 
 export function renderExpenses() {
   const gym = store.getActiveGym();
@@ -12,7 +13,7 @@ export function renderExpenses() {
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Facility Expenses &amp; Net Collections</h1>
           <p class="text-xs text-slate-400">
-            Log facility operating costs and monitor profitability for <strong class="text-white">${gym.gymName}</strong>
+            Log facility operating costs and monitor profitability for <strong class="text-white">${escapeHtml(gym.gymName)}</strong>
           </p>
         </div>
 
@@ -72,26 +73,26 @@ export function renderExpenses() {
         <!-- Mobile Expense Voucher Cards -->
         <div class="md:hidden space-y-2.5">
           ${expenses.map(exp => `
-            <div class="expense-row p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-2" data-category="${exp.category}">
+            <div class="expense-row p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-2" data-category="${escapeHtml(exp.category)}">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-200 border border-white/5">${exp.category}</span>
-                    <span class="text-[11px] font-mono text-slate-400">${exp.expenseDate}</span>
+                    <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-200 border border-white/5">${escapeHtml(exp.category)}</span>
+                    <span class="text-[11px] font-mono text-slate-400">${escapeHtml(exp.expenseDate)}</span>
                   </div>
-                  <div class="text-xs text-slate-200 font-medium mt-1.5 break-words">${exp.note}</div>
+                  <div class="text-xs text-slate-200 font-medium mt-1.5 break-words">${escapeHtml(exp.note)}</div>
                 </div>
                 <div class="text-right shrink-0">
                   <div class="font-mono font-bold text-sm text-rose-400">₹${(exp.amount / 100).toLocaleString('en-IN')}</div>
                 </div>
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-white/5 text-[11px] text-slate-400">
-                <span class="truncate">By: ${exp.createdBy}</span>
+                <span class="truncate">By: ${escapeHtml(exp.createdBy)}</span>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button class="btn-edit-expense p-1.5 rounded-lg bg-slate-800 hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 transition-colors" data-id="${exp.expenseId}" title="Edit">
+                  <button class="btn-edit-expense p-1.5 rounded-lg bg-slate-800 hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 transition-colors" data-id="${escapeHtml(exp.expenseId)}" title="Edit">
                     <span class="material-symbols-outlined text-sm">edit</span>
                   </button>
-                  <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-300 hover:text-rose-400 transition-colors" data-id="${exp.expenseId}" title="Delete">
+                  <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-300 hover:text-rose-400 transition-colors" data-id="${escapeHtml(exp.expenseId)}" title="Delete">
                     <span class="material-symbols-outlined text-sm">delete</span>
                   </button>
                 </div>
@@ -115,24 +116,24 @@ export function renderExpenses() {
             </thead>
             <tbody class="divide-y divide-white/5">
               ${expenses.map(exp => `
-                <tr class="expense-row hover:bg-slate-800/40 transition-colors" data-category="${exp.category}">
-                  <td class="py-3 px-3 text-xs font-mono text-slate-400 whitespace-nowrap">${exp.expenseDate}</td>
+                <tr class="expense-row hover:bg-slate-800/40 transition-colors" data-category="${escapeHtml(exp.category)}">
+                  <td class="py-3 px-3 text-xs font-mono text-slate-400 whitespace-nowrap">${escapeHtml(exp.expenseDate)}</td>
                   <td class="py-3 px-3">
                     <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-200 border border-white/5">
-                      ${exp.category}
+                      ${escapeHtml(exp.category)}
                     </span>
                   </td>
-                  <td class="py-3 px-3 text-xs text-slate-300 font-medium">${exp.note}</td>
+                  <td class="py-3 px-3 text-xs text-slate-300 font-medium">${escapeHtml(exp.note)}</td>
                   <td class="py-3 px-3 font-mono font-bold text-rose-400">
                     ₹${(exp.amount / 100).toLocaleString('en-IN')}
                   </td>
-                  <td class="py-3 px-3 text-xs text-slate-400">${exp.createdBy}</td>
+                  <td class="py-3 px-3 text-xs text-slate-400">${escapeHtml(exp.createdBy)}</td>
                   <td class="py-3 px-3 text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                      <button class="btn-edit-expense p-1.5 rounded-lg bg-slate-800 hover:bg-cyan-950/40 text-slate-400 hover:text-cyan-400 transition-colors" data-id="${exp.expenseId}" title="Edit">
+                      <button class="btn-edit-expense p-1.5 rounded-lg bg-slate-800 hover:bg-cyan-950/40 text-slate-400 hover:text-cyan-400 transition-colors" data-id="${escapeHtml(exp.expenseId)}" title="Edit">
                         <span class="material-symbols-outlined text-sm">edit</span>
                       </button>
-                      <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 transition-colors" data-id="${exp.expenseId}" title="Delete">
+                      <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 transition-colors" data-id="${escapeHtml(exp.expenseId)}" title="Delete">
                         <span class="material-symbols-outlined text-sm">delete</span>
                       </button>
                     </div>

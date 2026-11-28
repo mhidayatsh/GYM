@@ -1,18 +1,20 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   base: './',
+  plugins: [tailwindcss()],
   server: {
     port: 3000,
     open: false,
-    host: true,
+    host: false,
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups'
     }
   },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    sourcemap: false,
     rolldownOptions: {
       output: {
         codeSplitting: {

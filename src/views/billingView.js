@@ -3,6 +3,7 @@ import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { playCashChime } from '../utils/audio.js';
 import { escapeHtml } from '../utils/media.js';
+import { generateQrDataUrl } from '../utils/qr.js';
 
 export function renderBilling() {
   const gym = store.getActiveGym();
@@ -85,7 +86,7 @@ export function renderBilling() {
               <span>Export CSV</span>
             </button>
           ` : ''}
-          <button type="button" onclick="window.print()" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+          <button type="button" data-action="print" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-base">print</span>
             <span>Print Invoice</span>
           </button>
@@ -302,18 +303,23 @@ export function renderBilling() {
           <!-- Dynamic UPI Box Preview -->
           <div id="dynamic-upi-container" class="p-3.5 sm:p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
             <div class="w-20 h-20 bg-white p-1 rounded-lg flex items-center justify-center shrink-0 self-start sm:self-center">
-              <img id="pos-upi-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`upi://pay?pa=${gymUpiId}&pn=${gym.gymName}&am=${firstFeeRupees}`)}" alt="UPI QR" class="w-full h-full object-contain"/>
+              <img id="pos-upi-qr-img" src="${generateQrDataUrl(`upi://pay?pa=${encodeURIComponent(gymUpiId)}&pn=${encodeURIComponent(gym.gymName || '')}&cu=INR&am=${Math.max(1, firstFeeRupees)}`, 120)}" alt="UPI QR" class="w-full h-full object-contain"/>
             </div>
             <div class="flex-1 min-w-0 w-full">
-              <div class="text-xs font-bold text-emerald-400">Scan QR to pay via GPay / PhonePe / Paytm</div>
+              <div class="text-xs font-bold text-emerald-400">Scan offline-generated QR via GPay / PhonePe / Paytm</div>
               <div class="text-xs text-slate-400 mt-1 break-all">UPI ID: <span class="text-white font-mono">${escapeHtml(gymUpiId)}</span></div>
               <input 
                 type="text" 
                 id="input-pos-reference" 
                 value="${escapeHtml(requestedRef)}"
-                placeholder="UPI UTR / Reference ID (e.g. 98402148201)" 
-                class="mt-2 px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white w-full focus:outline-none focus:border-emerald-500"
+                maxlength="40"
+                placeholder="UPI UTR / Reference ID (e.g. 984021482012)" 
+                class="mt-2 px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono w-full focus:outline-none focus:border-emerald-500"
               />
+              <div class="text-[10px] text-amber-300/90 mt-1.5 flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs">verified_user</span>
+                <span>Verify credit &amp; UTR in your bank/UPI app before issuing tax invoice. Duplicate UTRs are blocked automatically.</span>
+              </div>
             </div>
           </div>
 
@@ -364,7 +370,7 @@ export function renderBilling() {
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Official Document Preview</span>
             <div class="flex items-center gap-2">
-              <button onclick="window.print()" class="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1">
+              <button type="button" data-action="print" class="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1">
                 <span class="material-symbols-outlined text-sm">print</span> Print
               </button>
             </div>
@@ -649,8 +655,8 @@ export function initBillingEvents() {
     const qrImg = document.getElementById('pos-upi-qr-img');
     if (!qrImg) return;
     const upiId = (gym.settings?.upiId || '').trim() || `${(gym.slug || 'fitpulse').replace(/[^a-z0-9]/gi, '').toLowerCase()}@upi`;
-    const upiUri = `upi://pay?pa=${upiId}&pn=${gym.gymName}&am=${Math.max(1, rupees)}`;
-    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(upiUri)}`;
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(gym.gymName || '')}&cu=INR&am=${Math.max(1, rupees)}`;
+    qrImg.src = generateQrDataUrl(upiUri, 120);
   };
 
   const inputMemberSearch = document.getElementById('billing-member-search');
@@ -1106,6 +1112,13 @@ export function initBillingEvents() {
     }
 
     const reference = document.getElementById('input-pos-reference')?.value?.trim() || 'COUNTER-REC';
+    if ((selectedMode === 'UPI' || selectedMode === 'Bank Transfer') && amountRupees > 0) {
+      const dupPay = store.findDuplicatePaymentByRef(reference);
+      if (dupPay) {
+        showToast(`Duplicate ${selectedMode} UTR/Ref "${reference}" was already used on ${dupPay.receiptNo} (${dupPay.memberName}). Please verify a fresh UTR.`, 'error', 5000);
+        return;
+      }
+    }
     const notes = document.getElementById('input-pos-notes')?.value?.trim() || '';
     const txPurposeLabel = (txType === 'renew' && planId)
       ? `${selectPlan?.selectedOptions[0]?.text.split('—')[0].trim() || 'Membership Plan'} Renewal`

@@ -4,6 +4,7 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore, serverTimestamp } from 'firebase/firestore';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
@@ -16,6 +17,7 @@ export const firebaseConfig = {
 };
 
 export const SUPER_ADMIN_EMAIL = (import.meta.env.VITE_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+export const RECAPTCHA_APP_CHECK_SITE_KEY = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY || '').trim();
 
 export const isLiveFirebaseConfigured = () => {
   const key = firebaseConfig.apiKey || '';
@@ -29,12 +31,28 @@ export const isLiveFirebaseConfigured = () => {
   );
 };
 
+export const isDemoModeAllowed = () => {
+  if (isLiveFirebaseConfigured()) return false;
+  return Boolean(import.meta.env?.DEV || import.meta.env?.VITE_ALLOW_DEMO === 'true');
+};
+
 let firebaseApp = null;
 let firebaseAuth = null;
 let db = null;
+let appCheck = null;
 
 if (isLiveFirebaseConfigured()) {
   firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  if (RECAPTCHA_APP_CHECK_SITE_KEY && typeof window !== 'undefined') {
+    try {
+      appCheck = initializeAppCheck(firebaseApp, {
+        provider: new ReCaptchaV3Provider(RECAPTCHA_APP_CHECK_SITE_KEY),
+        isTokenAutoRefreshEnabled: true
+      });
+    } catch (err) {
+      console.warn('Firebase App Check init skipped:', err?.message || err);
+    }
+  }
   firebaseAuth = getAuth(firebaseApp);
   db = getFirestore(firebaseApp);
 }
@@ -53,4 +71,4 @@ export function getSecondaryAuth() {
   return getAuth(secondaryApp);
 }
 
-export { firebaseApp, firebaseAuth, db, serverTimestamp };
+export { firebaseApp, firebaseAuth, db, appCheck, serverTimestamp };

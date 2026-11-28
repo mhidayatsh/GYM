@@ -4,6 +4,7 @@ import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
 import { playSuccessChime } from '../utils/audio.js';
+import { generateQrDataUrl } from '../utils/qr.js';
 
 let _portalActiveTab = 'home';
 let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
@@ -130,7 +131,7 @@ function buildPortalChatMessagesHtml(chatMessages, gymName) {
         </span>
         ${parsed.cancelReq.upcoming ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">SCHEDULED</span>' : ''}
       </div>
-    ` : parsed.rec ? `
+    ` : (!isMine && parsed.rec) ? `
       <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap text-[10px]">
         <span class="px-2 py-0.5 rounded font-bold ${parsed.rec.type === 'refund' || parsed.rec.type === 'cancelled' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'}">
           ${parsed.rec.receiptNo ? `Receipt: ${escapeHtml(parsed.rec.receiptNo)}` : escapeHtml(parsed.rec.plan || 'Confirmed')}
@@ -409,8 +410,8 @@ function buildUpiQrUrl(upiId, gymName, amountPaise = 0) {
   const cleanUpi = String(upiId || '').trim();
   if (!cleanUpi) return '';
   const amountQuery = amountPaise > 0 ? `&am=${(Number(amountPaise) / 100).toFixed(2)}` : '';
-  const uri = `upi://pay?pa=${cleanUpi}&pn=${String(gymName || 'Gym').trim()}&cu=INR${amountQuery}`;
-  return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(uri)}`;
+  const uri = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(String(gymName || 'Gym').trim())}&cu=INR${amountQuery}`;
+  return generateQrDataUrl(uri, 180);
 }
 
 function getBmiCategory(bmi) {
@@ -940,9 +941,9 @@ export function renderMemberPortal() {
                   ` : ''}
                 </div>
 
-                <!-- High Contrast Scannable QR Code -->
+                <!-- High Contrast Offline QR Code -->
                 <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-4">
-                  <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=MEM-${encodeURIComponent(member.memberId)}" alt="Pass QR" class="w-44 h-44 sm:w-48 sm:h-48 object-contain"/>
+                  <img src="${generateQrDataUrl(`MEM-${member.memberId}`, 200)}" alt="Pass QR" class="w-44 h-44 sm:w-48 sm:h-48 object-contain"/>
                 </div>
 
                 <div class="text-center mb-4">
@@ -1567,7 +1568,7 @@ export function renderMemberPortal() {
               ${upiId ? `
                 <div class="p-3.5 rounded-2xl bg-white text-slate-900 flex flex-col items-center text-center space-y-2">
                   <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Dynamic Plan UPI QR • GPay / PhonePe / Paytm</div>
-                  <img id="portal-renew-qr-img" src="${upiQrUrl || ''}" alt="Gym UPI QR" class="w-36 h-36 object-contain rounded-xl border border-slate-200" />
+                  <img id="portal-renew-qr-img" src="${escapeHtml(upiQrUrl || '')}" alt="Gym UPI QR" class="w-36 h-36 object-contain rounded-xl border border-slate-200" />
                   <div class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">${escapeHtml(upiId)}</div>
                   <a id="portal-renew-upi-link" href="#" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow">
                     <span class="material-symbols-outlined text-sm">open_in_new</span>
@@ -1675,7 +1676,7 @@ export function renderMemberPortal() {
 
         ${gym.settings?.invoiceFooter ? `<div class="text-[10px] text-center text-slate-500 italic mb-3">${escapeHtml(gym.settings.invoiceFooter)}</div>` : ''}
 
-        <button type="button" onclick="window.print()" class="no-print w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors flex items-center justify-center gap-1.5 mb-2">
+        <button type="button" data-action="print" class="no-print w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors flex items-center justify-center gap-1.5 mb-2">
           <span class="material-symbols-outlined text-sm">print</span>
           Print Receipt
         </button>
@@ -1999,8 +2000,8 @@ export function initMemberPortalEvents() {
     const qrImg = document.getElementById('portal-renew-qr-img');
     const upiLink = document.getElementById('portal-renew-upi-link');
     if (gymUpi) {
-      const upiUri = `upi://pay?pa=${gymUpi}&pn=${gymName}&cu=INR&am=${(netPaise / 100).toFixed(2)}&tn=${encodeURIComponent(planName)}`;
-      if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`;
+      const upiUri = `upi://pay?pa=${encodeURIComponent(gymUpi)}&pn=${encodeURIComponent(gymName)}&cu=INR&am=${(netPaise / 100).toFixed(2)}&tn=${encodeURIComponent(planName)}`;
+      if (qrImg) qrImg.src = generateQrDataUrl(upiUri, 180);
       if (upiLink) {
         upiLink.href = upiUri;
         upiLink.innerHTML = `<span class="material-symbols-outlined text-sm">open_in_new</span><span>Pay ${formatRupees(netPaise)} via UPI App</span>`;
@@ -2111,9 +2112,21 @@ export function initMemberPortalEvents() {
       }
     }
     const netPaise = Math.max(0, basePaise - discPaise);
+    const rawUtr = document.getElementById('portal-renew-utr')?.value || '';
     const cleanRef = portalPayMode === 'upi'
-      ? String(document.getElementById('portal-renew-utr')?.value || '').replace(/[\[\]\r\n]/g, '').trim().slice(0, 40)
+      ? String(rawUtr).replace(/[\[\]\r\n]/g, '').replace(/[^a-zA-Z0-9/_-]/g, '').trim().slice(0, 40)
       : '';
+    if (portalPayMode === 'upi' && cleanRef) {
+      if (cleanRef.length < 8) {
+        showToast('Enter a valid 8–40 character UPI UTR / Reference ID (or leave blank to share at desk).', 'warning');
+        return;
+      }
+      const dupPay = store.findDuplicatePaymentByRef(cleanRef);
+      if (dupPay) {
+        showToast(`UTR "${cleanRef}" was already used on receipt ${dupPay.receiptNo}. Enter your new transaction UTR.`, 'error');
+        return;
+      }
+    }
 
     const tagParams = new URLSearchParams({ plan: planId });
     if (validCode) tagParams.set('promo', validCode);

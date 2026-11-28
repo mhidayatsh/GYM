@@ -153,9 +153,24 @@ export function renderSettings() {
             </div>
 
             ${user.email ? `
-              <div class="pt-3 border-t border-white/5">
-                <p class="text-[11px] text-slate-400 mb-3">
-                  Need to change or reset your login password? We'll send a secure reset link to <strong class="text-white">${escapeHtml(user.email)}</strong>.
+              <div class="pt-3 border-t border-white/5 space-y-3">
+                <form id="form-change-own-password" class="space-y-2.5 p-3.5 rounded-xl bg-slate-950/70 border border-white/5">
+                  <div class="font-bold text-white flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-emerald-400">password</span>
+                    <span>Change Login Password</span>
+                  </div>
+                  <input type="password" id="settings-cur-pwd" autocomplete="current-password" placeholder="Current password (required for live password accounts)" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500" />
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="password" id="settings-new-pwd" required minlength="8" autocomplete="new-password" placeholder="New password (min 8 chars)" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500" />
+                    <input type="password" id="settings-confirm-pwd" required minlength="8" autocomplete="new-password" placeholder="Confirm new password" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <button type="submit" id="btn-settings-change-pwd" class="w-full py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">
+                    Update Password Now
+                  </button>
+                </form>
+
+                <p class="text-[11px] text-slate-400">
+                  Forgot your current password? We can send a secure reset link to <strong class="text-white">${escapeHtml(user.email)}</strong>.
                 </p>
                 <button type="button" id="btn-settings-password-reset" class="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors flex items-center justify-center gap-2">
                   <span class="material-symbols-outlined text-base text-cyan-400">lock_reset</span>
@@ -357,6 +372,35 @@ export function initSettingsEvents() {
       showToast('Verification link sent to your email!', 'info');
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('form-change-own-password')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const curPwd = document.getElementById('settings-cur-pwd')?.value || '';
+    const newPwd = document.getElementById('settings-new-pwd')?.value || '';
+    const confPwd = document.getElementById('settings-confirm-pwd')?.value || '';
+    const btn = document.getElementById('btn-settings-change-pwd');
+
+    if (newPwd.length < 8) {
+      showToast('New password must be at least 8 characters long.', 'warning');
+      return;
+    }
+    if (newPwd !== confPwd) {
+      showToast('New password and confirmation do not match.', 'warning');
+      return;
+    }
+
+    const origText = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'Updating Password...'; }
+    try {
+      await auth.changeOwnPassword({ currentPassword: curPwd, newPassword: newPwd });
+      showToast('Login password updated successfully!', 'success');
+      e.currentTarget?.reset?.();
+    } catch (err) {
+      showToast(err.message || 'Could not update password.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
     }
   });
 

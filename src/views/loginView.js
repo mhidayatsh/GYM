@@ -13,7 +13,7 @@ function setButtonLoading(btn, isLoading, loadingText = 'Please wait...') {
     btn.dataset.originalHtml = btn.innerHTML;
     btn.disabled = true;
     btn.classList.add('opacity-70', 'cursor-not-allowed');
-    btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span><span>${loadingText}</span>`;
+    btn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span><span>${escapeHtml(loadingText)}</span>`;
   } else {
     btn.disabled = false;
     btn.classList.remove('opacity-70', 'cursor-not-allowed');
@@ -32,9 +32,9 @@ function showLoginError(message) {
     text.innerHTML = '';
     return;
   }
-  const safeMsg = message.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const safeMsg = escapeHtml(message);
   if (message.includes('firestore.rules') && firebaseConfig.projectId) {
-    text.innerHTML = `${safeMsg} <a href="https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/rules" target="_blank" rel="noopener" class="underline font-bold text-amber-300 hover:text-amber-200 inline-block mt-1">Open Firebase Firestore Rules →</a>`;
+    text.innerHTML = `${safeMsg} <a href="https://console.firebase.google.com/project/${encodeURIComponent(firebaseConfig.projectId)}/firestore/rules" target="_blank" rel="noopener noreferrer" class="underline font-bold text-amber-300 hover:text-amber-200 inline-block mt-1">Open Firebase Firestore Rules →</a>`;
   } else {
     text.textContent = message;
   }

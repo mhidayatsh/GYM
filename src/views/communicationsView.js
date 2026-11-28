@@ -81,16 +81,16 @@ function renderNoticesListHtml(announcements, isOwner) {
               </span>
               ${isOwner ? `
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" class="btn-pin-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${ann.annId}">
+                  <button type="button" class="btn-pin-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${escapeHtml(ann.annId)}">
                     ${ann.pinned ? 'Unpin' : 'Pin'}
                   </button>
-                  <button type="button" class="btn-toggle-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${ann.annId}">
+                  <button type="button" class="btn-toggle-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-id="${escapeHtml(ann.annId)}">
                     ${ann.active === false ? 'Resume' : 'Pause'}
                   </button>
-                  <button type="button" class="btn-edit-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400" data-id="${ann.annId}">
+                  <button type="button" class="btn-edit-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400" data-id="${escapeHtml(ann.annId)}">
                     Edit
                   </button>
-                  <button type="button" class="btn-delete-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400" data-id="${ann.annId}">
+                  <button type="button" class="btn-delete-notice px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400" data-id="${escapeHtml(ann.annId)}">
                     Delete
                   </button>
                 </div>
@@ -150,7 +150,7 @@ function renderChatMemberListHtml(members, allMessages, selectedMemberId, primar
     const lastPreview = last ? parsePosRequestTag(last.body).cleanBody : '';
     const isSel = selectedMemberId && m.memberId === selectedMemberId;
     return `
-      <button type="button" class="btn-select-chat-member w-full p-3 text-left flex items-center gap-3 hover:bg-slate-800/50 transition-colors ${isSel ? 'bg-emerald-500/10 border-l-2 border-emerald-400' : ''}" data-member-id="${m.memberId}" data-search="${escapeHtml((m.fullName + ' ' + m.memberId + ' ' + m.phone).toLowerCase())}">
+      <button type="button" class="btn-select-chat-member w-full p-3 text-left flex items-center gap-3 hover:bg-slate-800/50 transition-colors ${isSel ? 'bg-emerald-500/10 border-l-2 border-emerald-400' : ''}" data-member-id="${escapeHtml(m.memberId)}" data-search="${escapeHtml((m.fullName + ' ' + m.memberId + ' ' + m.phone).toLowerCase())}">
         <img src="${escapeHtml(m.photoUrl || getAvatarFallbackDataUrl(m.fullName, primaryColor))}" class="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0" alt="" />
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between gap-2">
@@ -230,7 +230,7 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
           </a>
         </div>
       `;
-    } else if (parsed.rec) {
+    } else if (parsed.rec && isStaffMsg) {
       actionCardHtml = `
         <div class="mt-2 pt-1.5 border-t border-white/10 text-[10px] flex items-center gap-1.5 flex-wrap text-emerald-300 font-semibold">
           <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 font-mono">

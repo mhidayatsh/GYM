@@ -43,56 +43,57 @@ service cloud.firestore {
     }
 
     function isOptStr(val, maxLen) {
-      return val == null || (val is string && val.size() <= maxLen);
+      return val is string ? val.size() <= maxLen : val == null;
     }
 
-    function isOptStrRange(val, minLen, maxLen) {
-      return val == null || (val is string && val.size() >= minLen && val.size() <= maxLen);
+    function isOptInt(val, maxVal) {
+      return val is int ? (val >= 0 && val <= maxVal) : val == null;
     }
 
-    function isValidUrl(url) {
-      return url is string &&
-        url.size() >= 8 &&
-        url.size() <= 1500 &&
-        url.matches("^https?://[^<>\"'\\s]+$");
+    function isOptNumRange(val, minVal, maxVal) {
+      return val is number ? (val >= minVal && val <= maxVal) : val == null;
     }
 
-    // Fast O(1) prefix slicing + delimiter checks for base64 logos/avatars (blocks SVG & HTML injection)
+    // Allows empty, null, safe https?:// URLs (<=1500), or raster base64 data URIs (<=120KB); blocks SVG/HTML/XSS
     function isValidImageRef(val) {
-      return val is string && (
-        val == '' ||
-        (val.size() > 7 && val[0:4] == 'http' && isValidUrl(val)) ||
-        (val.size() <= 120000 &&
-         ((val.size() > 22 && val[0:22] == 'data:image/png;base64,') ||
-          (val.size() > 23 && (
-            val[0:23] == 'data:image/jpeg;base64,' ||
-            val[0:23] == 'data:image/webp;base64,'
-          ))) &&
-         val.split('<').size() == 1 &&
-         val.split('>').size() == 1 &&
-         val.split('"').size() == 1 &&
-         val.split("'").size() == 1)
-      );
+      return val is string ? (
+        (val.size() <= 1500 && val.matches("^$|^https?://[^<>\"'\\s]+$")) ||
+        (val.size() <= 120000 && val.matches("^data:image/(png|jpeg|webp);base64,[^<>\"'\\s]+$"))
+      ) : val == null;
     }
 
     function isValidEmail(email) {
       return email is string &&
-        email.size() >= 5 &&
         email.size() <= 120 &&
         email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
+    function isOptEmail(val) {
+      return val is string ? (
+        val.size() <= 120 &&
+        val.matches("^$|^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")
+      ) : val == null;
+    }
+
     function isValidDateOnly(dateStr) {
       return dateStr is string &&
-        dateStr.size() == 10 &&
         dateStr.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
     }
 
-    function isValidHexColor(colorStr) {
-      return colorStr is string &&
-        colorStr.size() >= 4 &&
-        colorStr.size() <= 9 &&
-        colorStr.matches("^#[0-9a-fA-F]{3,8}$");
+    function isOptDateOnly(val) {
+      return val is string ?
+        val.matches("^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$") :
+        val == null;
+    }
+
+    function isOptHexColor(val) {
+      return val is string ? val.matches("^#[0-9a-fA-F]{3,8}$") : val == null;
+    }
+
+    function isOptPaymentMethod(val) {
+      return val is string ?
+        (val == '' || val in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other']) :
+        val == null;
     }
 
     // ===============================================================
@@ -115,11 +116,6 @@ service cloud.firestore {
         request.auth.token.phone_number.size() >= 8;
     }
 
-    function isBootstrapAdminEmail() {
-      return hasVerifiedEmail() &&
-        request.auth.token.email.lower() == 'mdhidayatullahsheikh786@gmail.com';
-    }
-
     function userDocExists() {
       return isAuthenticated() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid));
@@ -130,7 +126,7 @@ service cloud.firestore {
     }
 
     function isUserDocActive(u) {
-      return !('status' in u) || u.status == 'active';
+      return u.get('status', 'active') == 'active';
     }
 
     function isActiveOrUnregisteredUser() {
@@ -139,67 +135,33 @@ service cloud.firestore {
     }
 
     function isSuperAdminUser(u) {
-      return isUserDocActive(u) && 'role' in u && u.role == 'super_admin';
+      return isUserDocActive(u) && u.get('role', '') == 'super_admin';
     }
 
     function isSuperAdmin() {
       return userDocExists() && isSuperAdminUser(getUserData());
     }
 
-    function isGymOwnerUser(u, gymId) {
+    function hasActiveGymUser(u, gymId) {
+      let g = u.get('gymId', '');
       return isUserDocActive(u) &&
-        'role' in u && u.role == 'gym_owner' &&
-        'gymId' in u && u.gymId is string &&
-        u.gymId.size() > 0 && u.gymId != 'platform' &&
-        u.gymId == gymId;
+        g is string && g.size() > 0 && g != 'platform' && g == gymId;
     }
 
-    function isGymOwner(gymId) {
-      return userDocExists() && isGymOwnerUser(getUserData(), gymId);
+    function isGymOwnerUser(u, gymId) {
+      return hasActiveGymUser(u, gymId) && u.get('role', '') == 'gym_owner';
     }
 
     function isGymStaffUser(u, gymId) {
-      return isUserDocActive(u) &&
-        'role' in u && u.role in ['gym_owner', 'receptionist'] &&
-        'gymId' in u && u.gymId is string &&
-        u.gymId.size() > 0 && u.gymId != 'platform' &&
-        u.gymId == gymId;
-    }
-
-    function isGymStaff(gymId) {
-      return userDocExists() && isGymStaffUser(getUserData(), gymId);
-    }
-
-    function isGymMemberOrStaff(gymId) {
-      return userDocExists() && isGymMemberOrStaffUser(getUserData(), gymId);
+      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist'];
     }
 
     function isGymMemberOrStaffUser(u, gymId) {
-      return isUserDocActive(u) &&
-        'role' in u && u.role in ['gym_owner', 'receptionist', 'member'] &&
-        'gymId' in u && u.gymId is string &&
-        u.gymId.size() > 0 && u.gymId != 'platform' &&
-        u.gymId == gymId;
-    }
-
-    function isLinkedMemberUser(u, gymId, memberId) {
-      return isUserDocActive(u) &&
-        'role' in u && u.role == 'member' &&
-        'gymId' in u && u.gymId == gymId &&
-        u.gymId is string && u.gymId.size() > 0 && u.gymId != 'platform' &&
-        'memberId' in u && u.memberId is string &&
-        u.memberId.size() > 0 && u.memberId == memberId;
-    }
-
-    function isLinkedMember(gymId, memberId) {
-      return userDocExists() && isLinkedMemberUser(getUserData(), gymId, memberId);
+      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist', 'member'];
     }
 
     function isGymDocNotSuspended(gym) {
-      return !('subscriptionTier' in gym) ||
-        !(gym.subscriptionTier is map) ||
-        !('status' in gym.subscriptionTier) ||
-        gym.subscriptionTier.status != 'suspended';
+      return gym.get('subscriptionTier', {}).get('status', '') != 'suspended';
     }
 
     function isGymNotSuspended(gymId) {
@@ -216,10 +178,10 @@ service cloud.firestore {
     }
 
     function canStaffUserMutateGym(u, gymId) {
-      return isUserDocActive(u) && 'role' in u && (
+      return isUserDocActive(u) && (
         u.role == 'super_admin' ||
         (u.role in ['gym_owner', 'receptionist'] &&
-         'gymId' in u && u.gymId == gymId &&
+         u.get('gymId', '') == gymId &&
          isGymNotSuspended(gymId))
       );
     }
@@ -229,11 +191,19 @@ service cloud.firestore {
     }
 
     function canOwnerUserMutateGym(u, gymId) {
-      return isUserDocActive(u) && 'role' in u && (
+      return isUserDocActive(u) && (
         u.role == 'super_admin' ||
         (u.role == 'gym_owner' &&
-         'gymId' in u && u.gymId == gymId &&
+         u.get('gymId', '') == gymId &&
          isGymNotSuspended(gymId))
+      );
+    }
+
+    function canReadGymWithUser(u, gymId, data) {
+      return isUserDocActive(u) && (
+        u.get('role', '') == 'super_admin' ||
+        u.get('gymId', '') == gymId ||
+        data.ownerUid == request.auth.uid
       );
     }
 
@@ -241,23 +211,197 @@ service cloud.firestore {
       return isUserDocActive(u) && 'role' in u && (
         u.role == 'super_admin' ||
         (u.role == 'gym_owner' &&
-         'gymId' in u && u.gymId == gymId &&
+         u.get('gymId', '') == gymId &&
          gymId is string && gymId.size() > 0 && gymId != 'platform' &&
          isGymDocNotSuspended(oldData) &&
          areImmutableFieldsUnchanged(newData, oldData, ['ownerUid', 'subscriptionTier']))
       );
     }
 
-    function canUpdateMemberWithUser(u, oldData, newData) {
+    function canReadUserWithUser(u, data) {
+      return isSuperAdminUser(u) || isGymOwnerUser(u, data.gymId);
+    }
+
+    function canStaffCreateUserWithUser(u, data) {
+      return data.createdAt == request.time &&
+        data.lastLoginAt == request.time && (
+          isSuperAdminUser(u) ||
+          (isGymOwnerUser(u, data.gymId) &&
+           isGymNotSuspended(data.gymId) &&
+           data.role in ['receptionist', 'member'] &&
+           data.status == 'active')
+        );
+    }
+
+    function canStaffUpdateUserWithUser(u, oldData, newData) {
+      return isSuperAdminUser(u) ||
+        (isGymOwnerUser(u, oldData.gymId) &&
+         isGymNotSuspended(oldData.gymId) &&
+         oldData.role != 'super_admin' &&
+         newData.gymId == oldData.gymId &&
+         (newData.role in ['receptionist', 'member'] ||
+          (newData.role == 'gym_owner' && oldData.role == 'gym_owner')));
+    }
+
+    function canStaffCreateInviteWithUser(u, data) {
+      return isSuperAdminUser(u) ||
+        (isGymOwnerUser(u, data.gymId) &&
+         isGymNotSuspended(data.gymId) &&
+         data.role in ['receptionist', 'member']);
+    }
+
+    function canStaffUpdateInviteWithUser(u, oldData, newData) {
+      return (isSuperAdminUser(u) &&
+              newData.used == false &&
+              newData.invitedByUid == request.auth.uid &&
+              (newData.createdAt == oldData.createdAt || newData.createdAt == request.time)) ||
+        (isGymOwnerUser(u, oldData.gymId) &&
+         isGymNotSuspended(oldData.gymId) &&
+         oldData.role in ['receptionist', 'member'] &&
+         newData.gymId == oldData.gymId &&
+         newData.role in ['receptionist', 'member'] &&
+         newData.used == false &&
+         newData.invitedByUid == request.auth.uid &&
+         (newData.createdAt == oldData.createdAt || newData.createdAt == request.time));
+    }
+
+    function canDeleteInviteWithUser(u, data) {
+      return isSuperAdminUser(u) ||
+        (isGymOwnerUser(u, data.gymId) &&
+         isGymNotSuspended(data.gymId) &&
+         data.role in ['receptionist', 'member']);
+    }
+
+    function canReadMemberScopedWithUser(u, gymId, memberId) {
       return isUserDocActive(u) && 'role' in u && (
-        u.role == 'super_admin' ||
-        (isGymNotSuspended(oldData.gymId) &&
-         'gymId' in u && u.gymId == oldData.gymId && (
-           u.role in ['gym_owner', 'receptionist'] ||
-           (u.role == 'member' &&
-            'memberId' in u && u.memberId == oldData.memberId &&
-            newData.diff(oldData).affectedKeys().hasOnly(['photoUrl']))
-         ))
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, gymId) && (
+            u.role in ['gym_owner', 'receptionist'] ||
+            (u.role == 'member' && u.get('memberId', '') != '' && u.get('memberId', '') == memberId)
+          )
+        )
+      );
+    }
+
+    function canReadGymStaffOrAdminWithUser(u, gymId) {
+      return isSuperAdminUser(u) || isGymStaffUser(u, gymId);
+    }
+
+    function canReadGymOwnerOrAdminWithUser(u, gymId) {
+      return isSuperAdminUser(u) || isGymOwnerUser(u, gymId);
+    }
+
+    function canReadGymMemberOrStaffWithUser(u, gymId) {
+      return isSuperAdminUser(u) || isGymMemberOrStaffUser(u, gymId);
+    }
+
+    function isNotCancelledByReceptionist(oldData, newData) {
+      let newCur = newData.get('currentSubscription', null);
+      let newUs = newData.get('upcomingSubscriptions', []);
+      let newSh = newData.get('subscriptionHistory', []);
+      return (newCur == null || newCur.status != 'cancelled' || newCur == oldData.get('currentSubscription', null)) &&
+        (newUs == null || newUs.size() == 0 || (newUs[0].status != 'cancelled' && (newUs.size() < 2 || newUs[1].status != 'cancelled'))) &&
+        (newSh == null || newSh.size() == 0 || newSh[0].get('status', '') != 'cancelled' || newSh[0] == oldData.get('subscriptionHistory', [null])[0]);
+    }
+
+    function canUpdateMemberWithUser(u, oldData, newData) {
+      return isUserDocActive(u) && (
+        u.role == 'super_admin' || (
+          u.get('gymId', '') == oldData.gymId && (
+            u.role == 'gym_owner' ||
+            (u.role == 'receptionist' && isNotCancelledByReceptionist(oldData, newData)) ||
+            (u.role == 'member' &&
+             oldData.gymId is string && oldData.gymId != '' && oldData.gymId != 'platform' &&
+             'memberId' in u && u.memberId is string && u.memberId != '' &&
+             u.memberId == oldData.memberId &&
+             newData.diff(oldData).affectedKeys().hasOnly(['photoUrl']))
+          ) && (
+            !exists(/databases/$(database)/documents/gyms/$(oldData.gymId)) ||
+            isGymDocNotSuspended(get(/databases/$(database)/documents/gyms/$(oldData.gymId)).data)
+          )
+        )
+      );
+    }
+
+    function canCreateMember(newData, memberDocId) {
+      return canStaffMutateGym(newData.gymId) &&
+        isValidMember(newData, memberDocId);
+    }
+
+    function canUpdateMember(newData, oldData, memberDocId) {
+      let u = getUserData();
+      return userDocExists() &&
+        canUpdateMemberWithUser(u, oldData, newData) &&
+        newData.memberId == oldData.memberId &&
+        newData.gymId == oldData.gymId && (
+          u.role == 'member'
+            ? isValidImageRef(newData.get('photoUrl', ''))
+            : ((newData.joiningDate == oldData.get('joiningDate', '') ||
+                !(oldData.get('joiningDate', '') is string && oldData.get('joiningDate', '').size() == 10)) &&
+               isValidMember(newData, memberDocId))
+        );
+    }
+
+    function canCreateMessageWithUser(u, data) {
+      return isUserDocActive(u) && 'role' in u && (
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, data.gymId) &&
+          isGymNotSuspended(data.gymId) && (
+            (u.role in ['gym_owner', 'receptionist'] && data.senderRole == u.role) ||
+            (u.role == 'member' && u.get('memberId', '') == data.memberId && data.senderRole == 'member')
+          )
+        )
+      );
+    }
+
+    function canUpdateMessageWithUser(u, oldData, newData) {
+      return isUserDocActive(u) && 'role' in u && (
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, oldData.gymId) &&
+          isGymNotSuspended(oldData.gymId) && (
+            (u.role in ['gym_owner', 'receptionist'] && newData.diff(oldData).affectedKeys().hasOnly(['readByStaff'])) ||
+            (u.role == 'member' && u.get('memberId', '') == oldData.memberId && newData.diff(oldData).affectedKeys().hasOnly(['readByMember']))
+          )
+        )
+      );
+    }
+
+    function canCreateAssessmentWithUser(u, data) {
+      return isUserDocActive(u) && 'role' in u && (
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, data.gymId) &&
+          isGymNotSuspended(data.gymId) && (
+            u.role in ['gym_owner', 'receptionist'] ||
+            (u.role == 'member' && u.get('memberId', '') == data.memberId)
+          )
+        )
+      );
+    }
+
+    function canReadPromoWithUser(u, data) {
+      return isUserDocActive(u) && 'role' in u && (
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, data.gymId) && (
+            u.role in ['gym_owner', 'receptionist'] ||
+            (u.role == 'member' && data.showOnPortal == true)
+          )
+        )
+      );
+    }
+
+    function canUpdatePromoWithUser(u, oldData, newData) {
+      return isUserDocActive(u) && 'role' in u && (
+        u.role == 'super_admin' || (
+          hasActiveGymUser(u, oldData.gymId) &&
+          isGymNotSuspended(oldData.gymId) && (
+            u.role == 'gym_owner' ||
+            (u.role == 'receptionist' &&
+             oldData.active == true &&
+             newData.diff(oldData).affectedKeys().hasOnly(['usedCount']) &&
+             newData.usedCount == oldData.usedCount + 1 &&
+             (oldData.maxUses == 0 || newData.usedCount <= oldData.maxUses))
+          )
+        )
       );
     }
 
@@ -300,33 +444,23 @@ service cloud.firestore {
 
     function isValidUser(data, uid) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'phone', 'role', 'gymId', 'status', 'authProvider', 'createdAt', 'lastLoginAt']) &&
-        data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'role', 'gymId', 'memberId', 'photoUrl', 'status', 'authProvider', 'createdAt', 'lastLoginAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'role', 'gymId', 'memberId', 'photoUrl', 'status', 'authProvider', 'createdAt', 'lastLoginAt', 'mustChangePassword']) &&
         data.uid is string && data.uid == uid && data.uid.size() >= 1 && data.uid.size() <= 128 &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.email is string && (data.email == '' || isValidEmail(data.email)) &&
         data.phone is string && (data.phone == '' || (data.phone.size() >= 8 && data.phone.size() <= 20)) &&
-        data.role is string && data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
         data.gymId is string && data.gymId.size() <= 64 &&
         (data.role != 'super_admin' || data.gymId == 'platform') &&
         (!(data.role in ['gym_owner', 'receptionist']) || (data.gymId.size() >= 1 && data.gymId != 'platform')) &&
         (data.role != 'member' || data.gymId != 'platform') &&
         (!('memberId' in data) || data.memberId == null || (data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64)) &&
-        (!('photoUrl' in data) || data.photoUrl == null || isValidImageRef(data.photoUrl)) &&
-        data.status is string && data.status in ['active', 'disabled'] &&
+        isValidImageRef(data.get('photoUrl', '')) &&
+        data.status in ['active', 'disabled'] &&
         data.authProvider is string && data.authProvider.size() >= 1 && data.authProvider.size() <= 40 &&
         data.createdAt is timestamp &&
-        data.lastLoginAt is timestamp;
-    }
-
-    function isBootstrapSuperAdminCreate(data) {
-      return isBootstrapAdminEmail() &&
-        data.email.lower() == 'mdhidayatullahsheikh786@gmail.com' &&
-        data.role == 'super_admin' &&
-        data.gymId == 'platform' &&
-        (!('memberId' in data) || data.memberId == null) &&
-        data.status == 'active' &&
-        data.createdAt == request.time &&
-        data.lastLoginAt == request.time;
+        data.lastLoginAt is timestamp &&
+        (!('mustChangePassword' in data) || data.mustChangePassword is bool || data.mustChangePassword == null);
     }
 
     function isVerifiedInviteClaimCreate(data) {
@@ -370,10 +504,10 @@ service cloud.firestore {
         data.email is string && data.email == emailKey &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && (data.phone == '' || (data.phone.size() >= 8 && data.phone.size() <= 20)) &&
-        data.role is string && data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 &&
         ((data.role == 'super_admin' && data.gymId == 'platform' && data.memberId == null) ||
-         (data.role != 'super_admin' && data.gymId.size() >= 1 && data.gymId != 'platform')) &&
+         (data.role != 'super_admin' && data.gymId != 'platform')) &&
         (data.memberId == null || (data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64)) &&
         data.invitedByUid is string && data.invitedByUid.size() >= 1 && data.invitedByUid.size() <= 128 &&
         data.invitedByName is string && data.invitedByName.size() >= 1 && data.invitedByName.size() <= 100 &&
@@ -384,143 +518,152 @@ service cloud.firestore {
     }
 
     function isValidGymAddress(addr) {
-      return addr is map &&
+      return addr is map ? (
         addr.keys().hasOnly(['street', 'city', 'state', 'pincode', 'country']) &&
         isOptStr(addr.get('street', ''), 200) &&
-        isOptStr(addr.get('city', ''), 80);
+        isOptStr(addr.get('city', ''), 80) &&
+        isOptStr(addr.get('state', ''), 80) &&
+        isOptStr(addr.get('pincode', ''), 20) &&
+        isOptStr(addr.get('country', ''), 80)
+      ) : addr == null;
     }
 
     function isValidGymSubscriptionTier(sub) {
-      let pp = sub.get('pricePaid', 0);
       let bc = sub.get('billingCycle', 'monthly');
       let fo = sub.get('featureOverrides', {});
       return sub is map &&
         sub.keys().hasAll(['tier', 'status']) &&
         sub.keys().hasOnly(['tier', 'pricePaid', 'status', 'expiresAt', 'billingCycle', 'startedAt', 'trialEndsAt', 'featureOverrides', 'suspendedReason']) &&
         sub.tier in ['trial', 'standard', 'professional', 'white_label_pro'] &&
-        (pp == null || (pp is number && pp >= 0 && pp <= 10000000)) &&
+        isOptNumRange(sub.get('pricePaid', 0), 0, 10000000) &&
         sub.status in ['active', 'trial', 'suspended', 'cancelled'] &&
         (bc == null || bc in ['monthly', 'annual']) &&
-        (fo == null || (fo is map && fo.size() <= 50));
+        (fo is map ? fo.size() <= 50 : fo == null);
     }
 
     function isValidGymBranding(b) {
       let wl = b.get('isWhiteLabelActive', false);
-      let lu = b.get('logoUrl', '');
-      let pc = b.get('primaryColor', '#10b981');
-      let sc = b.get('secondaryColor', '#06b6d4');
-      return b is map &&
+      return b is map ? (
         b.keys().hasOnly(['isWhiteLabelActive', 'logoText', 'subText', 'logoUrl', 'primaryColor', 'secondaryColor', 'receiptHeader', 'gstin', 'memberIdPrefix', 'receiptPrefix', 'customDomain', 'upiId']) &&
-        (wl == null || wl is bool) &&
+        (wl is bool || wl == null) &&
         isOptStr(b.get('logoText', ''), 40) &&
         isOptStr(b.get('subText', ''), 60) &&
-        (lu == null || isValidImageRef(lu)) &&
-        (pc == null || isValidHexColor(pc)) &&
-        (sc == null || isValidHexColor(sc)) &&
-        isOptStr(b.get('customDomain', ''), 120);
+        isValidImageRef(b.get('logoUrl', '')) &&
+        isOptHexColor(b.get('primaryColor', '#10b981')) &&
+        isOptHexColor(b.get('secondaryColor', '#06b6d4')) &&
+        isOptStr(b.get('receiptHeader', ''), 150) &&
+        isOptStr(b.get('gstin', ''), 32) &&
+        isOptStr(b.get('memberIdPrefix', ''), 20) &&
+        // store.js _normalizeGymBranding slices receiptPrefix to 30 chars (UI maxlength="30")
+        isOptStr(b.get('receiptPrefix', ''), 32) &&
+        isOptStr(b.get('customDomain', ''), 120) &&
+        isOptStr(b.get('upiId', ''), 100)
+      ) : b == null;
     }
 
     function isValidGymSettings(s) {
-      let ead = s.get('expiringAlertDays', 7);
       let am = s.get('allowMultipleDailyCheckIns', false);
       let ao = s.get('allowExpiredCheckInOverride', true);
-      let tr = s.get('taxRatePercent', 0);
-      let md = s.get('staffMaxDiscountPercent', 15);
-      return s is map &&
+      return s is map ? (
         s.keys().hasOnly(['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'invoiceFooter', 'staffMaxDiscountPercent']) &&
-        (ead == null || (ead is int && ead >= 0 && ead <= 90)) &&
-        (am == null || am is bool) &&
-        (ao == null || ao is bool) &&
+        isOptStr(s.get('currency', ''), 10) &&
+        isOptStr(s.get('currencySymbol', ''), 8) &&
+        isOptStr(s.get('timezone', ''), 60) &&
+        isOptInt(s.get('expiringAlertDays', 7), 90) &&
+        (am is bool || am == null) &&
+        (ao is bool || ao == null) &&
         isOptStr(s.get('upiId', ''), 100) &&
-        (tr == null || (tr is number && tr >= 0 && tr <= 50)) &&
-        (md == null || (md is int && md >= 0 && md <= 100)) &&
-        isOptStr(s.get('invoiceFooter', ''), 300);
+        isOptStr(s.get('operatingHours', ''), 150) &&
+        isOptNumRange(s.get('taxRatePercent', 0), 0, 50) &&
+        isOptInt(s.get('staffMaxDiscountPercent', 15), 100) &&
+        isOptStr(s.get('invoiceFooter', ''), 300)
+      ) : s == null;
     }
 
     function isValidGym(data, gymId) {
-      let em = data.get('email', '');
-      let ad = data.get('address', null);
-      let br = data.get('branding', null);
-      let st = data.get('settings', null);
       return data.keys().hasAll(['gymId', 'gymName', 'ownerUid', 'subscriptionTier']) &&
         data.keys().hasOnly(['gymId', 'gymName', 'legalEntity', 'slug', 'ownerUid', 'phone', 'email', 'address', 'subscriptionTier', 'branding', 'settings']) &&
         data.gymId == gymId && data.gymId is string && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 120 &&
+        isOptStr(data.get('legalEntity', ''), 150) &&
+        isOptStr(data.get('slug', ''), 80) &&
         data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
-        (em == null || em == '' || isValidEmail(em)) &&
-        (ad == null || isValidGymAddress(ad)) &&
+        isOptStr(data.get('phone', ''), 25) &&
+        isOptEmail(data.get('email', '')) &&
+        isValidGymAddress(data.get('address', null)) &&
         isValidGymSubscriptionTier(data.subscriptionTier) &&
-        (br == null || isValidGymBranding(br)) &&
-        (st == null || isValidGymSettings(st));
+        isValidGymBranding(data.get('branding', null)) &&
+        isValidGymSettings(data.get('settings', null));
+    }
+
+    function isValidQueuedSubscription(sub) {
+      return sub is map &&
+        sub.keys().size() <= 17 &&
+        sub.subscriptionId is string && sub.subscriptionId.size() <= 64 &&
+        sub.planName is string && sub.planName.size() <= 100 &&
+        sub.fee is int && sub.fee >= 0 &&
+        sub.status in ['scheduled', 'cancelled'];
     }
 
     function isValidSubscriptionMap(sub) {
-      let d = sub.get('discount', 0);
-      let fd = sub.get('freezeDays', 0);
-      return sub is map &&
-        sub.keys().hasAll(['subscriptionId', 'planName', 'startDate', 'endDate', 'fee', 'status', 'daysRemaining']) &&
+      return sub is map ? (
         sub.keys().hasOnly(['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason', 'cancelledAt', 'cancelledBy', 'cancelReason']) &&
         sub.subscriptionId is string && sub.subscriptionId.size() <= 64 &&
         sub.planName is string && sub.planName.size() <= 100 &&
-        isValidDateOnly(sub.startDate) &&
-        isValidDateOnly(sub.endDate) &&
-        sub.fee is int && sub.fee >= 0 && sub.fee <= 100000000 &&
-        (d == null || (d is int && d >= 0 && d <= 100000000)) &&
-        isOptStr(sub.get('promoCode', ''), 32) &&
+        sub.startDate is string &&
+        sub.endDate is string &&
+        sub.fee is int && sub.fee >= 0 &&
         sub.status in ['active', 'expiring_soon', 'expired', 'frozen', 'scheduled', 'cancelled'] &&
-        sub.daysRemaining is int && sub.daysRemaining >= 0 && sub.daysRemaining <= 36500 &&
-        (fd == null || (fd is int && fd >= 0 && fd <= 365)) &&
-        isOptStr(sub.get('cancelledAt', ''), 60) &&
-        isOptStr(sub.get('cancelledBy', ''), 100) &&
-        isOptStr(sub.get('cancelReason', ''), 300);
+        sub.daysRemaining is int &&
+        isOptInt(sub.get('discount', 0), 100000000) &&
+        (!('promoCode' in sub) || isOptStr(sub.promoCode, 32)) &&
+        (!('cancelReason' in sub) || isOptStr(sub.cancelReason, 300))
+      ) : sub == null;
     }
 
     function isValidEmergencyContact(ec) {
-      return ec is map &&
-        ec.keys().hasOnly(['name', 'phone', 'relation']);
+      return ec is map ? ec.keys().hasOnly(['name', 'phone', 'relation']) : ec == null;
     }
 
     function isValidMember(data, memberDocId) {
-      let em = data.get('email', '');
-      let ph = data.get('photoUrl', '');
-      let db = data.get('dateOfBirth', '');
-      let cs = data.get('currentSubscription', null);
       let sh = data.get('subscriptionHistory', []);
       let us = data.get('upcomingSubscriptions', []);
-      let ec = data.get('emergencyContact', null);
-      return data.keys().hasAll(['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance']) &&
-        data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan']) &&
-        data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64 &&
-        data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
+      return data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan']) &&
+        data.memberId is string && data.memberId != '' && data.memberId.size() <= 64 &&
+        data.gymId is string && data.gymId != '' && data.gymId != 'platform' &&
         memberDocId == data.gymId + '_' + data.memberId &&
         data.fullName is string && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() <= 25 &&
-        (em == null || em == '' || isValidEmail(em)) &&
-        (ph == null || isValidImageRef(ph)) &&
-        (db == null || db == '' || isValidDateOnly(db)) &&
+        isOptStr(data.get('phoneE164', ''), 25) &&
+        isOptEmail(data.get('email', '')) &&
+        isOptStr(data.get('emailNormalized', ''), 120) &&
+        isValidImageRef(data.get('photoUrl', '')) &&
+        data.get('gender', '') in ['', 'male', 'female', 'other', null] &&
+        isOptDateOnly(data.get('dateOfBirth', '')) &&
         isValidDateOnly(data.joiningDate) &&
         data.status in ['active', 'inactive'] &&
-        data.totalOutstandingBalance is int && data.totalOutstandingBalance >= 0 && data.totalOutstandingBalance <= 100000000 &&
-        (cs == null || isValidSubscriptionMap(cs)) &&
-        (sh == null || (sh is list && sh.size() <= 100 && (sh.size() == 0 || (sh[0] is map && sh[0].fee is int)))) &&
-        (us == null || (us is list && us.size() <= 10 && (us.size() == 0 || isValidSubscriptionMap(us[0])))) &&
-        (ec == null || isValidEmergencyContact(ec)) &&
+        data.totalOutstandingBalance is int && data.totalOutstandingBalance >= 0 &&
+        isValidSubscriptionMap(data.get('currentSubscription', null)) &&
+        (sh is list ? (sh.size() <= 100 && (sh.size() == 0 || (sh[0] is map && sh[0].fee is int))) : sh == null) &&
+        (us is list ? (us.size() <= 10 && (us.size() == 0 || (isValidQueuedSubscription(us[0]) && (us.size() < 2 || isValidQueuedSubscription(us[1]))))) : us == null) &&
+        isValidEmergencyContact(data.get('emergencyContact', null)) &&
         isOptStr(data.get('notes', ''), 500) &&
+        isOptStr(data.get('trainerName', ''), 100) &&
+        isOptStr(data.get('goal', ''), 150) &&
         isOptStr(data.get('workoutPlan', ''), 2000) &&
         isOptStr(data.get('dietPlan', ''), 2000);
     }
 
     function isValidPlan(data, planId) {
-      let cp = data.get('compareAtPrice', 0);
       return data.keys().hasAll(['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'description', 'active']) &&
         data.keys().hasOnly(['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'compareAtPrice', 'offerBadge', 'description', 'active']) &&
         data.planId is string && data.planId == planId && data.planId.size() >= 1 && data.planId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
         data.durationValue is int && data.durationValue >= 1 && data.durationValue <= 3650 &&
-        data.durationUnit is string && data.durationUnit in ['days', 'months', 'years'] &&
+        data.durationUnit in ['days', 'months', 'years'] &&
         data.price is int && data.price >= 0 && data.price <= 100000000 &&
-        (cp == null || (cp is int && cp >= 0 && cp <= 100000000)) &&
+        isOptInt(data.get('compareAtPrice', 0), 100000000) &&
         isOptStr(data.get('offerBadge', ''), 40) &&
         data.description is string && data.description.size() <= 300 &&
         data.active is bool;
@@ -543,9 +686,6 @@ service cloud.firestore {
 
     function isValidPayment(data, payId) {
       let st = data.get('status', 'paid');
-      let da = data.get('discountAmount', 0);
-      let ra = data.get('refundedAmount', 0);
-      let rm = data.get('refundMethod', '');
       return data.keys().hasAll(['paymentId', 'gymId', 'receiptNo', 'memberId', 'memberName', 'amount', 'method', 'reference', 'paidAt', 'receivedBy']) &&
         data.keys().hasOnly(['paymentId', 'gymId', 'receiptNo', 'memberId', 'memberName', 'subscriptionId', 'amount', 'promoCode', 'discountAmount', 'method', 'reference', 'paidAt', 'receivedBy', 'notes', 'status', 'voidedAt', 'voidedBy', 'refundedAmount', 'refundedAt', 'refundedBy', 'refundMethod', 'refundReference', 'refundReason']) &&
         data.paymentId is string && data.paymentId == payId && data.paymentId.size() >= 1 && data.paymentId.size() <= 64 &&
@@ -556,21 +696,27 @@ service cloud.firestore {
         isOptStr(data.get('subscriptionId', ''), 64) &&
         data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
         isOptStr(data.get('promoCode', ''), 32) &&
-        (da == null || (da is int && da >= 0 && da <= 100000000)) &&
+        isOptInt(data.get('discountAmount', 0), 100000000) &&
         data.method in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other'] &&
         data.reference is string && data.reference.size() <= 100 &&
         data.paidAt is string && data.paidAt.size() >= 1 && data.paidAt.size() <= 60 &&
         data.receivedBy is string && data.receivedBy.size() >= 1 && data.receivedBy.size() <= 100 &&
         isOptStr(data.get('notes', ''), 500) &&
-        (st == null || st in ['paid', 'void', 'refunded', 'partially_refunded']) &&
+        (st in ['paid', 'void', 'refunded', 'partially_refunded'] || st == null) &&
         isOptStr(data.get('voidedAt', ''), 60) &&
         isOptStr(data.get('voidedBy', ''), 100) &&
-        (ra == null || (ra is int && ra >= 0 && ra <= data.amount)) &&
+        isOptInt(data.get('refundedAmount', 0), data.amount) &&
         isOptStr(data.get('refundedAt', ''), 60) &&
         isOptStr(data.get('refundedBy', ''), 100) &&
-        (rm == null || rm == '' || rm in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other']) &&
+        isOptPaymentMethod(data.get('refundMethod', '')) &&
         isOptStr(data.get('refundReference', ''), 100) &&
         isOptStr(data.get('refundReason', ''), 300);
+    }
+
+    function isValidInitialPaymentStatus(data) {
+      return data.get('status', 'paid') == 'paid' &&
+        data.get('refundedAmount', 0) == 0 &&
+        !data.keys().hasAny(['voidedAt', 'voidedBy', 'refundedAt', 'refundedBy', 'refundMethod', 'refundReference', 'refundReason']);
     }
 
     function isValidExpense(data, expId) {
@@ -597,7 +743,6 @@ service cloud.firestore {
     }
 
     function isValidAnnouncement(data, annId) {
-      let ex = data.get('expiresAt', '');
       return data.keys().hasAll(['annId', 'gymId', 'title', 'message', 'category', 'priority', 'audience', 'pinned', 'active', 'createdBy', 'createdAt', 'createdAtMs']) &&
         data.keys().hasOnly(['annId', 'gymId', 'title', 'message', 'category', 'priority', 'audience', 'pinned', 'active', 'createdBy', 'createdAt', 'createdAtMs', 'expiresAt']) &&
         data.annId is string && data.annId == annId && data.annId.size() >= 1 && data.annId.size() <= 64 &&
@@ -612,7 +757,7 @@ service cloud.firestore {
         data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100 &&
         data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 60 &&
         data.createdAtMs is int && data.createdAtMs >= 0 &&
-        (ex == null || ex == '' || isValidDateOnly(ex));
+        isOptDateOnly(data.get('expiresAt', ''));
     }
 
     function isValidMessage(data, msgId) {
@@ -633,21 +778,18 @@ service cloud.firestore {
     }
 
     function isValidLead(data, leadId) {
-      let em = data.get('email', '');
-      let fu = data.get('followUpDate', '');
-      let td = data.get('trialDate', '');
       return data.keys().hasAll(['leadId', 'gymId', 'fullName', 'phone', 'source', 'status', 'createdAt', 'createdAtMs']) &&
         data.keys().hasOnly(['leadId', 'gymId', 'fullName', 'phone', 'email', 'goal', 'source', 'status', 'followUpDate', 'trialDate', 'notes', 'assignedTo', 'createdBy', 'createdAt', 'createdAtMs', 'convertedMemberId']) &&
         data.leadId is string && data.leadId == leadId && data.leadId.size() >= 1 && data.leadId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 25 &&
-        (em == null || em == '' || isValidEmail(em)) &&
+        isOptEmail(data.get('email', '')) &&
         isOptStr(data.get('goal', ''), 150) &&
         data.source in ['Walk-In', 'Instagram', 'Referral', 'Website', 'Phone Call', 'Other'] &&
         data.status in ['new', 'contacted', 'trial', 'converted', 'lost'] &&
-        (fu == null || fu == '' || isValidDateOnly(fu)) &&
-        (td == null || td == '' || isValidDateOnly(td)) &&
+        isOptDateOnly(data.get('followUpDate', '')) &&
+        isOptDateOnly(data.get('trialDate', '')) &&
         isOptStr(data.get('notes', ''), 600) &&
         isOptStr(data.get('assignedTo', ''), 100) &&
         isOptStr(data.get('createdBy', ''), 100) &&
@@ -657,10 +799,6 @@ service cloud.firestore {
     }
 
     function isValidAssessment(data, assessmentId) {
-      let bf = data.get('bodyFatPct', null);
-      let ch = data.get('chestCm', null);
-      let wa = data.get('waistCm', null);
-      let ar = data.get('armCm', null);
       return data.keys().hasAll(['assessmentId', 'gymId', 'memberId', 'memberName', 'recordedDate', 'weightKg', 'heightCm', 'bmi', 'recordedBy', 'createdAtMs']) &&
         data.keys().hasOnly(['assessmentId', 'gymId', 'memberId', 'memberName', 'recordedDate', 'weightKg', 'heightCm', 'bmi', 'bodyFatPct', 'chestCm', 'waistCm', 'armCm', 'notes', 'recordedBy', 'createdAtMs']) &&
         data.assessmentId is string && data.assessmentId == assessmentId && data.assessmentId.size() >= 1 && data.assessmentId.size() <= 80 &&
@@ -671,36 +809,30 @@ service cloud.firestore {
         data.weightKg is number && data.weightKg >= 10 && data.weightKg <= 400 &&
         data.heightCm is number && data.heightCm >= 50 && data.heightCm <= 280 &&
         data.bmi is number && data.bmi >= 5 && data.bmi <= 120 &&
-        (bf == null || (bf is number && bf >= 2 && bf <= 80)) &&
-        (ch == null || (ch is number && ch >= 10 && ch <= 300)) &&
-        (wa == null || (wa is number && wa >= 10 && wa <= 300)) &&
-        (ar == null || (ar is number && ar >= 10 && ar <= 300)) &&
+        isOptNumRange(data.get('bodyFatPct', null), 2, 80) &&
+        isOptNumRange(data.get('chestCm', null), 10, 300) &&
+        isOptNumRange(data.get('waistCm', null), 10, 300) &&
+        isOptNumRange(data.get('armCm', null), 10, 300) &&
         isOptStr(data.get('notes', ''), 400) &&
         data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 100 &&
         data.createdAtMs is int && data.createdAtMs >= 0;
     }
 
     function isValidPromo(data, promoId) {
-      let ti = data.get('title', '');
-      let md = data.get('maxDiscount', 0);
-      let mo = data.get('minOrderAmount', 0);
-      let pl = data.get('planId', '');
-      let vf = data.get('validFrom', '');
-      let vu = data.get('validUntil', '');
       return data.keys().hasAll(['promoId', 'gymId', 'code', 'discountType', 'discountValue', 'maxUses', 'usedCount', 'showOnPortal', 'active', 'createdBy', 'createdAtMs']) &&
         data.keys().hasOnly(['promoId', 'gymId', 'code', 'title', 'discountType', 'discountValue', 'maxDiscount', 'minOrderAmount', 'planId', 'validFrom', 'validUntil', 'maxUses', 'usedCount', 'showOnPortal', 'active', 'createdBy', 'createdAtMs']) &&
         data.promoId is string && data.promoId == promoId && data.promoId.size() >= 1 && data.promoId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
-        data.code is string && data.code.size() >= 2 && data.code.size() <= 24 && data.code.matches('^[A-Z0-9_-]{2,24}$') &&
-        isOptStr(ti, 80) &&
+        data.code is string && data.code.matches('^[A-Z0-9_-]{2,24}$') &&
+        isOptStr(data.get('title', ''), 80) &&
         data.discountType in ['percent', 'flat'] &&
         data.discountValue is int && data.discountValue >= 1 &&
         ((data.discountType == 'percent' && data.discountValue <= 100) || (data.discountType == 'flat' && data.discountValue <= 100000000)) &&
-        (md == null || (md is int && md >= 0 && md <= 100000000)) &&
-        (mo == null || (mo is int && mo >= 0 && mo <= 100000000)) &&
-        isOptStr(pl, 64) &&
-        (vf == null || vf == '' || isValidDateOnly(vf)) &&
-        (vu == null || vu == '' || isValidDateOnly(vu)) &&
+        isOptInt(data.get('maxDiscount', 0), 100000000) &&
+        isOptInt(data.get('minOrderAmount', 0), 100000000) &&
+        isOptStr(data.get('planId', ''), 64) &&
+        isOptDateOnly(data.get('validFrom', '')) &&
+        isOptDateOnly(data.get('validUntil', '')) &&
         data.maxUses is int && data.maxUses >= 0 && data.maxUses <= 1000000 &&
         data.usedCount is int && data.usedCount >= 0 && data.usedCount <= 1000000 && (data.maxUses == 0 || data.usedCount <= data.maxUses) &&
         data.showOnPortal is bool && data.active is bool &&
@@ -715,35 +847,21 @@ service cloud.firestore {
     // 1. User Accounts & Multi-Tenant Roles
     match /users/{uid} {
       allow read: if isOwner(uid) ||
-                     isSuperAdmin() ||
-                     isGymOwner(resource.data.gymId);
+                     (userDocExists() && canReadUserWithUser(getUserData(), resource.data));
 
       allow create: if isAuthenticated() &&
                        isValidUser(request.resource.data, uid) && (
-                         (isOwner(uid) && isBootstrapSuperAdminCreate(request.resource.data)) ||
-                         (isOwner(uid) && isVerifiedInviteClaimCreate(request.resource.data)) ||
-                         (isOwner(uid) && isSelfMemberCreate(request.resource.data)) ||
-                         (isSuperAdmin() &&
-                          request.resource.data.createdAt == request.time &&
-                          request.resource.data.lastLoginAt == request.time) ||
-                         (isGymOwner(request.resource.data.gymId) &&
-                          isGymNotSuspended(request.resource.data.gymId) &&
-                          request.resource.data.role in ['receptionist', 'member'] &&
-                          request.resource.data.status == 'active' &&
-                          request.resource.data.createdAt == request.time &&
-                          request.resource.data.lastLoginAt == request.time)
+                         (isOwner(uid) && (
+                           isVerifiedInviteClaimCreate(request.resource.data) ||
+                           isSelfMemberCreate(request.resource.data)
+                         )) ||
+                         (userDocExists() && canStaffCreateUserWithUser(getUserData(), request.resource.data))
                        );
 
       allow update: if isAuthenticated() &&
                        isValidUser(request.resource.data, uid) &&
                        areImmutableFieldsUnchanged(request.resource.data, resource.data, ['uid', 'createdAt']) && (
-                         isSuperAdmin() ||
-                         (isGymOwner(resource.data.gymId) &&
-                          isGymNotSuspended(resource.data.gymId) &&
-                          resource.data.role != 'super_admin' &&
-                          request.resource.data.gymId == resource.data.gymId &&
-                          (request.resource.data.role in ['receptionist', 'member'] ||
-                           (request.resource.data.role == 'gym_owner' && resource.data.role == 'gym_owner'))) ||
+                         (userDocExists() && canStaffUpdateUserWithUser(getUserData(), resource.data, request.resource.data)) ||
                          (isOwner(uid) &&
                           resource.data.status == 'active' &&
                           areImmutableFieldsUnchanged(request.resource.data, resource.data, ['role', 'email', 'status', 'authProvider']) && (
@@ -757,10 +875,12 @@ service cloud.firestore {
                              (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastLoginAt']) ||
                               request.resource.data.lastLoginAt == request.time)) ||
                             (areImmutableFieldsUnchanged(request.resource.data, resource.data, ['gymId', 'memberId']) &&
-                             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'photoUrl', 'phone', 'lastLoginAt']) &&
+                             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fullName', 'photoUrl', 'phone', 'mustChangePassword', 'lastLoginAt']) &&
                              (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['phone']) ||
                               !hasVerifiedPhone() ||
                               request.resource.data.phone == request.auth.token.phone_number) &&
+                             (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mustChangePassword']) ||
+                              request.resource.data.mustChangePassword == false) &&
                              (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastLoginAt']) ||
                               request.resource.data.lastLoginAt == request.time))
                           ))
@@ -771,9 +891,8 @@ service cloud.firestore {
 
     // 2. Super Admin, Staff & Member Invites (Document ID = normalized lowercase email)
     match /invites/{emailKey} {
-      allow read: if isSuperAdmin() ||
-                     isGymOwner(resource.data.gymId) ||
-                     (hasVerifiedEmail() && request.auth.token.email.lower() == emailKey);
+      allow read: if (hasVerifiedEmail() && request.auth.token.email.lower() == emailKey) ||
+                     (userDocExists() && canReadUserWithUser(getUserData(), resource.data));
 
       allow create: if isAuthenticated() &&
                        isValidInvite(request.resource.data, emailKey) &&
@@ -781,49 +900,32 @@ service cloud.firestore {
                        request.resource.data.invitedByUid == request.auth.uid &&
                        request.resource.data.createdAt == request.time &&
                        !('acceptedUid' in request.resource.data) &&
-                       !('acceptedAt' in request.resource.data) && (
-                         isSuperAdmin() ||
-                         (isGymOwner(request.resource.data.gymId) &&
-                          isGymNotSuspended(request.resource.data.gymId) &&
-                          request.resource.data.role in ['receptionist', 'member'])
-                       );
+                       !('acceptedAt' in request.resource.data) &&
+                       userDocExists() &&
+                       canStaffCreateInviteWithUser(getUserData(), request.resource.data);
 
       allow update: if isAuthenticated() &&
                        isValidInvite(request.resource.data, emailKey) && (
-                         (isSuperAdmin() &&
-                          request.resource.data.used == false &&
-                          request.resource.data.invitedByUid == request.auth.uid &&
-                          (request.resource.data.createdAt == resource.data.createdAt ||
-                           request.resource.data.createdAt == request.time)) ||
-                         (isGymOwner(resource.data.gymId) &&
-                          isGymNotSuspended(resource.data.gymId) &&
-                          resource.data.role in ['receptionist', 'member'] &&
-                          request.resource.data.gymId == resource.data.gymId &&
-                          request.resource.data.role in ['receptionist', 'member'] &&
-                          request.resource.data.used == false &&
-                          request.resource.data.invitedByUid == request.auth.uid &&
-                          (request.resource.data.createdAt == resource.data.createdAt ||
-                           request.resource.data.createdAt == request.time)) ||
                          (hasVerifiedEmail() &&
                           request.auth.token.email.lower() == emailKey &&
                           resource.data.used == false &&
                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'acceptedUid', 'acceptedAt']) &&
                           request.resource.data.used == true &&
                           request.resource.data.acceptedUid == request.auth.uid &&
-                          request.resource.data.acceptedAt == request.time)
+                          request.resource.data.acceptedAt == request.time) ||
+                         (userDocExists() &&
+                          canStaffUpdateInviteWithUser(getUserData(), resource.data, request.resource.data))
                        );
 
-      allow delete: if isSuperAdmin() ||
-                       (isGymOwner(resource.data.gymId) &&
-                        isGymNotSuspended(resource.data.gymId) &&
-                        resource.data.role in ['receptionist', 'member']);
+      allow delete: if userDocExists() && canDeleteInviteWithUser(getUserData(), resource.data);
     }
 
     // 3. Gyms Workspace Configuration
     match /gyms/{gymId} {
-      allow read: if isSuperAdmin() ||
-                     (userDocExists() && isUserDocActive(getUserData()) && getUserData().gymId == gymId) ||
-                     (isActiveOrUnregisteredUser() && resource.data.ownerUid == request.auth.uid);
+      allow read: if isAuthenticated() && (
+                     (userDocExists() && canReadGymWithUser(getUserData(), gymId, resource.data)) ||
+                     (!userDocExists() && resource.data.ownerUid == request.auth.uid)
+                   );
 
       allow create: if isSuperAdmin() && isValidGym(request.resource.data, gymId);
 
@@ -837,30 +939,21 @@ service cloud.firestore {
 
     // 4. Gym Members Directory (Document ID = ${gymId}_${memberId})
     match /members/{memberDocId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     isLinkedMember(resource.data.gymId, resource.data.memberId) ||
+      allow read: if (userDocExists() &&
+                      canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId)) ||
                      (isActiveOrUnregisteredUser() &&
                       (isPhoneMatchedMember(resource.data) || isEmailMatchedMember(resource.data)));
 
-      allow create: if canStaffMutateGym(request.resource.data.gymId) &&
-                       isValidMember(request.resource.data, memberDocId);
+      allow create: if canCreateMember(request.resource.data, memberDocId);
 
-      allow update: if userDocExists() &&
-                       canUpdateMemberWithUser(getUserData(), resource.data, request.resource.data) &&
-                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['memberId', 'gymId']) &&
-                       (!('joiningDate' in resource.data) ||
-                        !(resource.data.joiningDate is string) ||
-                        resource.data.joiningDate.size() != 10 ||
-                        request.resource.data.joiningDate == resource.data.joiningDate) &&
-                       isValidMember(request.resource.data, memberDocId);
+      allow update: if canUpdateMember(request.resource.data, resource.data, memberDocId);
 
       allow delete: if false; // Soft-delete only (status = 'inactive')
     }
 
     // 5. Membership Plans
     match /plans/{planId} {
-      allow read: if isSuperAdmin() || isGymMemberOrStaff(resource.data.gymId);
+      allow read: if userDocExists() && canReadGymMemberOrStaffWithUser(getUserData(), resource.data.gymId);
 
       allow create: if canOwnerMutateGym(request.resource.data.gymId) &&
                        isValidPlan(request.resource.data, planId);
@@ -874,9 +967,8 @@ service cloud.firestore {
 
     // 6. Attendance Check-In Records
     match /attendance/{attId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     isLinkedMember(resource.data.gymId, resource.data.memberId);
+      allow read: if userDocExists() &&
+                     canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
       allow create: if canStaffMutateGym(request.resource.data.gymId) &&
                        isValidAttendance(request.resource.data, attId);
@@ -890,12 +982,12 @@ service cloud.firestore {
 
     // 7. Payment Receipts
     match /payments/{payId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     isLinkedMember(resource.data.gymId, resource.data.memberId);
+      allow read: if userDocExists() &&
+                     canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
       allow create: if canStaffMutateGym(request.resource.data.gymId) &&
-                       isValidPayment(request.resource.data, payId);
+                       isValidPayment(request.resource.data, payId) &&
+                       isValidInitialPaymentStatus(request.resource.data);
 
       allow update: if canOwnerMutateGym(resource.data.gymId) &&
                        areImmutableFieldsUnchanged(request.resource.data, resource.data, ['paymentId', 'gymId', 'receiptNo', 'memberId']) &&
@@ -906,7 +998,7 @@ service cloud.firestore {
 
     // 8. Operating Expenses (Gym Owner & Super Admin Only)
     match /expenses/{expId} {
-      allow read: if isSuperAdmin() || isGymOwner(resource.data.gymId);
+      allow read: if userDocExists() && canReadGymOwnerOrAdminWithUser(getUserData(), resource.data.gymId);
 
       allow create: if canOwnerMutateGym(request.resource.data.gymId) &&
                        isValidExpense(request.resource.data, expId);
@@ -920,7 +1012,7 @@ service cloud.firestore {
 
     // 9. Audit Logs (Append-Only)
     match /auditLogs/{logId} {
-      allow read: if isSuperAdmin() || isGymOwner(resource.data.gymId);
+      allow read: if userDocExists() && canReadGymOwnerOrAdminWithUser(getUserData(), resource.data.gymId);
 
       allow create: if canStaffMutateGym(request.resource.data.gymId) &&
                        isValidAuditLog(request.resource.data, logId);
@@ -930,7 +1022,7 @@ service cloud.firestore {
 
     // 10. Gym Announcements & Notices
     match /announcements/{annId} {
-      allow read: if isSuperAdmin() || isGymMemberOrStaff(resource.data.gymId);
+      allow read: if userDocExists() && canReadGymMemberOrStaffWithUser(getUserData(), resource.data.gymId);
 
       allow create: if canOwnerMutateGym(request.resource.data.gymId) &&
                        isValidAnnouncement(request.resource.data, annId);
@@ -944,39 +1036,25 @@ service cloud.firestore {
 
     // 11. Direct 1-on-1 Staff <-> Member Messaging
     match /messages/{msgId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     isLinkedMember(resource.data.gymId, resource.data.memberId);
+      allow read: if userDocExists() &&
+                     canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
       allow create: if isValidMessage(request.resource.data, msgId) &&
-                       request.resource.data.senderUid == request.auth.uid && (
-                         isSuperAdmin() ||
-                         (isGymStaff(request.resource.data.gymId) &&
-                          isGymNotSuspended(request.resource.data.gymId) &&
-                          request.resource.data.senderRole in ['gym_owner', 'receptionist'] &&
-                          request.resource.data.senderRole == getUserData().role) ||
-                         (isLinkedMember(request.resource.data.gymId, request.resource.data.memberId) &&
-                          isGymNotSuspended(request.resource.data.gymId) &&
-                          request.resource.data.senderRole == 'member')
-                       );
+                       request.resource.data.senderUid == request.auth.uid &&
+                       userDocExists() &&
+                       canCreateMessageWithUser(getUserData(), request.resource.data);
 
       allow update: if isValidMessage(request.resource.data, msgId) &&
-                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['msgId', 'gymId', 'memberId', 'memberName', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt', 'createdAtMs']) && (
-                         isSuperAdmin() ||
-                         (isGymStaff(resource.data.gymId) &&
-                          isGymNotSuspended(resource.data.gymId) &&
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByStaff'])) ||
-                         (isLinkedMember(resource.data.gymId, resource.data.memberId) &&
-                          isGymNotSuspended(resource.data.gymId) &&
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByMember']))
-                       );
+                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['msgId', 'gymId', 'memberId', 'memberName', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt', 'createdAtMs']) &&
+                       userDocExists() &&
+                       canUpdateMessageWithUser(getUserData(), resource.data, request.resource.data);
 
       allow delete: if canOwnerMutateGym(resource.data.gymId);
     }
 
     // 12. Enquiries & Trial CRM
     match /leads/{leadId} {
-      allow read: if isSuperAdmin() || isGymStaff(resource.data.gymId);
+      allow read: if userDocExists() && canReadGymStaffOrAdminWithUser(getUserData(), resource.data.gymId);
 
       allow create: if canStaffMutateGym(request.resource.data.gymId) &&
                        isValidLead(request.resource.data, leadId);
@@ -990,17 +1068,12 @@ service cloud.firestore {
 
     // 13. Member Body Metrics & BMI Progress
     match /assessments/{assessmentId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     isLinkedMember(resource.data.gymId, resource.data.memberId);
+      allow read: if userDocExists() &&
+                     canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
-      allow create: if isValidAssessment(request.resource.data, assessmentId) && (
-                       isSuperAdmin() ||
-                       (isGymStaff(request.resource.data.gymId) &&
-                        isGymNotSuspended(request.resource.data.gymId)) ||
-                       (isLinkedMember(request.resource.data.gymId, request.resource.data.memberId) &&
-                        isGymNotSuspended(request.resource.data.gymId))
-                     );
+      allow create: if isValidAssessment(request.resource.data, assessmentId) &&
+                       userDocExists() &&
+                       canCreateAssessmentWithUser(getUserData(), request.resource.data);
 
       allow update: if canStaffMutateGym(resource.data.gymId) &&
                        areImmutableFieldsUnchanged(request.resource.data, resource.data, ['assessmentId', 'gymId', 'memberId', 'createdAtMs']) &&
@@ -1011,21 +1084,15 @@ service cloud.firestore {
 
     // 14. Promo Codes & Discount Campaigns
     match /promos/{promoId} {
-      allow read: if isSuperAdmin() ||
-                     isGymStaff(resource.data.gymId) ||
-                     (isGymMemberOrStaff(resource.data.gymId) && resource.data.showOnPortal == true);
+      allow read: if userDocExists() && canReadPromoWithUser(getUserData(), resource.data);
 
       allow create: if canOwnerMutateGym(request.resource.data.gymId) &&
                        isValidPromo(request.resource.data, promoId);
 
       allow update: if isValidPromo(request.resource.data, promoId) &&
-                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['promoId', 'gymId', 'createdAtMs']) && (
-                         canOwnerMutateGym(resource.data.gymId) ||
-                         (canStaffMutateGym(resource.data.gymId) &&
-                          resource.data.active == true &&
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) &&
-                          request.resource.data.usedCount == resource.data.usedCount + 1)
-                       );
+                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['promoId', 'gymId', 'createdAtMs']) &&
+                       userDocExists() &&
+                       canUpdatePromoWithUser(getUserData(), resource.data, request.resource.data);
 
       allow delete: if canOwnerMutateGym(resource.data.gymId);
     }

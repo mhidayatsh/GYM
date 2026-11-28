@@ -124,7 +124,7 @@ export function renderMembers() {
               </div>
 
               <div class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
-                <button type="button" class="btn-view-member-profile py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 flex items-center justify-center gap-1 transition-colors" data-id="${m.memberId}">
+                <button type="button" class="btn-view-member-profile py-2 px-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 flex items-center justify-center gap-1 transition-colors" data-id="${escapeHtml(m.memberId)}">
                   <span class="material-symbols-outlined text-sm">badge</span>
                   <span>Profile</span>
                 </button>
@@ -201,7 +201,7 @@ export function renderMembers() {
                   </td>
                   <td class="py-3.5 px-4 text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                      <button type="button" class="btn-view-member-profile p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-white transition-colors" data-id="${m.memberId}" title="View Athlete Profile & History">
+                      <button type="button" class="btn-view-member-profile p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-white transition-colors" data-id="${escapeHtml(m.memberId)}" title="View Athlete Profile & History">
                         <span class="material-symbols-outlined text-sm">badge</span>
                       </button>
                       <a href="#/communications?tab=messages&member=${encodeURIComponent(m.memberId)}" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-white transition-colors" title="Direct Message Member">
@@ -378,7 +378,7 @@ export function renderMembers() {
                 </div>
                 <span class="text-[10px] text-slate-400">User ID = Email / Mobile</span>
               </div>
-              <form onsubmit="return false;" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <form data-prevent-submit="true" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input type="email" id="portal-setup-email" autocomplete="email" placeholder="Member email for portal login" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
                 <input type="password" id="portal-setup-password" minlength="6" autocomplete="new-password" placeholder="Initial password (min 6, optional)" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
               </form>
@@ -671,9 +671,16 @@ export function renderMembers() {
             </button>
           </div>
           <form id="form-bulk-mem-temp" class="space-y-3">
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Temporary Password for Existing Members (min 6 chars)</label>
-              <input type="text" id="input-bulk-mem-pwd" required minlength="6" value="Member@1234" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-cyan-300 font-mono" />
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 cursor-pointer text-slate-200">
+              <input type="checkbox" id="cb-bulk-mem-random" checked class="mt-0.5 rounded bg-slate-950 border-emerald-500/40 text-emerald-500" />
+              <span>
+                <strong class="text-emerald-300 block">Auto-generate unique 12-char password per member (Recommended)</strong>
+                <span class="text-[11px] text-slate-400">Prevents members from guessing each other&apos;s passwords. Users are prompted to set their own password on first login.</span>
+              </span>
+            </label>
+            <div id="bulk-mem-custom-pwd-wrap" class="hidden">
+              <label class="block text-slate-300 font-semibold mb-1">Custom Shared Temporary Password (min 8 chars)</label>
+              <input type="text" id="input-bulk-mem-pwd" minlength="8" placeholder="Enter >= 8 character temporary password" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-cyan-300 font-mono" />
             </div>
             <div class="flex items-center gap-2">
               <button type="submit" id="btn-run-bulk-mem-temp" class="px-5 py-2.5 rounded-xl font-bold bg-cyan-400 hover:bg-cyan-300 text-slate-950">Create Logins</button>
@@ -1123,7 +1130,7 @@ export function initMembersEvents() {
       `Portal Link: ${loginUrl}`,
       `Login Email: ${email}`,
       password
-        ? `Password: ${password} (Click "Forgot / Set Password" anytime to change)`
+        ? `Temporary Password: ${password} (You will be prompted to set a private password on first login)`
         : mode === 'invited'
         ? `How to Sign In: Tap "Member Access → Continue with Google" using ${email}`
         : `Password: Set via password-reset link sent to your email`,
@@ -1170,9 +1177,25 @@ export function initMembersEvents() {
   bulkMemModal?.addEventListener('click', (e) => {
     if (e.target === bulkMemModal) bulkMemModal.classList.add('hidden');
   });
+  const cbRandomBulkMem = document.getElementById('cb-bulk-mem-random');
+  const bulkMemCustomWrap = document.getElementById('bulk-mem-custom-pwd-wrap');
+  const bulkMemPwdInput = document.getElementById('input-bulk-mem-pwd');
+  cbRandomBulkMem?.addEventListener('change', () => {
+    const useRandom = Boolean(cbRandomBulkMem.checked);
+    bulkMemCustomWrap?.classList.toggle('hidden', useRandom);
+    if (bulkMemPwdInput) {
+      bulkMemPwdInput.required = !useRandom;
+      if (useRandom) bulkMemPwdInput.value = '';
+    }
+  });
   document.getElementById('form-bulk-mem-temp')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const pwd = document.getElementById('input-bulk-mem-pwd')?.value?.trim() || 'Member@1234';
+    const randomPerUser = cbRandomBulkMem ? Boolean(cbRandomBulkMem.checked) : true;
+    const pwd = randomPerUser ? '' : (bulkMemPwdInput?.value?.trim() || '');
+    if (!randomPerUser && pwd.length < 8) {
+      showToast('Custom temporary password must be at least 8 characters.', 'warning');
+      return;
+    }
     const btn = document.getElementById('btn-run-bulk-mem-temp');
     const copyBtn = document.getElementById('btn-copy-bulk-mem-temp');
     const wrap = document.getElementById('bulk-mem-results-wrap');
@@ -1186,6 +1209,7 @@ export function initMembersEvents() {
         gyms: [],
         members: store.getMembers(),
         memberPassword: pwd,
+        randomPerUser,
         fetchAllMembers: false
       });
       if (tbody) {

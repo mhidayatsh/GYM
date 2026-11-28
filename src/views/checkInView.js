@@ -223,7 +223,7 @@ export function renderCheckIn() {
 
           <button 
             id="btn-override-checkin"
-            data-id="${firstMember.memberId}"
+            data-id="${escapeHtml(firstMember.memberId)}"
             class="w-full py-3 px-4 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors flex items-center justify-center gap-2"
           >
             <span class="material-symbols-outlined text-base">emergency</span>

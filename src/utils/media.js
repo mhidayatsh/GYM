@@ -13,16 +13,24 @@ export function escapeHtml(value = '') {
 }
 
 /**
- * Validates that an image reference is empty, an HTTP(S) URL (<= 500 chars),
- * or a safe compressed raster base64 data URI (png/jpeg/webp, <= 90KB).
+ * Validates and returns a safe CSS hex color (#RGB, #RRGGBB, or #RRGGBBAA), or fallback.
+ */
+export function sanitizeHexColor(value, fallback = '#10b981') {
+  const s = String(value || '').trim();
+  return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : fallback;
+}
+
+/**
+ * Validates that an image reference is empty, a safe HTTP(S) URL (<= 1500 chars),
+ * or a compressed raster base64 data URI (png/jpeg/webp, <= 120KB).
  */
 export function isValidImageReference(val = '') {
   const s = String(val || '').trim();
   if (!s) return true;
-  if ((s.startsWith('https://') || s.startsWith('http://')) && s.length <= 1500) {
+  if (/^https?:\/\/[^<>\"'\s]+$/.test(s) && s.length <= 1500) {
     return true;
   }
-  if (/^data:image\/(png|jpeg|webp);base64,/.test(s) && s.length <= 120000 && !/[<>&"'\s]/.test(s)) {
+  if (/^data:image\/(png|jpeg|webp);base64,[^<>\"'\s]+$/.test(s) && s.length <= 120000) {
     return true;
   }
   return false;
@@ -102,7 +110,7 @@ export function buildWhatsAppLink(rawPhone, prefilledText = '') {
 export function sanitizeCsvCell(value) {
   if (value === null || value === undefined) return '';
   let str = value instanceof Date ? value.toISOString() : String(value);
-  if (/^[=+\-@\t\r]/.test(str)) {
+  if (/^\s*[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
   str = str.replace(/"/g, '""');
@@ -135,4 +143,49 @@ export function getAvatarFallbackDataUrl(name = 'FP', accent = '#10b981') {
   const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(accent || '')) ? accent : '#10b981';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#0f172a"/><rect x="2" y="2" width="76" height="76" rx="38" fill="${safeBg}" fill-opacity="0.16" stroke="${safeBg}" stroke-opacity="0.45" stroke-width="2"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="800">${safeInitials}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Generates a unique cryptographically strong per-account temporary password
+ * (avoids hardcoded/shared defaults across bulk-created staff or members).
+ */
+export function generateSecureTempPassword(length = 12) {
+  const targetLen = Math.max(10, Math.min(24, Math.round(Number(length) || 12)));
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '@#%!';
+  const all = upper + lower + digits + symbols;
+
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error('Secure random password generator is unavailable in this environment.');
+  }
+
+  const pick = (pool) => {
+    const arr = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / pool.length) * pool.length;
+    do {
+      cryptoApi.getRandomValues(arr);
+    } while (arr[0] >= limit);
+    return pool[arr[0] % pool.length];
+  };
+
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < targetLen) {
+    chars.push(pick(all));
+  }
+
+  // Fisher-Yates shuffle using crypto.getRandomValues
+  for (let i = chars.length - 1; i > 0; i--) {
+    const arr = new Uint32Array(1);
+    const jRange = i + 1;
+    const limit = Math.floor(0x100000000 / jRange) * jRange;
+    do {
+      cryptoApi.getRandomValues(arr);
+    } while (arr[0] >= limit);
+    const j = arr[0] % jRange;
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
 }

@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  increment,
   query,
   where,
   onSnapshot
@@ -837,7 +838,10 @@ class StoreService {
     const code = err?.code || '';
     if (code === 'permission-denied') {
       const detail = err?.diagSummary ? ` Reason: ${err.diagSummary}.` : '';
-      return `Permission denied by Firestore security rules.${detail} Check DevTools Console ([Firestore Diagnostic]) if needed.`;
+      const staleHint = err?.diagReport?.reasons?.length === 0
+        ? ' Client validation passed — if local rules changed, run "firebase deploy --only firestore:rules" and refresh (or inspect DevTools Console [Firestore Diagnostic]).'
+        : ' Check DevTools Console ([Firestore Diagnostic]) if needed.';
+      return `Permission denied by Firestore security rules.${detail}${staleHint}`;
     }
     if (code === 'unavailable' || code === 'deadline-exceeded') {
       return 'Network/Firestore temporarily unavailable. Please retry.';
@@ -1315,7 +1319,11 @@ class StoreService {
       ? reasons.slice(0, 2).join('; ')
       : `${op} on ${collectionName}/${docId} (userDoc=${userRes.status}, gymDoc=${gymRes.status}, targetDoc=${targetRes.status}, changed=${diffSummary?.changedKeys?.join(',') || 'new'})`;
 
-    console.warn(`[Firestore Diagnostic] ${op} denied on ${collectionName}/${docId}\n${JSON.stringify(diag, null, 2)}`);
+    if (import.meta.env?.DEV) {
+      console.warn(`[Firestore Diagnostic] ${op} denied on ${collectionName}/${docId}\n${JSON.stringify(diag, null, 2)}`);
+    } else {
+      console.warn(`[Firestore] ${op} denied on ${collectionName}/${docId}`);
+    }
   }
 
   async _fsSet(collectionName, docId, payload, merge = true, throwOnError = false) {
@@ -2188,12 +2196,14 @@ class StoreService {
     if (!promo || !promo.promoId) return;
     const livePromo = (this.data.promos || []).find(p => p.promoId === promo.promoId && p.gymId === this.data.activeGymId);
     if (!livePromo) return;
-    const nextCount = (livePromo.usedCount || 0) + 1;
-    if (livePromo.maxUses > 0 && nextCount > livePromo.maxUses) return;
     const prevCount = livePromo.usedCount || 0;
+    const nextCount = prevCount + 1;
+    if (livePromo.maxUses > 0 && nextCount > livePromo.maxUses) return;
     livePromo.usedCount = nextCount;
     try {
-      await this._fsUpdate('promos', livePromo.promoId, { usedCount: nextCount }, true);
+      if (isLiveFirebaseConfigured() && db && firebaseAuth?.currentUser) {
+        await updateDoc(doc(db, 'promos', livePromo.promoId), { usedCount: increment(1) });
+      }
     } catch (err) {
       console.warn('Promo usage counter update skipped:', err.message);
       livePromo.usedCount = prevCount;
@@ -2768,6 +2778,35 @@ class StoreService {
   }
 
   // Payments & Invoicing
+  _assertOwnerFinancialAuthority(actionLabel = 'perform this financial action') {
+    const role = this.data.currentUser?.role || 'guest';
+    if (role !== 'gym_owner' && role !== 'super_admin') {
+      throw new Error(`Permission denied: only the Gym Owner or Super Admin can ${actionLabel}.`);
+    }
+  }
+
+  _normalizePaymentRef(rawRef = '') {
+    const clean = String(rawRef || '').replace(/[\[\]\r\n]/g, '').trim().slice(0, 100);
+    const refUpper = clean.toUpperCase();
+    const SENTINELS = new Set(['DIRECT', 'COUNTER-REC', 'ENROLLMENT', 'RENEWAL-DIRECT', 'DUES', 'CASH']);
+    return {
+      cleanRef: clean || 'DIRECT',
+      refUpper: refUpper || 'DIRECT',
+      isSentinel: !clean || SENTINELS.has(refUpper)
+    };
+  }
+
+  findDuplicatePaymentByRef(rawRef = '') {
+    const gymId = this.data.activeGymId;
+    const { refUpper, isSentinel } = this._normalizePaymentRef(rawRef);
+    if (isSentinel || refUpper.length < 6) return null;
+    return (this.data.payments || []).find(p =>
+      p.gymId === gymId &&
+      p.status !== 'void' &&
+      String(p.reference || '').trim().toUpperCase() === refUpper
+    ) || null;
+  }
+
   getNetCollectedAmount(payment) {
     if (!payment || payment.status === 'void' || payment.status === 'refunded') return 0;
     const paid = Math.max(0, Math.round(Number(payment.amount || 0)));
@@ -2784,6 +2823,16 @@ class StoreService {
     const amountInt = Math.max(1, Math.min(100000000, Math.round(Number(amount || 0))));
     const discInt = Math.max(0, Math.min(100000000, Math.round(Number(discountAmount || 0))));
     const cleanPromo = this._normalizePromoCodeStr(promoCode);
+    const cleanMethod = ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other'].includes(method) ? method : 'UPI';
+    const { cleanRef, refUpper, isSentinel } = this._normalizePaymentRef(reference);
+
+    if ((cleanMethod === 'UPI' || cleanMethod === 'Bank Transfer') && !isSentinel && refUpper.length >= 6) {
+      const duplicate = this.findDuplicatePaymentByRef(cleanRef);
+      if (duplicate) {
+        throw new Error(`Duplicate ${cleanMethod} UTR/Ref "${cleanRef}" already used on receipt ${duplicate.receiptNo} (${duplicate.memberName}). Void old receipt first if that entry was incorrect.`);
+      }
+    }
+
     const prevMemberSnapshot = JSON.parse(JSON.stringify(member));
 
     // Compute strictly monotonic receipt sequence (avoids duplicates after voiding)
@@ -2808,8 +2857,8 @@ class StoreService {
       amount: amountInt,
       promoCode: cleanPromo,
       discountAmount: discInt,
-      method: ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other'].includes(method) ? method : 'UPI',
-      reference: String(reference || 'DIRECT').slice(0, 100) || 'DIRECT',
+      method: cleanMethod,
+      reference: cleanRef,
       paidAt,
       receivedBy: String(this.data.currentUser?.fullName || 'Desk').slice(0, 100),
       notes: String(notes || '').slice(0, 300),
@@ -2893,6 +2942,7 @@ class StoreService {
   }
 
   async refundPayment({ paymentId, refundAmountPaise = 0, refundMethod = 'UPI', refundReference = '', refundReason = 'Refunded by Gym Owner', cancelLinkedSub = false }) {
+    this._assertOwnerFinancialAuthority('refund payment receipts');
     const payment = this.data.payments.find(p => p.paymentId === paymentId && p.gymId === this.data.activeGymId);
     if (!payment || payment.status === 'void' || payment.status === 'refunded') {
       throw new Error('Receipt cannot be refunded (already voided or fully refunded).');
@@ -2949,6 +2999,7 @@ class StoreService {
   }
 
   async cancelOrRefundSubscription({ memberId, subscriptionId = '', isUpcoming = false, restorePrevious = true, refundAmountPaise = 0, refundMethod = 'UPI', refundReference = '', reason = 'Cancelled by Gym Owner', targetPaymentId = '' }) {
+    this._assertOwnerFinancialAuthority('cancel or refund subscriptions');
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
 
@@ -3095,6 +3146,7 @@ class StoreService {
   }
 
   async voidPayment(paymentId, restoreDues = true) {
+    this._assertOwnerFinancialAuthority('void payment receipts');
     const payment = this.data.payments.find(p => p.paymentId === paymentId && p.gymId === this.data.activeGymId);
     if (!payment || payment.status === 'void') return false;
 
@@ -3630,17 +3682,35 @@ class StoreService {
     const lead = (this.data.leads || []).find(l => l.leadId === leadId && l.gymId === this.data.activeGymId);
     if (!lead) return null;
     const prevSnapshot = JSON.parse(JSON.stringify(lead));
-    Object.assign(lead, updates);
+    const allowedUpdates = {};
+    if (updates.fullName !== undefined) allowedUpdates.fullName = String(updates.fullName || '').trim().slice(0, 100) || lead.fullName;
+    if (updates.phone !== undefined) allowedUpdates.phone = String(updates.phone || '').trim().slice(0, 25) || lead.phone;
+    if (updates.goal !== undefined) allowedUpdates.goal = String(updates.goal || '').trim().slice(0, 150);
+    if (updates.source !== undefined && ['Walk-In', 'Instagram', 'Referral', 'Website', 'Phone Call', 'Other'].includes(updates.source)) {
+      allowedUpdates.source = updates.source;
+    }
+    if (updates.status !== undefined && ['new', 'contacted', 'trial', 'converted', 'lost'].includes(updates.status)) {
+      allowedUpdates.status = updates.status;
+    }
+    if (updates.notes !== undefined) allowedUpdates.notes = String(updates.notes || '').trim().slice(0, 600);
+    if (updates.assignedTo !== undefined) allowedUpdates.assignedTo = String(updates.assignedTo || '').trim().slice(0, 100);
+    if (updates.convertedMemberId !== undefined) {
+      allowedUpdates.convertedMemberId = updates.convertedMemberId ? String(updates.convertedMemberId).slice(0, 64) : null;
+    }
     if (updates.email !== undefined) {
       const cleanEmail = normalizeEmail(updates.email).slice(0, 120);
       if (cleanEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
-        Object.assign(lead, prevSnapshot);
         throw new Error('Please enter a valid email address or leave email blank.');
       }
-      lead.email = cleanEmail;
+      allowedUpdates.email = cleanEmail;
     }
-    lead.followUpDate = lead.followUpDate ? (this.parseDateYMD(lead.followUpDate) || '') : '';
-    lead.trialDate = lead.trialDate ? (this.parseDateYMD(lead.trialDate) || '') : '';
+    if (updates.followUpDate !== undefined) {
+      allowedUpdates.followUpDate = updates.followUpDate ? (this.parseDateYMD(updates.followUpDate) || '') : '';
+    }
+    if (updates.trialDate !== undefined) {
+      allowedUpdates.trialDate = updates.trialDate ? (this.parseDateYMD(updates.trialDate) || '') : '';
+    }
+    Object.assign(lead, allowedUpdates);
     try {
       await this._fsSet('leads', lead.leadId, lead, true, true);
     } catch (err) {
@@ -4243,9 +4313,9 @@ class StoreService {
     const entry = {
       logId: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       gymId,
-      actorName: this.data.currentUser?.fullName || 'System',
-      action,
-      details,
+      actorName: String(this.data.currentUser?.fullName || 'System').slice(0, 100) || 'System',
+      action: String(action || 'EVENT').slice(0, 60) || 'EVENT',
+      details: String(details || '').slice(0, 600),
       timestamp: new Date().toLocaleString()
     };
     this.data.auditLogs.unshift(entry);

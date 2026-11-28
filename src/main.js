@@ -16,7 +16,7 @@ import { renderLogin, initLoginEvents } from './views/loginView.js';
 import { renderCommunications, initCommunicationsEvents, syncCommunicationsLive } from './views/communicationsView.js';
 import { renderSettings, initSettingsEvents } from './views/settingsView.js';
 import { renderLeads, initLeadsEvents } from './views/leadsView.js';
-import { escapeHtml } from './utils/media.js';
+import { escapeHtml, sanitizeHexColor } from './utils/media.js';
 import { initTheme, toggleTheme, applyTheme } from './utils/theme.js';
 
 // ─── Reusable Confirmation Modal Helper ─────────────────────────────────
@@ -150,17 +150,17 @@ function renderUpgradeCard(featureName, gym) {
         <span class="material-symbols-outlined text-sm">lock</span>
         Feature Locked
       </div>
-      <h2 class="text-2xl font-extrabold text-white mb-2">${info.featureLabel}</h2>
+      <h2 class="text-2xl font-extrabold text-white mb-2">${escapeHtml(info.featureLabel)}</h2>
       <p class="text-sm text-slate-400 max-w-md mb-6">
-        This feature is available from the <strong class="text-white">${info.requiredTier}</strong> plan 
-        (${info.requiredTierPrice}). Your current plan is <strong class="text-white">${info.currentTier}</strong> 
-        (${info.currentTierPrice}).
+        This feature is available from the <strong class="text-white">${escapeHtml(info.requiredTier)}</strong> plan 
+        (${escapeHtml(info.requiredTierPrice)}). Your current plan is <strong class="text-white">${escapeHtml(info.currentTier)}</strong> 
+        (${escapeHtml(info.currentTierPrice)}).
       </p>
       <div class="flex flex-col sm:flex-row gap-3">
-        <a href="mailto:sales@fitpulse.app?subject=Upgrade Request: ${info.featureLabel}" 
+        <a href="mailto:sales@fitpulse.app?subject=${encodeURIComponent(`Upgrade Request: ${info.featureLabel}`)}" 
           class="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2">
           <span class="material-symbols-outlined text-base">upgrade</span>
-          Upgrade to ${info.requiredTier}
+          Upgrade to ${escapeHtml(info.requiredTier)}
         </a>
         <a href="#/dashboard" class="px-5 py-3 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 transition-colors">
           Return to Dashboard
@@ -210,8 +210,8 @@ function renderRoleRestricted(userRole, requiredRole) {
       <span class="material-symbols-outlined text-rose-400 text-5xl mb-3">shield_lock</span>
       <h2 class="text-xl font-bold text-white mb-2">Access Restricted</h2>
       <p class="text-xs text-slate-400 max-w-md mb-4">
-        You are signed in as <strong class="text-white">${roleLabels[userRole] || userRole}</strong>. 
-        This section requires <strong class="text-white">${roleLabels[requiredRole] || requiredRole}</strong> access or higher.
+        You are signed in as <strong class="text-white">${escapeHtml(roleLabels[userRole] || userRole)}</strong>. 
+        This section requires <strong class="text-white">${escapeHtml(roleLabels[requiredRole] || requiredRole)}</strong> access or higher.
       </p>
       <a href="#/dashboard" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
         Return to Dashboard
@@ -396,7 +396,7 @@ function updateNotifications() {
         </div>
         <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(a.desc)}</div>
       </div>
-      <a href="${a.link}" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${a.badgeBg} hover:brightness-110 shrink-0">
+      <a href="${escapeHtml(a.link)}" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${a.badgeBg} hover:brightness-110 shrink-0">
         ${escapeHtml(a.action)}
       </a>
     </div>
@@ -447,8 +447,8 @@ function applyBranding() {
   const branding = gym.branding || {};
   const sub = gym.subscriptionTier;
   const isWhiteLabelEffective = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
-  const primary = isWhiteLabelEffective ? (branding.primaryColor || '#10b981') : '#10b981';
-  const secondary = isWhiteLabelEffective ? (branding.secondaryColor || '#06b6d4') : '#06b6d4';
+  const primary = sanitizeHexColor(isWhiteLabelEffective ? branding.primaryColor : '#10b981', '#10b981');
+  const secondary = sanitizeHexColor(isWhiteLabelEffective ? branding.secondaryColor : '#06b6d4', '#06b6d4');
 
   document.documentElement.style.setProperty('--primary-accent', primary);
   document.documentElement.style.setProperty('--primary-accent-rgb', hexToRgbTuple(primary));
@@ -472,7 +472,8 @@ function applyBranding() {
     logoIcon.style.backgroundColor = primary;
     const initials = (gym.gymName || 'FP').substring(0, 2).toUpperCase();
     if (isWhiteLabelEffective && branding.logoUrl) {
-      logoIcon.innerHTML = `<img src="${escapeHtml(branding.logoUrl)}" class="w-full h-full object-cover rounded-lg" alt="${escapeHtml(initials)}" onerror="this.remove();" />`;
+      logoIcon.innerHTML = `<img src="${escapeHtml(branding.logoUrl)}" class="w-full h-full object-cover rounded-lg" alt="${escapeHtml(initials)}" />`;
+      logoIcon.querySelector('img')?.addEventListener('error', (ev) => ev.currentTarget.remove());
       logoIcon.classList.add('overflow-hidden');
     } else {
       logoIcon.textContent = initials;
@@ -672,6 +673,11 @@ function handleNavigation() {
   updateShellVisibility(false, cleanRoute);
 
   const currentUser = auth.getCurrentUser();
+  const forcePwdModal = document.getElementById('modal-force-password-change');
+  if (forcePwdModal) {
+    const mustChange = Boolean(isLiveFirebaseConfigured() && auth.isAuthenticated() && currentUser?.mustChangePassword);
+    forcePwdModal.classList.toggle('hidden', !mustChange);
+  }
   const userRole = currentUser.role || 'guest';
 
   // ── Super Admin with empty live database -> jump straight to Developer Console ──
@@ -759,10 +765,67 @@ function updateNavHighlight(activeRoute) {
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
   document.addEventListener('click', (e) => {
+    const printBtn = e.target.closest?.('[data-action="print"]');
+    if (printBtn) {
+      window.print();
+      return;
+    }
+    const navCard = e.target.closest?.('[data-nav-hash]');
+    if (navCard && !e.target.closest?.('a, button')) {
+      const targetHash = navCard.getAttribute('data-nav-hash');
+      if (targetHash && targetHash.startsWith('#/')) {
+        window.location.hash = targetHash;
+      }
+      return;
+    }
     const toggleBtn = e.target.closest?.('.btn-theme-toggle');
     if (!toggleBtn) return;
     const mode = toggleTheme();
     showToast(`Switched to ${mode === 'light' ? 'Light' : 'Dark'} theme`, 'info', 1800);
+  });
+  document.addEventListener('submit', (e) => {
+    if (e.target?.matches?.('[data-prevent-submit="true"]')) {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener('error', (e) => {
+    if (e.target?.matches?.('img[data-hide-on-error="true"]')) {
+      e.target.style.display = 'none';
+    }
+  }, true);
+
+  document.getElementById('btn-force-pwd-logout')?.addEventListener('click', async () => {
+    document.getElementById('modal-force-password-change')?.classList.add('hidden');
+    await auth.logout();
+    window.location.hash = '#/login';
+  });
+
+  document.getElementById('form-force-password-change')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const curPwd = document.getElementById('force-pwd-current')?.value || '';
+    const newPwd = document.getElementById('force-pwd-new')?.value || '';
+    const confPwd = document.getElementById('force-pwd-confirm')?.value || '';
+    const submitBtn = document.getElementById('btn-force-pwd-submit');
+    if (newPwd.length < 8) {
+      showToast('New password must be at least 8 characters long.', 'warning');
+      return;
+    }
+    if (newPwd !== confPwd) {
+      showToast('Passwords do not match.', 'warning');
+      return;
+    }
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Updating...'; }
+    try {
+      await auth.changeOwnPassword({ currentPassword: curPwd, newPassword: newPwd });
+      document.getElementById('modal-force-password-change')?.classList.add('hidden');
+      e.currentTarget?.reset?.();
+      showToast('Personal password saved! Your account is now secured.', 'success', 4000);
+      handleNavigation();
+    } catch (err) {
+      showToast(err.message || 'Could not update password.', 'error');
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Save Password & Continue'; }
+    }
   });
 
   const btnToggle = document.getElementById('btn-toggle-mobile-sidebar');

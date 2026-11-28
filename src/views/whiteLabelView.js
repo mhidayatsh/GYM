@@ -2,7 +2,7 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
-import { escapeHtml, compressImageFileToDataUrl, isValidImageReference } from '../utils/media.js';
+import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, sanitizeHexColor } from '../utils/media.js';
 
 export function renderWhiteLabel() {
   const gym = store.getActiveGym();
@@ -12,7 +12,7 @@ export function renderWhiteLabel() {
   const sampleNotice = store.getAnnouncements()[0] || null;
   const gymInitials = (gym.gymName || 'FP').substring(0, 2).toUpperCase();
   const canTogglePlanHere = !isLiveFirebaseConfigured() || auth.isSuperAdmin();
-  const primary = branding.primaryColor || '#10b981';
+  const primary = sanitizeHexColor(branding.primaryColor, '#10b981');
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">

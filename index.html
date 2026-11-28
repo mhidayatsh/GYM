@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="description" content="FitPulse — Professional Multi-Gym SaaS Platform with White-Label Branding, Member Portal, POS Billing & Check-In Terminal" />
   <meta name="theme-color" content="#0b1326" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -14,39 +16,8 @@
   <title>FitPulse — Multi-Gym SaaS & Member Portal</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310b981'><path d='M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43 1.43 1.43 2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z'/></svg>" />
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: '#10b981',
-            obsidian: '#0b1326',
-            slateDark: '#0f172a',
-            surfaceHigh: '#171f33'
-          },
-          animation: {
-            fadeIn: 'fadeIn 0.3s ease-out',
-            scaleUp: 'scaleUp 0.2s ease-out'
-          }
-        }
-      }
-    };
-  </script>
   <link rel="stylesheet" href="/src/styles/main.css" />
-  <script>
-    (function() {
-      try {
-        var t = localStorage.getItem('fitpulse_theme');
-        if (t === 'light') {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.classList.add('light');
-        }
-      } catch (e) {}
-    })();
-  </script>
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -300,6 +271,43 @@
           Confirm
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Forced First-Login Password Change Modal -->
+  <div id="modal-force-password-change" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 bg-slate-950/90 backdrop-blur-md">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 text-xs">
+      <div class="flex items-start gap-3 pb-3 border-b border-white/5">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-xl">shield_lock</span>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-white">Set Your Personal Password</h3>
+          <p class="text-[11px] text-slate-400 mt-0.5">Your account was provisioned with a temporary desk password. Set your private password (&ge; 8 characters) to secure your account.</p>
+        </div>
+      </div>
+      <form id="form-force-password-change" class="space-y-3">
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Current Temporary Password</label>
+          <input type="password" id="force-pwd-current" required autocomplete="current-password" placeholder="Enter temporary password" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">New Private Password (min 8 chars)</label>
+          <input type="password" id="force-pwd-new" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Confirm New Password</label>
+          <input type="password" id="force-pwd-confirm" required minlength="8" autocomplete="new-password" placeholder="Re-enter new password" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex items-center gap-2 pt-2">
+          <button type="button" id="btn-force-pwd-logout" class="px-4 py-2.5 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10">
+            Sign Out
+          </button>
+          <button type="submit" id="btn-force-pwd-submit" class="flex-1 py-2.5 px-4 rounded-xl font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20">
+            Save Password &amp; Continue
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
