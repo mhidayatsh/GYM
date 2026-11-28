@@ -88,13 +88,14 @@ export function renderMembers() {
         <!-- Mobile Card List -->
         <div id="member-dir-mobile-cards" class="md:hidden divide-y divide-white/5">
           ${members.map(m => {
+            const upcomingCount = Array.isArray(m.upcomingSubscriptions) ? m.upcomingSubscriptions.length : 0;
             const subStatus = m.currentSubscription ? m.currentSubscription.status : 'no_plan';
             const badgeHtml = !m.currentSubscription
               ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>'
               : m.currentSubscription.status === 'frozen'
                 ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>'
-                : m.currentSubscription.status === 'expired'
-                  ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">EXPIRED 🔴</span>'
+                : (m.currentSubscription.status === 'expired' || m.currentSubscription.status === 'cancelled')
+                  ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED 🔴'}</span>`
                   : m.currentSubscription.status === 'expiring_soon'
                     ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">${m.currentSubscription.daysRemaining}d LEFT ⚠️</span>`
                     : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">ACTIVE 🟢</span>';
@@ -114,7 +115,7 @@ export function renderMembers() {
               </div>
 
               <div class="flex items-center justify-between gap-2 text-xs bg-slate-950/60 px-3 py-2 rounded-xl border border-white/5">
-                <span class="font-semibold text-slate-200 truncate">${m.currentSubscription ? escapeHtml(m.currentSubscription.planName) : 'No Active Plan'}</span>
+                <span class="font-semibold text-slate-200 truncate">${m.currentSubscription ? escapeHtml(m.currentSubscription.planName) : 'No Active Plan'}${upcomingCount > 0 ? ` <span class="text-[10px] font-bold text-cyan-400">+${upcomingCount} queued</span>` : ''}</span>
                 ${isReceptionist ? '' : `
                   <span class="font-mono font-bold shrink-0 ${m.totalOutstandingBalance > 0 ? 'text-amber-400' : 'text-slate-400'}">
                     ${m.totalOutstandingBalance > 0 ? `Dues: ₹${(m.totalOutstandingBalance / 100).toLocaleString('en-IN')}` : '₹0 due'}
@@ -176,14 +177,15 @@ export function renderMembers() {
                   <td class="py-3.5 px-4 text-xs text-slate-300 font-mono whitespace-nowrap">${escapeHtml(m.phone)}</td>
                   <td class="py-3.5 px-4 text-xs font-semibold text-white">
                     ${m.currentSubscription ? escapeHtml(m.currentSubscription.planName) : 'No Active Plan'}
+                    ${Array.isArray(m.upcomingSubscriptions) && m.upcomingSubscriptions.length > 0 ? `<div class="text-[10px] font-bold text-cyan-400 mt-0.5">+${m.upcomingSubscriptions.length} queued next</div>` : ''}
                   </td>
                   <td class="py-3.5 px-4">
                     ${!m.currentSubscription ? `
                       <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>
                     ` : m.currentSubscription.status === 'frozen' ? `
                       <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>
-                    ` : m.currentSubscription.status === 'expired' ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">EXPIRED 🔴</span>
+                    ` : (m.currentSubscription.status === 'expired' || m.currentSubscription.status === 'cancelled') ? `
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED 🔴'}</span>
                     ` : m.currentSubscription.status === 'expiring_soon' ? `
                       <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">
                         ${m.currentSubscription.daysRemaining}d LEFT ⚠️
@@ -293,12 +295,23 @@ export function renderMembers() {
                     ❄ Freeze Plan
                   </button>
                 </div>
-                <button type="button" id="btn-resume-membership" class="hidden px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
-                  ▶ Resume Membership
-                </button>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button type="button" id="btn-resume-membership" class="hidden px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
+                    ▶ Resume Membership
+                  </button>
+                  <button type="button" id="btn-profile-cancel-current" class="hidden px-3 py-1.5 rounded-lg font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 whitespace-nowrap">
+                    Stop / Cancel Plan
+                  </button>
+                </div>
               </div>
             ` : ''}
           </div>
+
+          <!-- Queued / Upcoming Subscriptions -->
+          <div id="profile-upcoming-subs-wrap" class="hidden p-3.5 sm:p-4 rounded-2xl bg-slate-950/80 border border-cyan-500/25 mb-5 space-y-2.5 text-xs"></div>
+
+          <!-- Past & Cancelled Subscriptions History -->
+          <div id="profile-history-subs-wrap" class="hidden p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-white/5 mb-5 space-y-2 text-xs"></div>
 
           <!-- Coach Routine & Body Metrics (BMI) Tracker -->
           <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-white/10 mb-5 space-y-3 text-xs">
@@ -682,6 +695,67 @@ export function renderMembers() {
           </div>
         </div>
       </div>
+
+      <!-- Cancel Subscription & Refund Modal -->
+      <div id="modal-member-sub-cancel" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/30 rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4 text-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-white/5">
+            <div>
+              <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <span class="material-symbols-outlined text-rose-400">cancel</span>
+                <span>Cancel Plan &amp; Refund</span>
+              </h3>
+              <p class="text-[11px] text-slate-400" id="cancel-sub-title">—</p>
+            </div>
+            <button type="button" id="btn-close-sub-cancel" class="text-slate-400 hover:text-white p-1">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950 border border-white/10 space-y-1">
+            <div class="font-semibold text-white" id="cancel-sub-dates">—</div>
+            <div class="text-[11px] text-slate-400" id="cancel-sub-linked-pay">No linked payment found</div>
+          </div>
+
+          <form id="form-member-sub-cancel" class="space-y-3">
+            <input type="hidden" id="cancel-sub-member-id" />
+            <input type="hidden" id="cancel-sub-id" />
+            <input type="hidden" id="cancel-sub-is-upcoming" value="1" />
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Refund Amount (₹)</label>
+                <input type="number" id="cancel-sub-refund-amt" min="0" step="1" value="0" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono font-bold focus:outline-none focus:border-rose-400" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Refund Mode</label>
+                <select id="cancel-sub-refund-mode" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-rose-400">
+                  <option value="UPI">UPI</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Refund UTR / Reference <span class="text-slate-500 font-normal">(if refunding &gt; ₹0)</span></label>
+              <input type="text" id="cancel-sub-refund-ref" maxlength="100" placeholder="e.g. UPI-REF-920184" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-rose-400" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Cancellation Reason</label>
+              <input type="text" id="cancel-sub-reason" maxlength="250" required value="Cancelled as requested by member" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-rose-400" />
+            </div>
+            <label id="cancel-sub-restore-wrap" class="hidden p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-start gap-2 cursor-pointer text-emerald-200">
+              <input type="checkbox" id="cb-cancel-sub-restore" checked class="mt-0.5 rounded border-emerald-400/50 bg-slate-950 text-emerald-500" />
+              <span id="cancel-sub-restore-label">Restore previous unexpired plan from history</span>
+            </label>
+            <div class="flex items-center gap-2 pt-2">
+              <button type="button" id="btn-cancel-sub-cancel" class="px-4 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-white/10">Keep Plan</button>
+              <button type="submit" id="btn-submit-sub-cancel" class="flex-1 py-2.5 px-4 rounded-xl font-extrabold bg-rose-500 hover:bg-rose-400 text-white shadow">Confirm Cancel &amp; Notify Member</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -730,11 +804,8 @@ export function initMembersEvents() {
   modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
   profileModal?.addEventListener('click', (e) => { if (e.target === profileModal) closeProfile(); });
 
-  // ─── View Member Profile Modal Trigger ──────────────────────────
-  document.querySelectorAll('.btn-view-member-profile').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-id');
-      const member = store.getMembers().find(m => m.memberId === id);
+  // ─── View Member Profile Modal Helper & Triggers ───────────────
+  const openProfileForMember = (member, { focusSubs = false } = {}) => {
       if (!member) return;
 
       const photo = document.getElementById('profile-modal-photo');
@@ -821,15 +892,84 @@ export function initMembersEvents() {
       const resumeBtn = document.getElementById('btn-resume-membership');
       if (freezeBtn) freezeBtn.dataset.memberId = member.memberId;
       if (resumeBtn) resumeBtn.dataset.memberId = member.memberId;
+      const btnCancelCurrent = document.getElementById('btn-profile-cancel-current');
+      if (btnCancelCurrent) {
+        btnCancelCurrent.dataset.memberId = member.memberId;
+        btnCancelCurrent.dataset.subId = sub?.subscriptionId || '';
+        btnCancelCurrent.classList.toggle('hidden', !(sub && sub.status !== 'cancelled'));
+      }
       if (sub && sub.status === 'frozen') {
         freezeInputs?.classList.add('hidden');
         resumeBtn?.classList.remove('hidden');
-      } else if (sub && sub.status !== 'expired') {
+      } else if (sub && sub.status !== 'expired' && sub.status !== 'cancelled') {
         freezeInputs?.classList.remove('hidden');
         resumeBtn?.classList.add('hidden');
       } else {
         freezeInputs?.classList.add('hidden');
         resumeBtn?.classList.add('hidden');
+      }
+
+      // Upcoming / Queued Subscriptions Manager
+      const upcomingWrap = document.getElementById('profile-upcoming-subs-wrap');
+      const upcomingList = Array.isArray(member.upcomingSubscriptions) ? member.upcomingSubscriptions : [];
+      if (upcomingWrap) {
+        upcomingWrap.classList.toggle('hidden', upcomingList.length === 0);
+        if (upcomingList.length > 0) {
+          upcomingWrap.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-black uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">event_upcoming</span>
+                <span>Scheduled / Queued Next Plans (${upcomingList.length})</span>
+              </span>
+              <span class="text-[10px] text-slate-400">Auto-activates sequentially</span>
+            </div>
+            <div class="space-y-2">
+              ${upcomingList.map(u => `
+                <div class="p-2.5 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                  <div class="min-w-0">
+                    <div class="font-bold text-white">${escapeHtml(u.planName)} <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono ml-1">SCHEDULED</span></div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(u.startDate)} → ${escapeHtml(u.endDate)} • Fee ₹${Math.round((u.fee || 0) / 100).toLocaleString('en-IN')}${u.promoCode ? ` (${escapeHtml(u.promoCode)})` : ''}</div>
+                  </div>
+                  ${auth.isOwner() ? `
+                    <button type="button" class="btn-profile-cancel-sub px-3 py-1.5 rounded-lg font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 shrink-0"
+                      data-member-id="${escapeHtml(member.memberId)}"
+                      data-sub-id="${escapeHtml(u.subscriptionId)}"
+                      data-upcoming="1">
+                      Cancel &amp; Refund
+                    </button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          upcomingWrap.innerHTML = '';
+        }
+      }
+
+      // Past / Cancelled History
+      const historyWrap = document.getElementById('profile-history-subs-wrap');
+      const historyList = Array.isArray(member.subscriptionHistory) ? member.subscriptionHistory.slice(0, 5) : [];
+      if (historyWrap) {
+        historyWrap.classList.toggle('hidden', historyList.length === 0);
+        if (historyList.length > 0) {
+          historyWrap.innerHTML = `
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Subscription History</div>
+            <div class="space-y-1.5">
+              ${historyList.map(h => `
+                <div class="p-2 rounded-lg bg-slate-900 border border-white/5 flex items-center justify-between gap-2 text-[11px]">
+                  <div class="min-w-0 truncate">
+                    <span class="font-semibold text-slate-200">${escapeHtml(h.planName || 'Plan')}</span>
+                    <span class="text-slate-500 ml-1">${escapeHtml(h.startDate)} → ${escapeHtml(h.endDate)}</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${h.status === 'cancelled' ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-800 text-slate-400'}">${escapeHtml(h.status || 'past')}</span>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          historyWrap.innerHTML = '';
+        }
       }
 
       // Coach & Body Metrics / BMI assessments
@@ -896,8 +1036,8 @@ export function initMembersEvents() {
         } else {
           payList.innerHTML = payments.map(p => `
             <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 border border-white/5">
-              <span class="font-mono text-xs font-bold ${p.status === 'void' ? 'text-rose-400 line-through' : 'text-white'}">₹${(p.amount / 100).toLocaleString('en-IN')}</span>
-              <span class="text-slate-400 text-[11px]">${escapeHtml(p.method)}${p.status === 'void' ? ' (Void)' : ''}</span>
+              <span class="font-mono text-xs font-bold ${p.status === 'void' || p.status === 'refunded' ? 'text-rose-400 line-through' : 'text-white'}">₹${(p.amount / 100).toLocaleString('en-IN')}</span>
+              <span class="text-slate-400 text-[11px]">${escapeHtml(p.method)}${p.status === 'void' ? ' (Void)' : p.status === 'refunded' ? ' (Refunded)' : p.status === 'partially_refunded' ? ` (-₹${Math.round((p.refundedAmount || 0) / 100)})` : ''}</span>
               <span class="text-[10px] text-emerald-400 font-mono">${escapeHtml(p.receiptNo)}</span>
             </div>
           `).join('');
@@ -946,8 +1086,30 @@ export function initMembersEvents() {
       if (btnCopyInfo) btnCopyInfo.dataset.memberId = member.memberId;
 
       profileModal?.classList.remove('hidden');
+      if (focusSubs && upcomingWrap && !upcomingWrap.classList.contains('hidden')) {
+        upcomingWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+  };
+
+  document.querySelectorAll('.btn-view-member-profile').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      const member = store.getMembers().find(m => m.memberId === id);
+      openProfileForMember(member);
     });
   });
+
+  // Auto-open Member Profile when deep-linked (?member=...&manageSubs=1)
+  const memHashQuery = window.location.hash.split('?')[1];
+  if (memHashQuery) {
+    const params = new URLSearchParams(memHashQuery);
+    const reqMemId = params.get('member');
+    const manageSubs = params.get('manageSubs') === '1';
+    if (reqMemId) {
+      const matched = store.getMembers().find(m => m.memberId === reqMemId);
+      if (matched) openProfileForMember(matched, { focusSubs: manageSubs });
+    }
+  }
 
   // Credentials Share Modal & Existing Member Portal Login Actions
   const credModal = document.getElementById('modal-member-credentials');
@@ -1199,6 +1361,106 @@ export function initMembersEvents() {
     } catch (err) {
       showToast(err.message, 'error');
       btn.disabled = false;
+    }
+  });
+
+  // Cancel / Refund Subscription Modal Wiring (Upcoming or Current)
+  const cancelSubModal = document.getElementById('modal-member-sub-cancel');
+  const closeCancelSubModal = () => cancelSubModal?.classList.add('hidden');
+  document.getElementById('btn-close-sub-cancel')?.addEventListener('click', closeCancelSubModal);
+  document.getElementById('btn-cancel-sub-cancel')?.addEventListener('click', closeCancelSubModal);
+  cancelSubModal?.addEventListener('click', (e) => { if (e.target === cancelSubModal) closeCancelSubModal(); });
+
+  const openCancelSubModal = (memberId, subId, isUpcoming) => {
+    const m = store.getMembers().find(x => x.memberId === memberId);
+    if (!m) return;
+    const sub = isUpcoming
+      ? (m.upcomingSubscriptions || []).find(u => u.subscriptionId === subId)
+      : m.currentSubscription;
+    if (!sub) return;
+
+    const linkedPay = store.getPayments(m.memberId, null, { includeVoided: true })
+      .find(p => p.subscriptionId === sub.subscriptionId && p.status !== 'void' && p.status !== 'refunded');
+    const netPaidRupees = linkedPay ? Math.round(store.getNetCollectedAmount(linkedPay) / 100) : 0;
+
+    document.getElementById('cancel-sub-member-id').value = m.memberId;
+    document.getElementById('cancel-sub-id').value = sub.subscriptionId;
+    document.getElementById('cancel-sub-is-upcoming').value = isUpcoming ? '1' : '0';
+    document.getElementById('cancel-sub-title').textContent = `${m.fullName} — ${sub.planName} (${isUpcoming ? 'Scheduled Plan' : 'Current Active Plan'})`;
+    document.getElementById('cancel-sub-dates').textContent = `Validity Window: ${sub.startDate} → ${sub.endDate} • Plan Value: ₹${Math.round((sub.fee || 0) / 100).toLocaleString('en-IN')}`;
+    document.getElementById('cancel-sub-linked-pay').textContent = linkedPay
+      ? `Linked Receipt ${linkedPay.receiptNo}: Collected ₹${netPaidRupees.toLocaleString('en-IN')} (${linkedPay.method})`
+      : 'No monetary receipt collected for this plan (unpaid dues will be reversed).';
+
+    const refAmtEl = document.getElementById('cancel-sub-refund-amt');
+    if (refAmtEl) {
+      refAmtEl.value = String(netPaidRupees);
+      refAmtEl.max = String(netPaidRupees);
+    }
+    const modeEl = document.getElementById('cancel-sub-refund-mode');
+    if (modeEl && linkedPay) {
+      modeEl.value = ['UPI', 'Cash', 'Card', 'Bank Transfer'].includes(linkedPay.method) ? linkedPay.method : 'UPI';
+    }
+
+    const todayStr = store._getLocalTodayYMD();
+    const priorValid = !isUpcoming
+      ? (m.subscriptionHistory || []).find(h => h && h.status !== 'cancelled' && h.endDate && h.endDate >= todayStr)
+      : null;
+    const restoreWrap = document.getElementById('cancel-sub-restore-wrap');
+    const restoreLbl = document.getElementById('cancel-sub-restore-label');
+    if (restoreWrap && restoreLbl) {
+      restoreWrap.classList.toggle('hidden', !priorValid);
+      if (priorValid) {
+        restoreLbl.textContent = `Restore prior plan (${priorValid.planName} valid till ${priorValid.endDate})`;
+      }
+    }
+    cancelSubModal?.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-profile-cancel-current')?.addEventListener('click', (e) => {
+    const mId = e.currentTarget.dataset.memberId;
+    const sId = e.currentTarget.dataset.subId;
+    if (mId && sId) openCancelSubModal(mId, sId, false);
+  });
+
+  document.getElementById('profile-upcoming-subs-wrap')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-profile-cancel-sub');
+    if (!btn) return;
+    openCancelSubModal(btn.dataset.memberId, btn.dataset.subId, true);
+  });
+
+  document.getElementById('form-member-sub-cancel')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const memberId = document.getElementById('cancel-sub-member-id')?.value;
+    const subscriptionId = document.getElementById('cancel-sub-id')?.value;
+    const isUpcoming = document.getElementById('cancel-sub-is-upcoming')?.value === '1';
+    const refundRupees = Math.max(0, parseFloat(document.getElementById('cancel-sub-refund-amt')?.value || '0') || 0);
+    const refundMethod = document.getElementById('cancel-sub-refund-mode')?.value || 'UPI';
+    const refundReference = document.getElementById('cancel-sub-refund-ref')?.value?.trim() || '';
+    const reason = document.getElementById('cancel-sub-reason')?.value?.trim() || 'Cancelled by Gym Owner';
+    const restorePrevious = Boolean(document.getElementById('cb-cancel-sub-restore')?.checked);
+    const submitBtn = document.getElementById('btn-submit-sub-cancel');
+    if (!memberId || !subscriptionId) return;
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await store.cancelOrRefundSubscription({
+        memberId,
+        subscriptionId,
+        isUpcoming,
+        restorePrevious,
+        refundAmountPaise: Math.round(refundRupees * 100),
+        refundMethod,
+        refundReference,
+        reason
+      });
+      closeCancelSubModal();
+      closeProfile();
+      showToast(`Plan cancelled${refundRupees > 0 ? ` & ₹${refundRupees.toLocaleString('en-IN')} refunded` : ''} — confirmation sent to member chat!`, 'success', 4500);
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not cancel plan.', 'error');
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 

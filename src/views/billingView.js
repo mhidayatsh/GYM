@@ -154,11 +154,30 @@ export function renderBilling() {
               <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Plan to Renew / Assign</label>
               <select id="billing-plan-select" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-semibold">
                 ${plans.map((p) => `
-                  <option value="${escapeHtml(p.planId)}" data-price="${p.price}" ${matchedPlan && p.planId === matchedPlan.planId ? 'selected' : ''}>
+                  <option value="${escapeHtml(p.planId)}" data-price="${p.price}" data-val="${p.durationValue}" data-unit="${escapeHtml(p.durationUnit || 'months')}" ${matchedPlan && p.planId === matchedPlan.planId ? 'selected' : ''}>
                     ${escapeHtml(p.name)} — ₹${(p.price / 100).toLocaleString('en-IN')} (${p.durationValue} ${escapeHtml(p.durationUnit)})
                   </option>
                 `).join('')}
               </select>
+            </div>
+          </div>
+
+          <!-- Early Renewal / Queue Guardrail -->
+          <div id="pos-early-renewal-wrap" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 text-xs">
+            <div class="flex items-start gap-2 text-amber-300">
+              <span class="material-symbols-outlined text-base shrink-0 mt-0.5">event_upcoming</span>
+              <div class="min-w-0">
+                <div class="font-bold text-amber-200">Active Plan Notice — Avoid Double Overlap</div>
+                <div id="pos-early-sub-desc" class="text-[11px] text-amber-200/85 mt-0.5"></div>
+              </div>
+            </div>
+            <div>
+              <label for="pos-activation-mode" class="block text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">How should this new plan apply?</label>
+              <select id="pos-activation-mode" class="w-full px-3 py-2 bg-slate-950 border border-amber-500/30 rounded-lg text-xs text-white font-semibold focus:outline-none focus:border-emerald-500">
+                <option value="queue">Queue After Current Plan Ends (Recommended — Zero Days Lost)</option>
+                <option value="immediate">Switch / Upgrade Immediately Starting Today</option>
+              </select>
+              <div id="pos-activation-preview" class="text-[11px] text-emerald-300 font-semibold mt-1.5"></div>
             </div>
           </div>
 
@@ -452,14 +471,20 @@ export function renderBilling() {
           <div class="md:hidden space-y-2.5">
             ${payments.slice(0, 15).map(p => {
               const isVoid = p.status === 'void';
+              const isRefunded = p.status === 'refunded';
+              const isPartial = p.status === 'partially_refunded';
+              const refundedPaise = Math.max(0, Number(p.refundedAmount || 0));
+              const refundablePaise = Math.max(0, Number(p.amount || 0) - refundedPaise);
               return `
-              <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-2 text-xs ${isVoid ? 'opacity-65' : ''}">
+              <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-2 text-xs ${isVoid || isRefunded ? 'opacity-70' : ''}">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-bold text-white truncate">${escapeHtml(p.memberName)} <span class="text-slate-500 font-mono font-normal">(${escapeHtml(p.memberId)})</span></div>
-                    <div class="font-mono font-bold mt-0.5 ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'}">
+                    <div class="font-mono font-bold mt-0.5 ${isVoid ? 'text-rose-400 line-through' : isRefunded ? 'text-cyan-400 line-through' : 'text-emerald-400'}">
                       ${escapeHtml(p.receiptNo)}
                       ${isVoid ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-400 no-underline inline-block">VOID</span>` : ''}
+                      ${isRefunded ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/20 text-cyan-300 no-underline inline-block">REFUNDED</span>` : ''}
+                      ${isPartial ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-amber-500/20 text-amber-300 no-underline inline-block">REFUNDED ₹${Math.round(refundedPaise / 100).toLocaleString('en-IN')}</span>` : ''}
                     </div>
                   </div>
                   <div class="text-right shrink-0">
@@ -477,7 +502,10 @@ export function renderBilling() {
                     <button type="button" class="btn-pos-load-receipt px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold" data-id="${escapeHtml(p.paymentId)}">
                       Print Copy
                     </button>
-                    ${isOwner && !isVoid ? `
+                    ${isOwner && !isVoid && !isRefunded ? `
+                      <button type="button" class="btn-pos-refund-receipt px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 font-semibold" data-id="${escapeHtml(p.paymentId)}">
+                        Refund
+                      </button>
                       <button type="button" class="btn-pos-void-receipt px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-semibold" data-id="${escapeHtml(p.paymentId)}" data-rec="${escapeHtml(p.receiptNo)}">
                         Void
                       </button>
@@ -504,11 +532,16 @@ export function renderBilling() {
               <tbody class="divide-y divide-white/5">
                 ${payments.slice(0, 15).map(p => {
                   const isVoid = p.status === 'void';
+                  const isRefunded = p.status === 'refunded';
+                  const isPartial = p.status === 'partially_refunded';
+                  const refundedPaise = Math.max(0, Number(p.refundedAmount || 0));
                   return `
-                  <tr class="hover:bg-slate-800/40 ${isVoid ? 'opacity-65' : ''}">
-                    <td class="py-2.5 px-3 font-mono font-bold ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'}">
+                  <tr class="hover:bg-slate-800/40 ${isVoid || isRefunded ? 'opacity-70' : ''}">
+                    <td class="py-2.5 px-3 font-mono font-bold ${isVoid ? 'text-rose-400 line-through' : isRefunded ? 'text-cyan-400 line-through' : 'text-emerald-400'}">
                       ${escapeHtml(p.receiptNo)}
                       ${isVoid ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-400 no-underline inline-block">VOID</span>` : ''}
+                      ${isRefunded ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/20 text-cyan-300 no-underline inline-block">REFUNDED</span>` : ''}
+                      ${isPartial ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-amber-500/20 text-amber-300 no-underline inline-block">REFUNDED ₹${Math.round(refundedPaise / 100).toLocaleString('en-IN')}</span>` : ''}
                     </td>
                     <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(p.memberName)} <span class="text-slate-500 font-mono">(${escapeHtml(p.memberId)})</span></td>
                     <td class="py-2.5 px-3 font-mono font-bold text-white">
@@ -526,7 +559,10 @@ export function renderBilling() {
                         <button type="button" class="btn-pos-load-receipt px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold" data-id="${escapeHtml(p.paymentId)}">
                           Print Copy
                         </button>
-                        ${isOwner && !isVoid ? `
+                        ${isOwner && !isVoid && !isRefunded ? `
+                          <button type="button" class="btn-pos-refund-receipt px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25 font-semibold" data-id="${escapeHtml(p.paymentId)}">
+                            Refund
+                          </button>
                           <button type="button" class="btn-pos-void-receipt px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-semibold" data-id="${escapeHtml(p.paymentId)}" data-rec="${escapeHtml(p.receiptNo)}">
                             Void
                           </button>
@@ -539,6 +575,59 @@ export function renderBilling() {
             </table>
           </div>
         `}
+      </div>
+    </div>
+
+    <!-- Refund Receipt Modal -->
+    <div id="modal-pos-refund" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4 text-xs">
+        <div class="flex items-center justify-between pb-3 border-b border-white/5">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-amber-400">currency_rupee</span>
+              <span>Process Receipt Refund</span>
+            </h3>
+            <p class="text-[11px] text-slate-400" id="pos-refund-subtitle">—</p>
+          </div>
+          <button type="button" id="btn-close-pos-refund" class="text-slate-400 hover:text-white p-1">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <form id="form-pos-refund" class="space-y-3">
+          <input type="hidden" id="pos-refund-payment-id" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Refund Amount (₹)</label>
+              <input type="number" id="pos-refund-amount" min="1" step="1" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono font-bold focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Refund Mode</label>
+              <select id="pos-refund-mode" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-400">
+                <option value="UPI">UPI</option>
+                <option value="Cash">Cash</option>
+                <option value="Card">Card</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Refund UTR / Reference</label>
+            <input type="text" id="pos-refund-ref" maxlength="100" placeholder="e.g. UPI-REF-920184" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">Refund Reason</label>
+            <input type="text" id="pos-refund-reason" maxlength="250" required value="Accidental / duplicate renewal refunded" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <label id="pos-refund-cancel-sub-wrap" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-start gap-2 cursor-pointer text-rose-200">
+            <input type="checkbox" id="cb-pos-refund-cancel-sub" class="mt-0.5 rounded border-rose-400/50 bg-slate-950 text-rose-500" />
+            <span id="pos-refund-cancel-sub-label">Also cancel linked membership subscription</span>
+          </label>
+          <div class="flex items-center gap-2 pt-2">
+            <button type="button" id="btn-cancel-pos-refund" class="px-4 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-white/10">Cancel</button>
+            <button type="submit" id="btn-submit-pos-refund" class="flex-1 py-2.5 px-4 rounded-xl font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950">Confirm &amp; Issue Refund</button>
+          </div>
+        </form>
       </div>
     </div>
   `;
@@ -697,6 +786,41 @@ export function initBillingEvents() {
     let discLabelText = 'Offer / Discount Applied';
     let title = 'Pending Dues Settlement';
     let blockSubmit = false;
+
+    const earlyWrap = document.getElementById('pos-early-renewal-wrap');
+    const earlyDesc = document.getElementById('pos-early-sub-desc');
+    const actModeSel = document.getElementById('pos-activation-mode');
+    const actPreview = document.getElementById('pos-activation-preview');
+    const todayStr = store._getLocalTodayYMD();
+    const curSub = member.currentSubscription;
+    const hasUnexpiredActive = Boolean(
+      txType === 'renew' &&
+      selectPlan?.options.length &&
+      curSub &&
+      curSub.endDate &&
+      curSub.status !== 'expired' &&
+      curSub.status !== 'cancelled' &&
+      curSub.endDate >= todayStr
+    );
+    if (earlyWrap) earlyWrap.classList.toggle('hidden', !hasUnexpiredActive);
+    if (hasUnexpiredActive && selectPlan?.selectedOptions[0]) {
+      const selOpt = selectPlan.selectedOptions[0];
+      const durVal = parseInt(selOpt.getAttribute('data-val') || '1', 10) || 1;
+      const durUnit = selOpt.getAttribute('data-unit') || 'months';
+      const queuedList = Array.isArray(member.upcomingSubscriptions) ? member.upcomingSubscriptions : [];
+      if (earlyDesc) {
+        earlyDesc.textContent = `${curSub.planName} is active till ${curSub.endDate} (${curSub.daysRemaining}d left)${queuedList.length > 0 ? ` + ${queuedList.length} already queued` : ''}.`;
+      }
+      const modeVal = actModeSel?.value || 'queue';
+      const latestAnchor = [curSub, ...queuedList].filter(s => s && s.endDate && s.endDate >= todayStr).reduce((m, s) => (s.endDate > m ? s.endDate : m), curSub.endDate);
+      const previewStart = modeVal === 'queue' ? store.calculateEndDate(latestAnchor, 0, 1) : todayStr;
+      const previewEnd = store.calculateEndDateByUnit(previewStart, durVal, durUnit);
+      if (actPreview) {
+        actPreview.textContent = modeVal === 'queue'
+          ? `New plan queued for: ${previewStart} → ${previewEnd}`
+          : `Current plan ends in history • New plan active today (${previewStart} → ${previewEnd})`;
+      }
+    }
 
     if (txType === 'renew' && selectPlan?.options.length) {
       planWrap?.classList.remove('hidden');
@@ -911,6 +1035,7 @@ export function initBillingEvents() {
 
   selectTxType?.addEventListener('change', syncPosSummary);
   selectPlan?.addEventListener('change', syncPosSummary);
+  document.getElementById('pos-activation-mode')?.addEventListener('change', syncPosSummary);
   document.getElementById('cb-include-prior-dues')?.addEventListener('change', syncPosSummary);
 
   const initQueryStr = window.location.hash.split('?')[1];
@@ -989,10 +1114,15 @@ export function initBillingEvents() {
       ? ` (after ₹${Math.round(discCheck.totalDiscPaise / 100).toLocaleString('en-IN')} discount${effectivePromo ? ` • ${effectivePromo}` : ''})`
       : '';
 
+    const activationMode = document.getElementById('pos-activation-mode')?.value || 'queue';
+    const activationSummary = (txType === 'renew' && planId && document.getElementById('pos-early-renewal-wrap')?.classList.contains('hidden') === false)
+      ? ` [${document.getElementById('pos-activation-preview')?.textContent || activationMode}]`
+      : '';
+
     if (window.showConfirmModal) {
       const confirmed = await window.showConfirmModal({
         title: 'Confirm Payment Collection',
-        message: `Collect ₹${amountRupees.toLocaleString('en-IN')} via ${selectedMode} from ${targetMember.fullName} (${targetMember.memberId}) for "${txPurposeLabel}"${discConfirmSuffix}?`,
+        message: `Collect ₹${amountRupees.toLocaleString('en-IN')} via ${selectedMode} from ${targetMember.fullName} (${targetMember.memberId}) for "${txPurposeLabel}"${discConfirmSuffix}?${activationSummary}`,
         confirmLabel: `Collect ₹${amountRupees.toLocaleString('en-IN')}`
       });
       if (!confirmed) return;
@@ -1004,6 +1134,7 @@ export function initBillingEvents() {
 
     try {
       let receipt;
+      let wasQueued = false;
       if (txType === 'renew' && planId) {
         const res = await store.renewSubscription({
           memberId,
@@ -1013,9 +1144,11 @@ export function initBillingEvents() {
           paidPaise: Math.round(amountRupees * 100),
           paymentMode: selectedMode,
           reference,
-          notes
+          notes,
+          activationMode
         });
         receipt = res.receipt;
+        wasQueued = Boolean(res.queued);
       } else {
         receipt = await store.recordPayment({
           memberId,
@@ -1029,9 +1162,10 @@ export function initBillingEvents() {
       playCashChime();
       showToast(
         receipt
-          ? `Payment Successful! Receipt: ${receipt.receiptNo} | ₹${(receipt.amount / 100).toLocaleString('en-IN')} via ${receipt.method}`
-          : 'Plan renewed successfully!',
-        'success'
+          ? `✅ ${wasQueued ? 'Plan Queued' : 'Payment Verified'}! Receipt ${receipt.receiptNo} (₹${(receipt.amount / 100).toLocaleString('en-IN')}) — confirmation sent to member chat.`
+          : `✅ ${wasQueued ? 'Plan queued' : 'Plan renewed'} & confirmation sent to member chat!`,
+        'success',
+        4500
       );
       window.fitpulseRefreshView?.();
     } catch (err) {
@@ -1094,5 +1228,75 @@ export function initBillingEvents() {
         btn.disabled = false;
       }
     });
+  });
+
+  // Refund Receipt Modal & Action
+  const refundModal = document.getElementById('modal-pos-refund');
+  const closeRefundModal = () => refundModal?.classList.add('hidden');
+  document.getElementById('btn-close-pos-refund')?.addEventListener('click', closeRefundModal);
+  document.getElementById('btn-cancel-pos-refund')?.addEventListener('click', closeRefundModal);
+  refundModal?.addEventListener('click', (e) => { if (e.target === refundModal) closeRefundModal(); });
+
+  document.querySelectorAll('.btn-pos-refund-receipt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = store.getPayments(null, null, { includeVoided: true }).find(item => item.paymentId === btn.dataset.id);
+      if (!p) return;
+      const maxRefundRupees = Math.max(1, Math.round(((p.amount || 0) - (p.refundedAmount || 0)) / 100));
+      document.getElementById('pos-refund-payment-id').value = p.paymentId;
+      document.getElementById('pos-refund-subtitle').textContent = `${p.receiptNo} • ${p.memberName} (Paid ₹${Math.round((p.amount || 0) / 100).toLocaleString('en-IN')})`;
+      const amtInput = document.getElementById('pos-refund-amount');
+      if (amtInput) {
+        amtInput.max = String(maxRefundRupees);
+        amtInput.value = String(maxRefundRupees);
+      }
+      const modeSel = document.getElementById('pos-refund-mode');
+      if (modeSel) modeSel.value = ['UPI', 'Cash', 'Card', 'Bank Transfer'].includes(p.method) ? p.method : 'UPI';
+
+      const m = store.getMemberById(p.memberId);
+      const subWrap = document.getElementById('pos-refund-cancel-sub-wrap');
+      const subCb = document.getElementById('cb-pos-refund-cancel-sub');
+      const subLbl = document.getElementById('pos-refund-cancel-sub-label');
+      const matchUpcoming = m?.upcomingSubscriptions?.find(u => u.subscriptionId === p.subscriptionId);
+      const matchCurrent = m?.currentSubscription?.subscriptionId === p.subscriptionId ? m.currentSubscription : null;
+      const linkedSub = matchUpcoming || matchCurrent;
+      if (subWrap && subCb && subLbl) {
+        subWrap.classList.toggle('hidden', !linkedSub);
+        subCb.checked = Boolean(linkedSub);
+        subLbl.textContent = linkedSub
+          ? `Also cancel linked ${matchUpcoming ? 'scheduled upcoming' : 'active'} plan (${linkedSub.planName}: ${linkedSub.startDate} → ${linkedSub.endDate})`
+          : '';
+      }
+      refundModal?.classList.remove('hidden');
+    });
+  });
+
+  document.getElementById('form-pos-refund')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const paymentId = document.getElementById('pos-refund-payment-id')?.value;
+    const amountRupees = parseFloat(document.getElementById('pos-refund-amount')?.value || '0') || 0;
+    const refundMethod = document.getElementById('pos-refund-mode')?.value || 'UPI';
+    const refundReference = document.getElementById('pos-refund-ref')?.value?.trim() || '';
+    const refundReason = document.getElementById('pos-refund-reason')?.value?.trim() || 'Refunded by Gym Owner';
+    const cancelLinkedSub = Boolean(document.getElementById('cb-pos-refund-cancel-sub')?.checked);
+    const submitBtn = document.getElementById('btn-submit-pos-refund');
+    if (!paymentId || amountRupees <= 0) return;
+
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await store.refundPayment({
+        paymentId,
+        refundAmountPaise: Math.round(amountRupees * 100),
+        refundMethod,
+        refundReference,
+        refundReason,
+        cancelLinkedSub
+      });
+      closeRefundModal();
+      showToast(`💸 Refund of ₹${amountRupees.toLocaleString('en-IN')} recorded & member notified in chat!`, 'success', 4500);
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not process refund.', 'error');
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 }

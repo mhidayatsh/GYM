@@ -459,7 +459,7 @@ service cloud.firestore {
       let fd = sub.get('freezeDays', 0);
       return sub is map &&
         sub.keys().hasAll(['subscriptionId', 'planName', 'startDate', 'endDate', 'fee', 'status', 'daysRemaining']) &&
-        sub.keys().hasOnly(['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason']) &&
+        sub.keys().hasOnly(['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason', 'cancelledAt', 'cancelledBy', 'cancelReason']) &&
         sub.subscriptionId is string && sub.subscriptionId.size() <= 64 &&
         sub.planName is string && sub.planName.size() <= 100 &&
         isValidDateOnly(sub.startDate) &&
@@ -467,9 +467,12 @@ service cloud.firestore {
         sub.fee is int && sub.fee >= 0 && sub.fee <= 100000000 &&
         (d == null || (d is int && d >= 0 && d <= 100000000)) &&
         isOptStr(sub.get('promoCode', ''), 32) &&
-        sub.status in ['active', 'expiring_soon', 'expired', 'frozen'] &&
+        sub.status in ['active', 'expiring_soon', 'expired', 'frozen', 'scheduled', 'cancelled'] &&
         sub.daysRemaining is int && sub.daysRemaining >= 0 && sub.daysRemaining <= 36500 &&
-        (fd == null || (fd is int && fd >= 0 && fd <= 365));
+        (fd == null || (fd is int && fd >= 0 && fd <= 365)) &&
+        isOptStr(sub.get('cancelledAt', ''), 60) &&
+        isOptStr(sub.get('cancelledBy', ''), 100) &&
+        isOptStr(sub.get('cancelReason', ''), 300);
     }
 
     function isValidEmergencyContact(ec) {
@@ -483,9 +486,10 @@ service cloud.firestore {
       let db = data.get('dateOfBirth', '');
       let cs = data.get('currentSubscription', null);
       let sh = data.get('subscriptionHistory', []);
+      let us = data.get('upcomingSubscriptions', []);
       let ec = data.get('emergencyContact', null);
       return data.keys().hasAll(['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance']) &&
-        data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan']) &&
+        data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan']) &&
         data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         memberDocId == data.gymId + '_' + data.memberId &&
@@ -499,6 +503,7 @@ service cloud.firestore {
         data.totalOutstandingBalance is int && data.totalOutstandingBalance >= 0 && data.totalOutstandingBalance <= 100000000 &&
         (cs == null || isValidSubscriptionMap(cs)) &&
         (sh == null || (sh is list && sh.size() <= 100 && (sh.size() == 0 || (sh[0] is map && sh[0].fee is int)))) &&
+        (us == null || (us is list && us.size() <= 10 && (us.size() == 0 || isValidSubscriptionMap(us[0])))) &&
         (ec == null || isValidEmergencyContact(ec)) &&
         isOptStr(data.get('notes', ''), 500) &&
         isOptStr(data.get('workoutPlan', ''), 2000) &&
@@ -539,8 +544,10 @@ service cloud.firestore {
     function isValidPayment(data, payId) {
       let st = data.get('status', 'paid');
       let da = data.get('discountAmount', 0);
+      let ra = data.get('refundedAmount', 0);
+      let rm = data.get('refundMethod', '');
       return data.keys().hasAll(['paymentId', 'gymId', 'receiptNo', 'memberId', 'memberName', 'amount', 'method', 'reference', 'paidAt', 'receivedBy']) &&
-        data.keys().hasOnly(['paymentId', 'gymId', 'receiptNo', 'memberId', 'memberName', 'subscriptionId', 'amount', 'promoCode', 'discountAmount', 'method', 'reference', 'paidAt', 'receivedBy', 'notes', 'status', 'voidedAt', 'voidedBy']) &&
+        data.keys().hasOnly(['paymentId', 'gymId', 'receiptNo', 'memberId', 'memberName', 'subscriptionId', 'amount', 'promoCode', 'discountAmount', 'method', 'reference', 'paidAt', 'receivedBy', 'notes', 'status', 'voidedAt', 'voidedBy', 'refundedAmount', 'refundedAt', 'refundedBy', 'refundMethod', 'refundReference', 'refundReason']) &&
         data.paymentId is string && data.paymentId == payId && data.paymentId.size() >= 1 && data.paymentId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.receiptNo is string && data.receiptNo.size() >= 1 && data.receiptNo.size() <= 64 &&
@@ -555,9 +562,15 @@ service cloud.firestore {
         data.paidAt is string && data.paidAt.size() >= 1 && data.paidAt.size() <= 60 &&
         data.receivedBy is string && data.receivedBy.size() >= 1 && data.receivedBy.size() <= 100 &&
         isOptStr(data.get('notes', ''), 500) &&
-        (st == null || st in ['paid', 'void']) &&
+        (st == null || st in ['paid', 'void', 'refunded', 'partially_refunded']) &&
         isOptStr(data.get('voidedAt', ''), 60) &&
-        isOptStr(data.get('voidedBy', ''), 100);
+        isOptStr(data.get('voidedBy', ''), 100) &&
+        (ra == null || (ra is int && ra >= 0 && ra <= data.amount)) &&
+        isOptStr(data.get('refundedAt', ''), 60) &&
+        isOptStr(data.get('refundedBy', ''), 100) &&
+        (rm == null || rm == '' || rm in ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other']) &&
+        isOptStr(data.get('refundReference', ''), 100) &&
+        isOptStr(data.get('refundReason', ''), 300);
     }
 
     function isValidExpense(data, expId) {

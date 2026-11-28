@@ -903,7 +903,7 @@ class StoreService {
     const todayStr = new Date().toISOString().split('T')[0];
     const startDate = this.parseDateYMD(sub.startDate) || todayStr;
     const endDate = this.parseDateYMD(sub.endDate) || startDate;
-    const validStatus = ['active', 'expiring_soon', 'expired', 'frozen'].includes(sub.status)
+    const validStatus = ['active', 'expiring_soon', 'expired', 'frozen', 'scheduled', 'cancelled'].includes(sub.status)
       ? sub.status
       : 'active';
     const fee = Math.max(0, Math.min(100000000, Math.round(Number(sub.fee || 0))));
@@ -929,6 +929,15 @@ class StoreService {
     }
     if (sub.freezeReason !== undefined && sub.freezeReason !== null) {
       out.freezeReason = String(sub.freezeReason).slice(0, 200);
+    }
+    if (sub.cancelledAt !== undefined && sub.cancelledAt !== null) {
+      out.cancelledAt = String(sub.cancelledAt).slice(0, 60);
+    }
+    if (sub.cancelledBy !== undefined && sub.cancelledBy !== null) {
+      out.cancelledBy = String(sub.cancelledBy).slice(0, 100);
+    }
+    if (sub.cancelReason !== undefined && sub.cancelReason !== null) {
+      out.cancelReason = String(sub.cancelReason).slice(0, 300);
     }
     return out;
   }
@@ -964,6 +973,9 @@ class StoreService {
     const history = Array.isArray(member?.subscriptionHistory)
       ? member.subscriptionHistory.slice(0, 99).map((h) => this._normalizeSubscriptionMap(h, gymId)).filter(Boolean)
       : [];
+    const upcoming = Array.isArray(member?.upcomingSubscriptions)
+      ? member.upcomingSubscriptions.slice(0, 10).map((u) => this._normalizeSubscriptionMap(u, gymId)).filter(Boolean)
+      : [];
 
     return {
       memberId: String(member.memberId).trim().slice(0, 64),
@@ -979,6 +991,7 @@ class StoreService {
       joiningDate,
       status,
       currentSubscription: this._normalizeSubscriptionMap(member?.currentSubscription, gymId),
+      upcomingSubscriptions: upcoming,
       subscriptionHistory: history,
       totalOutstandingBalance: Math.max(0, Math.min(100000000, Math.round(Number(member?.totalOutstandingBalance || 0)))),
       emergencyContact: ec,
@@ -1102,7 +1115,7 @@ class StoreService {
 
     if (collectionName === 'members') {
       const req = ['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance'];
-      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
+      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
       const missing = req.filter((k) => !(k in effective));
       const extra = Object.keys(effective).filter((k) => !allowed.includes(k));
       if (missing.length) reasons.push(`members missing keys: ${missing.join(',')}`);
@@ -1180,7 +1193,7 @@ class StoreService {
         if (sub === undefined || sub === null) return;
         if (!isPlainMap(sub)) { reasons.push(`${label} not map`); return; }
         const sReq = ['subscriptionId', 'planName', 'startDate', 'endDate', 'fee', 'status', 'daysRemaining'];
-        const sAllowed = ['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason'];
+        const sAllowed = ['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason', 'cancelledAt', 'cancelledBy', 'cancelReason'];
         const sMiss = sReq.filter((k) => !(k in sub));
         const sExtra = Object.keys(sub).filter((k) => !sAllowed.includes(k));
         if (sMiss.length) reasons.push(`${label} missing: ${sMiss.join(',')}`);
@@ -1201,16 +1214,26 @@ class StoreService {
         if (!Number.isInteger(sub.daysRemaining) || sub.daysRemaining < 0 || sub.daysRemaining > 36500) {
           reasons.push(`${label}.daysRemaining=${sub.daysRemaining} invalid int`);
         }
-        if (!['active', 'expiring_soon', 'expired', 'frozen'].includes(sub.status)) reasons.push(`${label}.status="${sub.status}"`);
+        if (!['active', 'expiring_soon', 'expired', 'frozen', 'scheduled', 'cancelled'].includes(sub.status)) reasons.push(`${label}.status="${sub.status}"`);
         checkOptStr(sub, 'frozenAt', 30, 0, `${label}.frozenAt`);
         checkOptStr(sub, 'frozenUntil', 30, 0, `${label}.frozenUntil`);
         if (sub.freezeDays !== undefined && sub.freezeDays !== null && (!Number.isInteger(sub.freezeDays) || sub.freezeDays < 0 || sub.freezeDays > 365)) {
           reasons.push(`${label}.freezeDays=${sub.freezeDays} invalid`);
         }
         checkOptStr(sub, 'freezeReason', 200, 0, `${label}.freezeReason`);
+        checkOptStr(sub, 'cancelledAt', 60, 0, `${label}.cancelledAt`);
+        checkOptStr(sub, 'cancelledBy', 100, 0, `${label}.cancelledBy`);
+        checkOptStr(sub, 'cancelReason', 300, 0, `${label}.cancelReason`);
       };
       if (effective.currentSubscription !== undefined && effective.currentSubscription !== null) {
         checkSub(effective.currentSubscription, 'currentSubscription');
+      }
+      if (effective.upcomingSubscriptions !== undefined && effective.upcomingSubscriptions !== null) {
+        if (!Array.isArray(effective.upcomingSubscriptions) || effective.upcomingSubscriptions.length > 10) {
+          reasons.push(`upcomingSubscriptions invalid (len=${Array.isArray(effective.upcomingSubscriptions) ? effective.upcomingSubscriptions.length : typeof effective.upcomingSubscriptions})`);
+        } else if (effective.upcomingSubscriptions[0] !== undefined) {
+          checkSub(effective.upcomingSubscriptions[0], 'upcomingSubscriptions[0]');
+        }
       }
       if (effective.subscriptionHistory !== undefined && effective.subscriptionHistory !== null) {
         if (!Array.isArray(effective.subscriptionHistory) || effective.subscriptionHistory.length > 100) {
@@ -1765,6 +1788,11 @@ class StoreService {
     }
   }
 
+  _getLocalTodayYMD() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
   calculateEndDateByUnit(startDateStr, durationValue = 1, durationUnit = 'months') {
     const val = parseInt(durationValue, 10) || 1;
     if (durationUnit === 'days') {
@@ -1778,35 +1806,69 @@ class StoreService {
 
   // Calendar Arithmetic: Calculates accurate end date handling leap years and month ends (Jan 31 -> Feb 28)
   calculateEndDate(startDateStr, durationMonths = 1, durationDays = 0) {
-    const start = new Date(startDateStr);
+    const clean = this.parseDateYMD(startDateStr) || this._getLocalTodayYMD();
+    const [y, m, d] = clean.split('-').map(Number);
+    const start = new Date(Date.UTC(y, m - 1, d));
     if (durationMonths > 0) {
-      const targetMonth = start.getMonth() + durationMonths;
-      start.setMonth(targetMonth);
-      // If day overflowed into next month (e.g., Jan 31 + 1 month became March 2/3), set to last day of target month
-      if (start.getMonth() !== (targetMonth % 12)) {
-        start.setDate(0);
+      const targetMonth = start.getUTCMonth() + durationMonths;
+      start.setUTCMonth(targetMonth);
+      if (start.getUTCMonth() !== (targetMonth % 12)) {
+        start.setUTCDate(0);
       }
     }
     if (durationDays > 0) {
-      start.setDate(start.getDate() + durationDays);
+      start.setUTCDate(start.getUTCDate() + durationDays);
     }
     return start.toISOString().split('T')[0];
   }
 
   // Member Status State Machine
   recalculateAllMemberStatuses() {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const todayStr = this._getLocalTodayYMD();
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const todayUtc = new Date(Date.UTC(ty, tm - 1, td));
 
     for (const member of this.data.members) {
+      if (!Array.isArray(member.upcomingSubscriptions)) member.upcomingSubscriptions = [];
+      member.upcomingSubscriptions.sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+
+      // Auto-promote upcoming queued subscription when current plan naturally finishes
+      while (member.upcomingSubscriptions.length > 0) {
+        const cur = member.currentSubscription;
+        const curNaturallyEnded = Boolean(cur && cur.endDate && cur.status !== 'frozen' && cur.status !== 'cancelled' && cur.endDate < todayStr);
+        const canStartFirst = member.upcomingSubscriptions[0].startDate <= todayStr;
+        if ((curNaturallyEnded && canStartFirst) || (!cur && canStartFirst)) {
+          const next = member.upcomingSubscriptions.shift();
+          if (cur) {
+            if (!Array.isArray(member.subscriptionHistory)) member.subscriptionHistory = [];
+            const archived = this._normalizeSubscriptionMap({ ...cur, status: 'expired', daysRemaining: 0 }, member.gymId);
+            if (archived) member.subscriptionHistory.unshift(archived);
+          }
+          member.currentSubscription = { ...next, status: 'active' };
+        } else {
+          break;
+        }
+      }
+
+      member.upcomingSubscriptions.forEach((u) => {
+        u.status = 'scheduled';
+        const sYmd = this.parseDateYMD(u.startDate) || todayStr;
+        const eYmd = this.parseDateYMD(u.endDate) || sYmd;
+        const [sy, sm, sd] = sYmd.split('-').map(Number);
+        const [ey, em, ed] = eYmd.split('-').map(Number);
+        u.daysRemaining = Math.max(0, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000));
+      });
+
       const sub = member.currentSubscription;
       if (sub && sub.endDate) {
+        if (sub.status === 'cancelled') {
+          sub.daysRemaining = 0;
+          continue;
+        }
         if (sub.status === 'frozen') {
           if (sub.frozenUntil && sub.frozenUntil > todayStr) {
-            const endFrozen = new Date(sub.endDate);
-            endFrozen.setHours(0, 0, 0, 0);
-            sub.daysRemaining = Math.max(0, Math.ceil((endFrozen - today) / (1000 * 60 * 60 * 24)));
+            const [ey, em, ed] = sub.endDate.split('-').map(Number);
+            sub.daysRemaining = Math.max(0, Math.ceil((Date.UTC(ey, em - 1, ed) - todayUtc.getTime()) / 86400000));
             continue;
           }
           // Auto-resume when freeze window completes
@@ -1816,9 +1878,8 @@ class StoreService {
           sub.freezeReason = '';
         }
 
-        const end = new Date(sub.endDate);
-        end.setHours(0, 0, 0, 0);
-        const diffDays = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
+        const [ey, em, ed] = sub.endDate.split('-').map(Number);
+        const diffDays = Math.ceil((Date.UTC(ey, em - 1, ed) - todayUtc.getTime()) / 86400000);
         sub.daysRemaining = Math.max(0, diffDays);
 
         if (diffDays < 0) {
@@ -2241,6 +2302,7 @@ class StoreService {
       joiningDate: memberData.joiningDate || new Date().toISOString().split('T')[0],
       status: 'active',
       currentSubscription: subPayload,
+      upcomingSubscriptions: [],
       subscriptionHistory: [],
       totalOutstandingBalance: startingBalance,
       emergencyContact: memberData.emergencyContact || { name: '', phone: '', relation: 'Contact' }
@@ -2356,24 +2418,41 @@ class StoreService {
   }
 
   // Subscriptions & Renewal Flow
-  async renewSubscription({ memberId, planId, discountPaise = 0, promoCode = '', paidPaise = 0, paymentMode = 'UPI', reference = '', notes = '' }) {
+  async _sendAutoDeskMessage(memberId, body, memberName = '') {
+    if (!memberId || !body) return null;
+    try {
+      return await this.sendMessage({ memberId, body, memberName });
+    } catch (err) {
+      console.warn('Auto desk confirmation message skipped:', err?.message || err);
+      return null;
+    }
+  }
+
+  async renewSubscription({ memberId, planId, discountPaise = 0, promoCode = '', paidPaise = 0, paymentMode = 'UPI', reference = '', notes = '', activationMode = 'queue' }) {
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
     const plan = this.data.plans.find(p => p.planId === planId && p.gymId === member.gymId);
     if (!plan) throw new Error('Plan not found for this gym');
 
     const prevSnapshot = JSON.parse(JSON.stringify(member));
-    const todayStr = new Date().toISOString().split('T')[0];
-    let newStart = todayStr;
+    const todayStr = this._getLocalTodayYMD();
+    const curSub = member.currentSubscription;
+    const hasUnexpiredCurrent = Boolean(
+      curSub &&
+      curSub.endDate &&
+      curSub.status !== 'expired' &&
+      curSub.status !== 'cancelled' &&
+      curSub.endDate >= todayStr
+    );
+    const shouldQueue = activationMode === 'queue' && hasUnexpiredCurrent;
 
-    // If member has active subscription that has not expired yet, extend from previous end date
-    if (member.currentSubscription && member.currentSubscription.endDate) {
-      const currentEnd = new Date(member.currentSubscription.endDate);
-      const today = new Date(todayStr);
-      if (currentEnd >= today) {
-        currentEnd.setDate(currentEnd.getDate() + 1);
-        newStart = currentEnd.toISOString().split('T')[0];
-      }
+    let newStart = todayStr;
+    if (shouldQueue) {
+      const existingUpcoming = Array.isArray(member.upcomingSubscriptions) ? member.upcomingSubscriptions : [];
+      const latestEnd = [curSub, ...existingUpcoming]
+        .filter(s => s && s.endDate && s.endDate >= todayStr)
+        .reduce((max, s) => (s.endDate > max ? s.endDate : max), curSub.endDate);
+      newStart = this.calculateEndDate(latestEnd, 0, 1);
     }
 
     const newEnd = this.calculateEndDateByUnit(newStart, plan.durationValue, plan.durationUnit);
@@ -2388,20 +2467,11 @@ class StoreService {
     const paid = Math.max(0, Math.round(Number(paidPaise || 0)));
     const finalFee = resolvedDiscount.finalPricePaise;
 
-    // Archive previous subscription into member history (normalized so Firestore list validation always passes)
-    if (member.currentSubscription) {
-      if (!Array.isArray(member.subscriptionHistory)) member.subscriptionHistory = [];
-      const archived = this._normalizeSubscriptionMap(member.currentSubscription, member.gymId);
-      if (archived) member.subscriptionHistory.unshift(archived);
-    }
+    const [sy, sm, sd] = newStart.split('-').map(Number);
+    const [ey, em, ed] = newEnd.split('-').map(Number);
+    const daysRemaining = Math.max(0, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000));
 
-    const startDt = new Date(newStart);
-    const endDt = new Date(newEnd);
-    const daysRemaining = Math.max(0, Math.round(Math.ceil((endDt - startDt) / (1000 * 60 * 60 * 24))));
-
-    // Assign new subscription
-    member.status = 'active';
-    member.currentSubscription = {
+    const newSubEntry = {
       subscriptionId: this._makeId('sub', member.gymId),
       planId: plan.planId,
       planName: plan.name,
@@ -2410,9 +2480,24 @@ class StoreService {
       fee: finalFee,
       discount,
       ...(resolvedDiscount.cleanCode ? { promoCode: resolvedDiscount.cleanCode } : {}),
-      status: 'active',
+      status: shouldQueue ? 'scheduled' : 'active',
       daysRemaining
     };
+
+    member.status = 'active';
+    if (!Array.isArray(member.upcomingSubscriptions)) member.upcomingSubscriptions = [];
+    if (!Array.isArray(member.subscriptionHistory)) member.subscriptionHistory = [];
+
+    if (shouldQueue) {
+      member.upcomingSubscriptions.push(newSubEntry);
+      member.upcomingSubscriptions.sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+    } else {
+      if (member.currentSubscription) {
+        const archived = this._normalizeSubscriptionMap(member.currentSubscription, member.gymId);
+        if (archived) member.subscriptionHistory.unshift(archived);
+      }
+      member.currentSubscription = newSubEntry;
+    }
 
     const existingBalance = Math.max(0, Math.round(Number(member.totalOutstandingBalance || 0)));
     if (paid <= finalFee) {
@@ -2446,7 +2531,7 @@ class StoreService {
     const customNote = String(notes || '').trim();
     const receiptNotes = customNote
       ? `${customNote}${discNote}`
-      : `Plan renewal: ${plan.name} (${newStart} to ${newEnd})${discNote}`;
+      : `${shouldQueue ? 'Queued renewal' : 'Plan activated'}: ${plan.name} (${newStart} to ${newEnd})${discNote}`;
 
     // Record payment without overwriting dues or racing member write
     let receipt = null;
@@ -2458,11 +2543,12 @@ class StoreService {
           method: paymentMode,
           reference: reference || 'RENEWAL-DIRECT',
           notes: receiptNotes,
-          subscriptionId: cleanMember.currentSubscription.subscriptionId,
+          subscriptionId: newSubEntry.subscriptionId,
           promoCode: resolvedDiscount.cleanCode,
           discountAmount: discount,
           adjustDues: false,
-          skipMemberSync: true
+          skipMemberSync: true,
+          suppressChatConfirm: true
         });
       } catch (payErr) {
         // Attempt best-effort rollback of member so ledger & membership stay consistent
@@ -2474,9 +2560,34 @@ class StoreService {
       }
     }
 
-    this.logAudit('PLAN_RENEWED', `Renewed ${plan.name} for ${member.fullName} (${newStart} to ${newEnd})${discNote}`);
+    const recParams = new URLSearchParams({
+      type: shouldQueue ? 'queued' : 'activated',
+      plan: plan.name,
+      start: newStart,
+      end: newEnd,
+      amt: String(paid)
+    });
+    if (receipt?.receiptNo) recParams.set('rec', receipt.receiptNo);
+
+    const statusLine = shouldQueue
+      ? `Scheduled After Current Plan: ${newStart} → ${newEnd} (will continue automatically when current plan ends)`
+      : `Active Validity: ${newStart} → ${newEnd}`;
+    const payLine = receipt
+      ? `Paid: ₹${(paid / 100).toLocaleString('en-IN')} (${paymentMode}) • Receipt: ${receipt.receiptNo}`
+      : `Recorded without immediate payment (Dues balance: ₹${(member.totalOutstandingBalance / 100).toLocaleString('en-IN')})`;
+
+    await this._sendAutoDeskMessage(
+      member.memberId,
+      `✅ ${shouldQueue ? 'Renewal Scheduled' : 'Plan Activated'}: ${plan.name}\n${statusLine}\n${payLine}\n[POS_REC:${recParams.toString()}]`,
+      member.fullName
+    );
+
+    this.logAudit(
+      shouldQueue ? 'PLAN_QUEUED' : 'PLAN_RENEWED',
+      `${shouldQueue ? 'Queued' : 'Renewed'} ${plan.name} for ${member.fullName} (${newStart} to ${newEnd})${discNote}`
+    );
     this.save();
-    return { subscription: cleanMember.currentSubscription, receipt };
+    return { subscription: newSubEntry, receipt, queued: shouldQueue };
   }
 
   async freezeSubscription(memberId, { days = 14, reason = 'Travel / Medical freeze' } = {}) {
@@ -2657,7 +2768,14 @@ class StoreService {
   }
 
   // Payments & Invoicing
-  async recordPayment({ memberId, amount, method, reference, notes, subscriptionId, promoCode = '', discountAmount = 0, adjustDues = true, skipMemberSync = false }) {
+  getNetCollectedAmount(payment) {
+    if (!payment || payment.status === 'void' || payment.status === 'refunded') return 0;
+    const paid = Math.max(0, Math.round(Number(payment.amount || 0)));
+    const refunded = Math.max(0, Math.min(paid, Math.round(Number(payment.refundedAmount || 0))));
+    return Math.max(0, paid - refunded);
+  }
+
+  async recordPayment({ memberId, amount, method, reference, notes, subscriptionId, promoCode = '', discountAmount = 0, adjustDues = true, skipMemberSync = false, suppressChatConfirm = false }) {
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
     const member = this.getMemberById(memberId);
@@ -2724,9 +2842,256 @@ class StoreService {
       throw new Error(this._formatFirestoreError(err, 'Failed to save payment receipt.'));
     }
 
+    if (!suppressChatConfirm) {
+      const recParams = new URLSearchParams({
+        type: 'payment',
+        plan: String(notes || 'Dues Settlement').slice(0, 60),
+        amt: String(paymentRecord.amount),
+        rec: paymentRecord.receiptNo
+      });
+      await this._sendAutoDeskMessage(
+        member.memberId,
+        `✅ Payment Confirmed: ₹${(paymentRecord.amount / 100).toLocaleString('en-IN')} (${paymentRecord.method})\nReceipt: ${paymentRecord.receiptNo} • Ref: ${paymentRecord.reference}\nRemaining Balance: ₹${((member.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')}\n[POS_REC:${recParams.toString()}]`,
+        member.fullName
+      );
+    }
+
     this.logAudit('PAYMENT_RECORDED', `Payment of ₹${(paymentRecord.amount / 100).toLocaleString('en-IN')} for ${member.fullName} (${receiptNo})`);
     this.save();
     return paymentRecord;
+  }
+
+  async _applyPaymentRefundWrite(payment, { refundAmountPaise, refundMethod = 'UPI', refundReference = '', refundReason = 'Refunded by Gym Owner' }) {
+    const paidAmount = Math.max(0, Math.round(Number(payment.amount || 0)));
+    const alreadyRefunded = Math.max(0, Math.round(Number(payment.refundedAmount || 0)));
+    const remainingRefundable = Math.max(0, paidAmount - alreadyRefunded);
+    const reqRefund = Math.max(0, Math.round(Number(refundAmountPaise || 0)));
+    if (reqRefund <= 0 || remainingRefundable <= 0) return null;
+
+    const addRefund = Math.min(remainingRefundable, reqRefund);
+    const nextTotalRefunded = Math.min(paidAmount, alreadyRefunded + addRefund);
+    const nextStatus = nextTotalRefunded >= paidAmount ? 'refunded' : 'partially_refunded';
+    const now = new Date();
+    const refundedAt = `${this._getLocalTodayYMD()} ${now.toTimeString().slice(0, 5)}`;
+    const refundedBy = String(this.data.currentUser?.fullName || 'Owner').slice(0, 100);
+    const cleanMethod = ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other'].includes(refundMethod) ? refundMethod : 'UPI';
+    const cleanRef = String(refundReference || '').trim().slice(0, 100);
+    const cleanReason = String(refundReason || 'Refunded by Gym Owner').trim().slice(0, 300);
+
+    const patch = {
+      status: nextStatus,
+      refundedAmount: nextTotalRefunded,
+      refundedAt,
+      refundedBy,
+      refundMethod: cleanMethod,
+      refundReference: cleanRef,
+      refundReason: cleanReason
+    };
+    Object.assign(payment, patch);
+    await this._fsUpdate('payments', payment.paymentId, patch, true);
+    return { addRefund, nextTotalRefunded, nextStatus, refundedAt, refundedBy, cleanMethod, cleanRef, cleanReason };
+  }
+
+  async refundPayment({ paymentId, refundAmountPaise = 0, refundMethod = 'UPI', refundReference = '', refundReason = 'Refunded by Gym Owner', cancelLinkedSub = false }) {
+    const payment = this.data.payments.find(p => p.paymentId === paymentId && p.gymId === this.data.activeGymId);
+    if (!payment || payment.status === 'void' || payment.status === 'refunded') {
+      throw new Error('Receipt cannot be refunded (already voided or fully refunded).');
+    }
+    const maxRefundable = Math.max(0, (payment.amount || 0) - (payment.refundedAmount || 0));
+    const finalRefundPaise = Math.max(1, Math.min(maxRefundable, Math.round(Number(refundAmountPaise || maxRefundable))));
+
+    const member = this.getMemberById(payment.memberId);
+    if (cancelLinkedSub && payment.subscriptionId && member) {
+      const isUpcoming = (member.upcomingSubscriptions || []).some(u => u.subscriptionId === payment.subscriptionId);
+      const isCurrent = member.currentSubscription?.subscriptionId === payment.subscriptionId;
+      if (isUpcoming || isCurrent) {
+        return this.cancelOrRefundSubscription({
+          memberId: member.memberId,
+          subscriptionId: payment.subscriptionId,
+          isUpcoming,
+          restorePrevious: isCurrent,
+          refundAmountPaise: finalRefundPaise,
+          refundMethod,
+          refundReference,
+          reason: refundReason,
+          targetPaymentId: payment.paymentId
+        });
+      }
+    }
+
+    const prevPayment = JSON.parse(JSON.stringify(payment));
+    let res;
+    try {
+      res = await this._applyPaymentRefundWrite(payment, { refundAmountPaise: finalRefundPaise, refundMethod, refundReference, refundReason });
+    } catch (err) {
+      Object.assign(payment, prevPayment);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to process refund in database.'));
+    }
+
+    if (res && member) {
+      const recParams = new URLSearchParams({
+        type: 'refund',
+        plan: payment.receiptNo,
+        amt: String(res.addRefund),
+        rec: payment.receiptNo
+      });
+      await this._sendAutoDeskMessage(
+        member.memberId,
+        `💸 Refund Processed: ₹${(res.addRefund / 100).toLocaleString('en-IN')} (${res.cleanMethod}${res.cleanRef ? ` • Ref: ${res.cleanRef}` : ''})\nReceipt: ${payment.receiptNo} • Reason: ${res.cleanReason}\n[POS_REC:${recParams.toString()}]`,
+        member.fullName
+      );
+    }
+
+    this.logAudit('PAYMENT_REFUNDED', `Refunded ₹${(finalRefundPaise / 100).toLocaleString('en-IN')} on receipt ${payment.receiptNo} (${payment.memberName})`);
+    this.save();
+    return { payment, refundedAmountPaise: finalRefundPaise };
+  }
+
+  async cancelOrRefundSubscription({ memberId, subscriptionId = '', isUpcoming = false, restorePrevious = true, refundAmountPaise = 0, refundMethod = 'UPI', refundReference = '', reason = 'Cancelled by Gym Owner', targetPaymentId = '' }) {
+    const member = this.getMemberById(memberId);
+    if (!member) throw new Error('Member not found');
+
+    const prevMember = JSON.parse(JSON.stringify(member));
+    if (!Array.isArray(member.upcomingSubscriptions)) member.upcomingSubscriptions = [];
+    if (!Array.isArray(member.subscriptionHistory)) member.subscriptionHistory = [];
+
+    let targetSub = null;
+    let upcomingIdx = -1;
+    if (isUpcoming || (subscriptionId && member.upcomingSubscriptions.some(u => u.subscriptionId === subscriptionId))) {
+      upcomingIdx = subscriptionId
+        ? member.upcomingSubscriptions.findIndex(u => u.subscriptionId === subscriptionId)
+        : 0;
+      if (upcomingIdx >= 0) {
+        targetSub = member.upcomingSubscriptions[upcomingIdx];
+        isUpcoming = true;
+      }
+    } else if (member.currentSubscription && (!subscriptionId || member.currentSubscription.subscriptionId === subscriptionId)) {
+      targetSub = member.currentSubscription;
+      isUpcoming = false;
+    }
+
+    if (!targetSub) throw new Error('Matching subscription not found.');
+
+    const now = new Date();
+    const todayStr = this._getLocalTodayYMD();
+    const cancelledAt = `${todayStr} ${now.toTimeString().slice(0, 5)}`;
+    const cancelledBy = String(this.data.currentUser?.fullName || 'Owner').slice(0, 100);
+    const cleanReason = String(reason || 'Cancelled by Gym Owner').trim().slice(0, 300);
+
+    // Find linked active/partially refunded payment if any
+    const linkedPayment = targetPaymentId
+      ? this.data.payments.find(p => p.paymentId === targetPaymentId && p.gymId === member.gymId)
+      : this.data.payments.find(p =>
+          p.gymId === member.gymId &&
+          p.memberId === member.memberId &&
+          p.subscriptionId === targetSub.subscriptionId &&
+          p.status !== 'void' &&
+          p.status !== 'refunded'
+        );
+    const prevPayment = linkedPayment ? JSON.parse(JSON.stringify(linkedPayment)) : null;
+    const netCollectedOnSub = linkedPayment ? this.getNetCollectedAmount(linkedPayment) : 0;
+
+    // Reverse any unpaid balance that belonged to the cancelled subscription itself
+    const unpaidSubPortion = Math.max(0, Number(targetSub.fee || 0) - netCollectedOnSub);
+    if (unpaidSubPortion > 0 && member.totalOutstandingBalance > 0) {
+      member.totalOutstandingBalance = Math.max(0, Number(member.totalOutstandingBalance || 0) - unpaidSubPortion);
+    }
+
+    const archivedCancelled = this._normalizeSubscriptionMap({
+      ...targetSub,
+      status: 'cancelled',
+      daysRemaining: 0,
+      cancelledAt,
+      cancelledBy,
+      cancelReason: cleanReason
+    }, member.gymId);
+
+    if (isUpcoming) {
+      member.upcomingSubscriptions.splice(upcomingIdx, 1);
+      // Re-chain any remaining queued plans seamlessly from latest valid end date
+      let chainAnchor = (member.currentSubscription && member.currentSubscription.endDate && member.currentSubscription.endDate >= todayStr && member.currentSubscription.status !== 'cancelled')
+        ? member.currentSubscription.endDate
+        : null;
+      member.upcomingSubscriptions.forEach(u => {
+        if (chainAnchor && u.startDate > chainAnchor) {
+          const [sy, sm, sd] = u.startDate.split('-').map(Number);
+          const [ey, em, ed] = u.endDate.split('-').map(Number);
+          const spanDays = Math.max(1, Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000));
+          u.startDate = this.calculateEndDate(chainAnchor, 0, 1);
+          u.endDate = this.calculateEndDate(u.startDate, 0, spanDays);
+          chainAnchor = u.endDate;
+        } else if (!chainAnchor || u.endDate >= todayStr) {
+          chainAnchor = u.endDate;
+        }
+      });
+    } else {
+      let restoredSub = null;
+      if (restorePrevious) {
+        const restoreIdx = member.subscriptionHistory.findIndex(
+          h => h && h.status !== 'cancelled' && h.endDate && h.endDate >= todayStr
+        );
+        if (restoreIdx >= 0) {
+          const prevSub = member.subscriptionHistory.splice(restoreIdx, 1)[0];
+          restoredSub = { ...prevSub, status: 'active' };
+        }
+      }
+      member.currentSubscription = restoredSub;
+    }
+
+    if (archivedCancelled) {
+      member.subscriptionHistory.unshift(archivedCancelled);
+    }
+
+    this.recalculateAllMemberStatuses();
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+
+    let refundRes = null;
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+      if (linkedPayment && Number(refundAmountPaise || 0) > 0) {
+        refundRes = await this._applyPaymentRefundWrite(linkedPayment, {
+          refundAmountPaise,
+          refundMethod,
+          refundReference,
+          refundReason: cleanReason
+        });
+      }
+    } catch (err) {
+      Object.keys(member).forEach((k) => { if (!(k in prevMember)) delete member[k]; });
+      Object.assign(member, prevMember);
+      if (linkedPayment && prevPayment) Object.assign(linkedPayment, prevPayment);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to cancel subscription / process refund.'));
+    }
+
+    const recParams = new URLSearchParams({
+      type: 'cancelled',
+      plan: targetSub.planName,
+      amt: String(refundRes?.addRefund || 0)
+    });
+    if (linkedPayment?.receiptNo) recParams.set('rec', linkedPayment.receiptNo);
+
+    const activeKeepLine = member.currentSubscription
+      ? `\nActive Plan: ${member.currentSubscription.planName} continues until ${member.currentSubscription.endDate}.`
+      : '\nNo active plan currently attached.';
+    const refundLine = refundRes
+      ? `\nRefund: ₹${(refundRes.addRefund / 100).toLocaleString('en-IN')} via ${refundRes.cleanMethod}${refundRes.cleanRef ? ` (Ref: ${refundRes.cleanRef})` : ''} • Receipt: ${linkedPayment.receiptNo}`
+      : '';
+
+    await this._sendAutoDeskMessage(
+      member.memberId,
+      `🔄 Plan Cancelled${refundRes ? ' & Refund Processed' : ''}: ${targetSub.planName} (${targetSub.startDate} → ${targetSub.endDate})\nReason: ${cleanReason}${refundLine}${activeKeepLine}\n[POS_REC:${recParams.toString()}]`,
+      member.fullName
+    );
+
+    this.logAudit(
+      'PLAN_CANCELLED',
+      `Cancelled ${isUpcoming ? 'upcoming' : 'current'} plan ${targetSub.planName} for ${member.fullName}${refundRes ? ` + refunded ₹${(refundRes.addRefund / 100).toLocaleString('en-IN')}` : ''}`
+    );
+    this.save();
+    return { cancelledSubscription: archivedCancelled, refund: refundRes, member };
   }
 
   async voidPayment(paymentId, restoreDues = true) {
@@ -2770,7 +3135,7 @@ class StoreService {
   getPayments(memberId = null, dateRange = null, { includeVoided = false } = {}) {
     const gymId = this.data.activeGymId;
     let list = this.data.payments.filter(p => p.gymId === gymId);
-    if (!includeVoided) list = list.filter(p => p.status !== 'void');
+    if (!includeVoided) list = list.filter(p => p.status !== 'void' && p.status !== 'refunded');
     if (memberId) list = list.filter(p => p.memberId === memberId);
     if (dateRange && (dateRange.start || dateRange.end)) {
       list = list.filter(p => {
@@ -3179,10 +3544,12 @@ class StoreService {
   // Reports & Financial Calculations
   getFinancialReport(dateRange = null) {
     const payments = this.getPayments(null, dateRange);
+    const allPayments = this.getPayments(null, dateRange, { includeVoided: true });
     const expenses = this.getExpenses(dateRange);
     const members = this.getMembers();
 
-    const grossCollectionsPaise = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
+    const grossCollectionsPaise = payments.reduce((acc, p) => acc + this.getNetCollectedAmount(p), 0);
+    const totalRefundsPaise = allPayments.reduce((acc, p) => acc + Math.max(0, Number(p.refundedAmount || 0)), 0);
     const totalDiscountsPaise = payments.reduce((acc, p) => acc + (p.discountAmount || 0), 0);
     const totalExpensesPaise = expenses.reduce((acc, e) => acc + (e.amount || 0), 0);
     const netCollectionsPaise = grossCollectionsPaise - totalExpensesPaise;
@@ -3192,11 +3559,12 @@ class StoreService {
     const methodBreakdown = { UPI: 0, Cash: 0, Card: 0, 'Bank Transfer': 0 };
     for (const p of payments) {
       const mode = p.method || 'Other';
-      methodBreakdown[mode] = (methodBreakdown[mode] || 0) + p.amount;
+      methodBreakdown[mode] = (methodBreakdown[mode] || 0) + this.getNetCollectedAmount(p);
     }
 
     return {
       grossCollectionsRupees: grossCollectionsPaise / 100,
+      totalRefundsRupees: totalRefundsPaise / 100,
       totalDiscountsRupees: totalDiscountsPaise / 100,
       totalExpensesRupees: totalExpensesPaise / 100,
       netCollectionsRupees: netCollectionsPaise / 100,
@@ -3507,11 +3875,13 @@ class StoreService {
   exportPaymentsCSV() {
     const rows = this.getPayments(null, null, { includeVoided: true }).map(p => ({
       ReceiptNo: p.receiptNo,
-      Status: p.status === 'void' ? 'VOIDED' : 'PAID',
+      Status: String(p.status || 'paid').toUpperCase(),
       Date: p.paidAt,
       MemberID: p.memberId,
       MemberName: p.memberName,
       AmountRupees: (p.amount / 100),
+      RefundedRupees: ((p.refundedAmount || 0) / 100),
+      NetCollectedRupees: (this.getNetCollectedAmount(p) / 100),
       DiscountRupees: ((p.discountAmount || 0) / 100),
       PromoCode: p.promoCode || '',
       Method: p.method,

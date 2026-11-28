@@ -105,14 +105,41 @@ function renderNoticesListHtml(announcements, isOwner) {
 
 function parsePosRequestTag(rawBody) {
   const str = String(rawBody || '');
-  const match = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
-  if (!match) return { cleanBody: str, req: null };
-  const params = new URLSearchParams(match[1]);
-  const planId = params.get('plan') || '';
-  const promo = params.get('promo') || '';
-  const ref = params.get('ref') || '';
-  const cleanBody = str.replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '').trim();
-  return { cleanBody, req: planId ? { planId, promo, ref } : null };
+  const reqMatch = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
+  const recMatch = str.match(/\s*\[POS_REC:([^\]]+)\]\s*/);
+  const cancelMatch = str.match(/\s*\[POS_CANCEL:([^\]]+)\]\s*/);
+  const cleanBody = str
+    .replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '')
+    .replace(/\s*\[POS_REC:[^\]]+\]\s*/g, '')
+    .replace(/\s*\[POS_CANCEL:[^\]]+\]\s*/g, '')
+    .trim();
+
+  let req = null;
+  if (reqMatch) {
+    const params = new URLSearchParams(reqMatch[1]);
+    const planId = params.get('plan') || '';
+    if (planId) req = { planId, promo: params.get('promo') || '', ref: params.get('ref') || '' };
+  }
+  let rec = null;
+  if (recMatch) {
+    const params = new URLSearchParams(recMatch[1]);
+    rec = {
+      type: params.get('type') || 'activated',
+      plan: params.get('plan') || '',
+      receiptNo: params.get('rec') || ''
+    };
+  }
+  let cancelReq = null;
+  if (cancelMatch) {
+    const params = new URLSearchParams(cancelMatch[1]);
+    cancelReq = {
+      subId: params.get('subId') || '',
+      plan: params.get('plan') || '',
+      upcoming: params.get('upcoming') === '1',
+      reason: params.get('reason') || ''
+    };
+  }
+  return { cleanBody, req, rec, cancelReq };
 }
 
 function renderChatMemberListHtml(members, allMessages, selectedMemberId, primaryColor) {
@@ -182,6 +209,33 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
             <span class="material-symbols-outlined text-sm">point_of_sale</span>
             <span>Collect / Activate in POS Billing →</span>
           </a>
+        </div>
+      `;
+    } else if (parsed.cancelReq && !isStaffMsg) {
+      const manageHref = `#/members?member=${encodeURIComponent(selectedMember.memberId)}&manageSubs=1`;
+      actionCardHtml = `
+        <div class="mt-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-rose-500/30 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+            <span class="font-bold text-rose-400 inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">cancel</span>
+              <span>Cancel Request: ${escapeHtml(parsed.cancelReq.plan || 'Plan')}</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+              ${parsed.cancelReq.upcoming ? 'SCHEDULED PLAN' : 'CURRENT PLAN'}
+            </span>
+          </div>
+          <a href="${manageHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center gap-1.5 transition-colors">
+            <span class="material-symbols-outlined text-sm">manage_accounts</span>
+            <span>Review, Cancel &amp; Refund in Profile →</span>
+          </a>
+        </div>
+      `;
+    } else if (parsed.rec) {
+      actionCardHtml = `
+        <div class="mt-2 pt-1.5 border-t border-white/10 text-[10px] flex items-center gap-1.5 flex-wrap text-emerald-300 font-semibold">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 font-mono">
+            ${parsed.rec.receiptNo ? `Auto-Sent • ${escapeHtml(parsed.rec.receiptNo)}` : 'Auto Confirmation Sent'}
+          </span>
         </div>
       `;
     }

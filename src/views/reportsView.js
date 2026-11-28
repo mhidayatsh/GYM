@@ -81,9 +81,9 @@ export function renderReports() {
       <!-- Financial Snapshot -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
-          <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Gross Collections</span>
+          <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Net Collections</span>
           <div class="text-xl sm:text-2xl font-black text-white font-mono mt-1">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</div>
-          <div class="text-[11px] sm:text-xs text-emerald-400 mt-2 font-semibold">${payments.length} receipt${payments.length !== 1 ? 's' : ''}${report.totalDiscountsRupees > 0 ? ` • ₹${report.totalDiscountsRupees.toLocaleString('en-IN')} disc` : ''}</div>
+          <div class="text-[11px] sm:text-xs text-emerald-400 mt-2 font-semibold">${payments.length} receipt${payments.length !== 1 ? 's' : ''}${report.totalRefundsRupees > 0 ? ` • ₹${report.totalRefundsRupees.toLocaleString('en-IN')} ref` : ''}${report.totalDiscountsRupees > 0 ? ` • ₹${report.totalDiscountsRupees.toLocaleString('en-IN')} disc` : ''}</div>
         </div>
 
         <div class="bg-slate-900 border border-white/5 p-4 sm:p-5 rounded-2xl">
@@ -173,15 +173,18 @@ export function renderReports() {
         <div class="md:hidden space-y-2.5">
           ${payments.length === 0 ? `
             <div class="py-8 text-center text-xs text-slate-500">No payment receipts found in this date range.</div>
-          ` : payments.map(p => `
+          ` : payments.map(p => {
+            const netPaise = store.getNetCollectedAmount(p);
+            const refundedPaise = Math.max(0, Number(p.refundedAmount || 0));
+            return `
             <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 space-y-1.5 text-xs">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">${escapeHtml(p.memberName)}</div>
-                  <div class="font-mono text-[11px] text-emerald-400 font-bold">${escapeHtml(p.receiptNo)}</div>
+                  <div class="font-mono text-[11px] text-emerald-400 font-bold">${escapeHtml(p.receiptNo)}${refundedPaise > 0 ? ` <span class="text-amber-300">(Ref ₹${Math.round(refundedPaise / 100).toLocaleString('en-IN')})</span>` : ''}</div>
                 </div>
                 <div class="text-right shrink-0">
-                  <div class="font-mono font-bold text-white">₹${(p.amount / 100).toLocaleString('en-IN')}</div>
+                  <div class="font-mono font-bold text-white">₹${(netPaise / 100).toLocaleString('en-IN')}</div>
                   ${(p.discountAmount > 0 || p.promoCode) ? `
                     <div class="text-[10px] text-amber-400">
                       ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
@@ -194,7 +197,7 @@ export function renderReports() {
                 <span class="whitespace-nowrap">${escapeHtml(p.paidAt)}</span>
               </div>
             </div>
-          `).join('')}
+          `; }).join('')}
         </div>
 
         <!-- Desktop Receipts Table -->
@@ -205,7 +208,7 @@ export function renderReports() {
                 <th class="py-3 px-3">Receipt No</th>
                 <th class="py-3 px-3">Date</th>
                 <th class="py-3 px-3">Member</th>
-                <th class="py-3 px-3">Amount</th>
+                <th class="py-3 px-3">Net Amount</th>
                 <th class="py-3 px-3">Channel</th>
                 <th class="py-3 px-3">Reference</th>
               </tr>
@@ -213,13 +216,17 @@ export function renderReports() {
             <tbody class="divide-y divide-white/5">
               ${payments.length === 0 ? `
                 <tr><td colspan="6" class="py-8 text-center text-xs text-slate-500">No payment receipts found in this date range.</td></tr>
-              ` : payments.map(p => `
+              ` : payments.map(p => {
+                const netPaise = store.getNetCollectedAmount(p);
+                const refundedPaise = Math.max(0, Number(p.refundedAmount || 0));
+                return `
                 <tr class="hover:bg-slate-800/40 transition-colors">
                   <td class="py-3 px-3 font-mono text-xs font-bold text-emerald-400">${escapeHtml(p.receiptNo)}</td>
                   <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${escapeHtml(p.paidAt)}</td>
                   <td class="py-3 px-3 font-semibold text-white">${escapeHtml(p.memberName)}</td>
                   <td class="py-3 px-3 font-mono text-xs font-bold text-white">
-                    ₹${(p.amount / 100).toLocaleString('en-IN')}
+                    ₹${(netPaise / 100).toLocaleString('en-IN')}
+                    ${refundedPaise > 0 ? `<div class="text-[10px] font-normal text-amber-300">Paid ₹${Math.round((p.amount || 0) / 100).toLocaleString('en-IN')} · Refunded ₹${Math.round(refundedPaise / 100).toLocaleString('en-IN')}</div>` : ''}
                     ${(p.discountAmount > 0 || p.promoCode) ? `
                       <div class="text-[10px] font-normal text-amber-400">
                         ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
@@ -229,7 +236,7 @@ export function renderReports() {
                   <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(p.method)}</td>
                   <td class="py-3 px-3 font-mono text-xs text-slate-500">${escapeHtml(p.reference || 'DIRECT')}</td>
                 </tr>
-              `).join('')}
+              `; }).join('')}
             </tbody>
           </table>
         </div>

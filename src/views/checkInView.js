@@ -386,14 +386,14 @@ export function initCheckInEvents() {
     resultsBox.innerHTML = matches.slice(0, 8).map(m => {
       const att = todayAttMap.get(m.memberId);
       const st = m.status === 'inactive' ? 'inactive' : (m.currentSubscription?.status || 'none');
-      const canFastCheckIn = m.status !== 'inactive' && m.currentSubscription && st !== 'expired' && st !== 'frozen' && (!att || allowMulti);
+      const canFastCheckIn = m.status !== 'inactive' && m.currentSubscription && st !== 'expired' && st !== 'frozen' && st !== 'cancelled' && (!att || allowMulti);
       const pillHtml = att
         ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">IN @ ${escapeHtml(att.checkInTime)}</span>`
         : st === 'expired'
           ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">EXPIRED</span>`
           : st === 'frozen'
             ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">FROZEN</span>`
-            : st === 'inactive' || st === 'none'
+            : st === 'cancelled' || st === 'inactive' || st === 'none'
               ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/10">${st.toUpperCase()}</span>`
               : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">ACTIVE</span>`;
 
@@ -739,22 +739,23 @@ function selectMember(member) {
       `;
     }
     setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'FROZEN — RESUME IN MEMBERS', icon: 'ac_unit', variant: 'blocked' });
-  } else if (sub.status === 'expired') {
+  } else if (sub.status === 'expired' || sub.status === 'cancelled') {
+    const isCancel = sub.status === 'cancelled';
     if (badge) {
       badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
-      badge.textContent = 'EXPIRED 🔴';
+      badge.textContent = isCancel ? 'CANCELLED 🔴' : 'EXPIRED 🔴';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-rose-400 text-2xl">error</span>
         <div>
-          <div class="text-sm font-bold text-rose-300">Membership Has Expired</div>
+          <div class="text-sm font-bold text-rose-300">${isCancel ? 'Membership Was Cancelled' : 'Membership Has Expired'}</div>
           <div class="text-xs text-rose-400/80">Check-in blocked. Renew plan in POS Billing or authorize 1-day override on the right.</div>
         </div>
       `;
     }
-    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'EXPIRED — RENEW OR OVERRIDE', icon: 'block', variant: 'blocked' });
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: isCancel ? 'CANCELLED — RENEW PLAN' : 'EXPIRED — RENEW OR OVERRIDE', icon: 'block', variant: 'blocked' });
   } else if (alreadyToday && !allowMulti) {
     if (badge) {
       badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';

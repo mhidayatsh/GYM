@@ -3,6 +3,7 @@ import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
+import { playSuccessChime } from '../utils/audio.js';
 
 let _portalActiveTab = 'home';
 let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
@@ -13,14 +14,44 @@ let _portalSubSig = '';
 
 function parsePosRequestTag(rawBody) {
   const str = String(rawBody || '');
-  const match = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
-  if (!match) return { cleanBody: str, req: null };
-  const params = new URLSearchParams(match[1]);
-  const planId = params.get('plan') || '';
-  const promo = params.get('promo') || '';
-  const ref = params.get('ref') || '';
-  const cleanBody = str.replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '').trim();
-  return { cleanBody, req: planId ? { planId, promo, ref } : null };
+  const reqMatch = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
+  const recMatch = str.match(/\s*\[POS_REC:([^\]]+)\]\s*/);
+  const cancelMatch = str.match(/\s*\[POS_CANCEL:([^\]]+)\]\s*/);
+  const cleanBody = str
+    .replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '')
+    .replace(/\s*\[POS_REC:[^\]]+\]\s*/g, '')
+    .replace(/\s*\[POS_CANCEL:[^\]]+\]\s*/g, '')
+    .trim();
+
+  let req = null;
+  if (reqMatch) {
+    const p = new URLSearchParams(reqMatch[1]);
+    const planId = p.get('plan') || '';
+    if (planId) req = { planId, promo: p.get('promo') || '', ref: p.get('ref') || '' };
+  }
+  let rec = null;
+  if (recMatch) {
+    const p = new URLSearchParams(recMatch[1]);
+    rec = {
+      type: p.get('type') || 'activated',
+      plan: p.get('plan') || '',
+      start: p.get('start') || '',
+      end: p.get('end') || '',
+      amt: parseInt(p.get('amt') || '0', 10) || 0,
+      receiptNo: p.get('rec') || ''
+    };
+  }
+  let cancelReq = null;
+  if (cancelMatch) {
+    const p = new URLSearchParams(cancelMatch[1]);
+    cancelReq = {
+      subId: p.get('subId') || '',
+      plan: p.get('plan') || '',
+      upcoming: p.get('upcoming') === '1',
+      reason: p.get('reason') || ''
+    };
+  }
+  return { cleanBody, req, rec, cancelReq };
 }
 
 const PORTAL_PRIORITY_STYLES = {
@@ -92,6 +123,22 @@ function buildPortalChatMessagesHtml(chatMessages, gymName) {
         ${parsed.req.promo ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">${escapeHtml(parsed.req.promo)}</span>` : ''}
         ${parsed.req.ref ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">UTR: ${escapeHtml(parsed.req.ref)}</span>` : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Pay at Desk</span>'}
       </div>
+    ` : parsed.cancelReq ? `
+      <div class="mt-2 pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap text-[10px]">
+        <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold">
+          Cancel Request: ${escapeHtml(parsed.cancelReq.plan || 'Plan')}
+        </span>
+        ${parsed.cancelReq.upcoming ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">SCHEDULED</span>' : ''}
+      </div>
+    ` : parsed.rec ? `
+      <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap text-[10px]">
+        <span class="px-2 py-0.5 rounded font-bold ${parsed.rec.type === 'refund' || parsed.rec.type === 'cancelled' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'}">
+          ${parsed.rec.receiptNo ? `Receipt: ${escapeHtml(parsed.rec.receiptNo)}` : escapeHtml(parsed.rec.plan || 'Confirmed')}
+        </span>
+        <button type="button" class="btn-portal-goto-invoices text-[10px] font-extrabold text-cyan-300 hover:underline">
+          View Invoices →
+        </button>
+      </div>
     ` : '';
     return `
       <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
@@ -137,8 +184,17 @@ export function syncMemberPortalLive() {
     chatMessages.forEach(msg => {
       if (!_portalKnownMsgIds.has(msg.msgId)) {
         _portalKnownMsgIds.add(msg.msgId);
-        if (msg.senderRole !== 'member' && _portalActiveTab !== 'messages') {
-          window.showToast?.(`💬 New message from ${gym.gymName}`, 'info', 4000);
+        if (msg.senderRole !== 'member') {
+          const parsedMsg = parsePosRequestTag(msg.body);
+          if (parsedMsg.rec) {
+            playSuccessChime();
+            const label = parsedMsg.rec.type === 'refund' || parsedMsg.rec.type === 'cancelled'
+              ? `🔔 ${gym.gymName}: Plan / Refund updated${parsedMsg.rec.receiptNo ? ` (${parsedMsg.rec.receiptNo})` : ''}`
+              : `🎉 ${gym.gymName}: ${parsedMsg.rec.plan || 'Membership'} confirmed!`;
+            window.showToast?.(label, 'success', 5500);
+          } else if (_portalActiveTab !== 'messages') {
+            window.showToast?.(`💬 New message from ${gym.gymName}`, 'info', 4000);
+          }
         }
       }
     });
@@ -182,8 +238,12 @@ export function syncMemberPortalLive() {
     navBadgeEl.classList.toggle('hidden', unreadReplies <= 0);
   }
 
-  const subSig = `${member.currentSubscription?.planId || ''}:${member.currentSubscription?.status || ''}:${member.currentSubscription?.endDate || ''}:${member.totalOutstandingBalance || 0}`;
+  const allMemberPayments = store.getPayments(member.memberId, null, { includeVoided: true });
+  const paySig = allMemberPayments.map(p => `${p.paymentId}:${p.status}:${p.refundedAmount || 0}`).join(',');
+  const upcomingSig = (member.upcomingSubscriptions || []).map(u => `${u.subscriptionId}:${u.startDate}:${u.status}`).join(',');
+  const subSig = `${member.currentSubscription?.subscriptionId || ''}:${member.currentSubscription?.planId || ''}:${member.currentSubscription?.status || ''}:${member.currentSubscription?.endDate || ''}:${member.currentSubscription?.freezeDays || 0}:${upcomingSig}:${member.totalOutstandingBalance || 0}:${paySig}`;
   const isModalClosed = document.getElementById('modal-portal-renew')?.classList.contains('hidden') !== false &&
+    document.getElementById('modal-portal-cancel-req')?.classList.contains('hidden') !== false &&
     document.getElementById('modal-portal-single-receipt')?.classList.contains('hidden') !== false;
   const isTypingInPortal = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
   if (_portalSubSig && _portalSubSig !== subSig && isModalClosed && !isTypingInPortal) {
@@ -453,14 +513,33 @@ export function renderMemberPortal() {
   const thisMonthVisits = memberAttendance.filter(a => String(a.dateString || '').startsWith(currentMonthPrefix)).length;
   const allMemberPayments = store.getPayments(member.memberId, null, { includeVoided: true });
   const validPayments = allMemberPayments.filter(p => p.status !== 'void');
-  const totalPaidPaise = validPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const totalPaidPaise = allMemberPayments.reduce((sum, p) => sum + store.getNetCollectedAmount(p), 0);
+  const totalRefundedPaise = allMemberPayments.reduce((sum, p) => sum + Math.max(0, Number(p.refundedAmount || 0)), 0);
   const totalSavedPaise = validPayments.reduce((sum, p) => sum + (Number(p.discountAmount) || 0), 0);
   const plans = store.getPlans().filter(p => p.active !== false);
   const portalPromos = store.getPromos({ includeInactive: false, portalOnly: true });
   const announcements = store.getAnnouncements({ member });
   const chatMessages = store.getMessages(member.memberId);
   const unreadReplies = store.getUnreadMessagesCount('member', member.memberId);
+  const upcomingSubs = Array.isArray(member.upcomingSubscriptions) ? member.upcomingSubscriptions : [];
   const subHistory = Array.isArray(member.subscriptionHistory) ? member.subscriptionHistory : [];
+  const todayStr = store._getLocalTodayYMD();
+  const hasUnexpiredActive = Boolean(sub && sub.endDate && sub.status !== 'expired' && sub.status !== 'cancelled' && sub.endDate >= todayStr);
+  const latestEndAnchor = hasUnexpiredActive
+    ? [sub, ...upcomingSubs].filter(s => s && s.endDate && s.endDate >= todayStr).reduce((m, s) => (s.endDate > m ? s.endDate : m), sub.endDate)
+    : null;
+  const nextQueueStart = latestEndAnchor ? store.calculateEndDate(latestEndAnchor, 0, 1) : todayStr;
+  const requiresEarlyAck = (hasUnexpiredActive && (Number(sub?.daysRemaining || 0) > (gym.settings?.expiringAlertDays || 7))) || upcomingSubs.length > 0;
+  let pendingPlanReq = null;
+  for (let i = chatMessages.length - 1; i >= 0; i--) {
+    const parsedM = parsePosRequestTag(chatMessages[i].body);
+    if (chatMessages[i].senderRole !== 'member' && parsedM.rec) break;
+    if (chatMessages[i].senderRole === 'member' && parsedM.req) {
+      const pMatch = plans.find(p => p.planId === parsedM.req.planId);
+      pendingPlanReq = { planName: pMatch?.name || 'Membership Plan', createdAt: chatMessages[i].createdAt };
+      break;
+    }
+  }
   const assessments = store.getAssessments(member.memberId);
   const latestAsm = assessments[0] || null;
   const firstAsm = assessments.length >= 2 ? assessments[assessments.length - 1] : null;
@@ -627,6 +706,36 @@ export function renderMemberPortal() {
                 <span class="material-symbols-outlined text-base">arrow_forward</span>
               </button>
             </div>
+
+            ${upcomingSubs.length > 0 ? `
+              <!-- Scheduled / Upcoming Queued Subscriptions -->
+              <div class="p-3.5 rounded-2xl bg-slate-900 border border-cyan-500/25 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-black uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">event_upcoming</span>
+                    <span>Scheduled Next Plan${upcomingSubs.length > 1 ? 's' : ''} (Auto-Continue)</span>
+                  </span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${upcomingSubs.length} Queued</span>
+                </div>
+                <div class="space-y-2">
+                  ${upcomingSubs.map(u => `
+                    <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/5 flex items-center justify-between gap-2">
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-white truncate">${escapeHtml(u.planName)}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">Starts <strong class="text-emerald-400">${escapeHtml(u.startDate)}</strong> → ${escapeHtml(u.endDate)} · ${formatRupees(u.fee)}</div>
+                      </div>
+                      <button type="button" class="btn-open-portal-cancel px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 whitespace-nowrap shrink-0"
+                        data-sub-id="${escapeHtml(u.subscriptionId)}"
+                        data-plan-name="${escapeHtml(u.planName)}"
+                        data-dates="${escapeHtml(u.startDate)} → ${escapeHtml(u.endDate)}"
+                        data-upcoming="1">
+                        Cancel / Refund
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
 
             <!-- Quick Action Grid -->
             <div class="grid grid-cols-4 gap-2">
@@ -957,18 +1066,54 @@ export function renderMemberPortal() {
                 `).join('')}
               </div>
 
-              ${subHistory.length > 0 ? `
+              ${upcomingSubs.length > 0 ? `
                 <div class="pt-2 space-y-2">
-                  <div class="text-[10px] uppercase font-bold tracking-wider text-slate-500 px-1">Past Membership History</div>
-                  ${subHistory.map(h => `
-                    <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/5 flex items-center justify-between gap-2 text-xs min-w-0">
+                  <div class="text-[10px] uppercase font-bold tracking-wider text-cyan-400 px-1">Scheduled Upcoming Plans</div>
+                  ${upcomingSubs.map(u => `
+                    <div class="p-3 rounded-2xl bg-slate-900 border border-cyan-500/25 flex items-center justify-between gap-2 text-xs min-w-0">
                       <div class="min-w-0 flex-1">
-                        <div class="font-bold text-slate-200 truncate">${escapeHtml(h.planName || 'Plan')}</div>
-                        <div class="text-[10px] text-slate-500">${escapeHtml(h.startDate || '—')} → ${escapeHtml(h.endDate || '—')}</div>
+                        <div class="font-bold text-white truncate">${escapeHtml(u.planName || 'Queued Plan')}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(u.startDate)} → ${escapeHtml(u.endDate)} · ${formatRupees(u.fee)}</div>
                       </div>
-                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-400 uppercase whitespace-nowrap shrink-0">${escapeHtml(h.status || 'completed')}</span>
+                      <button type="button" class="btn-open-portal-cancel px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 whitespace-nowrap shrink-0"
+                        data-sub-id="${escapeHtml(u.subscriptionId)}"
+                        data-plan-name="${escapeHtml(u.planName)}"
+                        data-dates="${escapeHtml(u.startDate)} → ${escapeHtml(u.endDate)}"
+                        data-upcoming="1">
+                        Cancel / Refund
+                      </button>
                     </div>
                   `).join('')}
+                </div>
+              ` : ''}
+
+              ${hasUnexpiredActive ? `
+                <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/5 flex items-center justify-between gap-2 text-[11px]">
+                  <span class="text-slate-400">Purchased current plan by mistake or need refund?</span>
+                  <button type="button" class="btn-open-portal-cancel px-2.5 py-1 rounded-lg text-[10px] font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 whitespace-nowrap shrink-0"
+                    data-sub-id="${escapeHtml(sub.subscriptionId)}"
+                    data-plan-name="${escapeHtml(sub.planName)}"
+                    data-dates="${escapeHtml(sub.startDate || '')} → ${escapeHtml(sub.endDate || '')}"
+                    data-upcoming="0">
+                    Request Stop / Refund
+                  </button>
+                </div>
+              ` : ''}
+
+              ${subHistory.length > 0 ? `
+                <div class="pt-2 space-y-2">
+                  <div class="text-[10px] uppercase font-bold tracking-wider text-slate-500 px-1">Past &amp; Cancelled Membership History</div>
+                  ${subHistory.map(h => {
+                    const isCancel = h.status === 'cancelled';
+                    return `
+                    <div class="p-3 rounded-2xl bg-slate-900/70 border ${isCancel ? 'border-rose-500/20' : 'border-white/5'} flex items-center justify-between gap-2 text-xs min-w-0">
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-slate-200 truncate">${escapeHtml(h.planName || 'Plan')}</div>
+                        <div class="text-[10px] text-slate-500">${escapeHtml(h.startDate || '—')} → ${escapeHtml(h.endDate || '—')}${h.cancelReason ? ` · ${escapeHtml(h.cancelReason)}` : ''}</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCancel ? 'bg-rose-500/15 text-rose-400' : 'bg-slate-800 text-slate-400'} uppercase whitespace-nowrap shrink-0">${escapeHtml(h.status || 'completed')}</span>
+                    </div>
+                  `; }).join('')}
                 </div>
               ` : ''}
             </div>
@@ -1116,9 +1261,9 @@ export function renderMemberPortal() {
             </div>
 
             <!-- Financial Summary Strip -->
-            <div class="grid grid-cols-2 ${totalSavedPaise > 0 ? 'sm:grid-cols-3' : ''} gap-2.5 min-w-0">
+            <div class="grid grid-cols-2 ${(totalSavedPaise > 0 || totalRefundedPaise > 0) ? 'sm:grid-cols-3' : ''} gap-2.5 min-w-0">
               <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 min-w-0">
-                <div class="text-[10px] uppercase font-bold text-slate-400">Total Paid</div>
+                <div class="text-[10px] uppercase font-bold text-slate-400">Net Paid</div>
                 <div class="text-base font-black text-emerald-400 font-mono mt-0.5 truncate">${formatRupees(totalPaidPaise)}</div>
               </div>
               <div class="p-3.5 rounded-2xl bg-slate-900 border ${member.totalOutstandingBalance > 0 ? 'border-amber-500/30' : 'border-white/5'} min-w-0">
@@ -1128,7 +1273,12 @@ export function renderMemberPortal() {
                   ${member.totalOutstandingBalance > 0 ? `<button type="button" id="btn-invoice-pay-dues" class="text-[10px] font-bold text-amber-300 underline whitespace-nowrap shrink-0">Pay UPI</button>` : ''}
                 </div>
               </div>
-              ${totalSavedPaise > 0 ? `
+              ${totalRefundedPaise > 0 ? `
+                <div class="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-slate-900 border border-cyan-500/20 min-w-0">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Total Refunded</div>
+                  <div class="text-base font-black text-cyan-400 font-mono mt-0.5 truncate">${formatRupees(totalRefundedPaise)}</div>
+                </div>
+              ` : totalSavedPaise > 0 ? `
                 <div class="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-slate-900 border border-emerald-500/20 min-w-0">
                   <div class="text-[10px] uppercase font-bold text-slate-400">Promo / Offer Savings</div>
                   <div class="text-base font-black text-amber-400 font-mono mt-0.5 truncate">${formatRupees(totalSavedPaise)}</div>
@@ -1144,18 +1294,23 @@ export function renderMemberPortal() {
                 </div>
               ` : allMemberPayments.map(p => {
                 const isVoid = p.status === 'void';
-                const noteLine = [p.planName, p.notes, p.reference ? `Ref: ${p.reference}` : ''].filter(Boolean).join(' • ');
+                const isRefunded = p.status === 'refunded';
+                const isPartialRefund = p.status === 'partially_refunded';
+                const refundedPaise = Math.max(0, Number(p.refundedAmount || 0));
+                const noteLine = [p.planName, p.notes, p.reference ? `Ref: ${p.reference}` : '', p.refundReason ? `Refund: ${p.refundReason}` : ''].filter(Boolean).join(' • ');
                 const hasDisc = Number(p.discountAmount || 0) > 0 || Boolean(p.promoCode);
                 return `
-                  <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border ${isVoid ? 'border-rose-500/20 opacity-65' : 'border-white/5 hover:border-emerald-500/20'} flex items-center justify-between gap-2.5 min-w-0 transition-colors">
+                  <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border ${isVoid || isRefunded ? 'border-rose-500/20 opacity-75' : isPartialRefund ? 'border-amber-500/25' : 'border-white/5 hover:border-emerald-500/20'} flex items-center justify-between gap-2.5 min-w-0 transition-colors">
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="font-mono text-xs font-bold ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'} break-all">${escapeHtml(p.receiptNo)}</span>
+                        <span class="font-mono text-xs font-bold ${isVoid ? 'text-rose-400 line-through' : isRefunded ? 'text-cyan-400 line-through' : 'text-emerald-400'} break-all">${escapeHtml(p.receiptNo)}</span>
                         <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold whitespace-nowrap">${escapeHtml(p.method)}</span>
                         ${isVoid ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-bold">VOIDED</span>` : ''}
+                        ${isRefunded ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">REFUNDED</span>` : ''}
+                        ${isPartialRefund ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">REFUNDED ₹${Math.round(refundedPaise / 100).toLocaleString('en-IN')}</span>` : ''}
                         ${hasDisc ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono font-bold whitespace-nowrap">${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `Saved ₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')}` : ''}</span>` : ''}
                       </div>
-                      <div class="text-xs font-semibold text-white mt-1">₹${(Number(p.amount || 0) / 100).toLocaleString('en-IN')} ${isVoid ? 'Voided' : 'Paid'}</div>
+                      <div class="text-xs font-semibold text-white mt-1">₹${(Number(p.amount || 0) / 100).toLocaleString('en-IN')} ${isVoid ? 'Voided' : isRefunded ? 'Refunded' : 'Paid'}</div>
                       ${noteLine ? `<div class="text-[10px] text-slate-300 break-words leading-snug mt-0.5">${escapeHtml(noteLine)}</div>` : ''}
                       <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(p.paidAt)}</div>
                     </div>
@@ -1167,6 +1322,8 @@ export function renderMemberPortal() {
                       data-note="${escapeHtml(noteLine)}"
                       data-discount="${Number(p.discountAmount || 0)}"
                       data-promo="${escapeHtml(p.promoCode || '')}"
+                      data-refunded="${refundedPaise}"
+                      data-refund-info="${escapeHtml([p.refundMethod, p.refundReference, p.refundAt].filter(Boolean).join(' • '))}"
                       data-void="${isVoid ? '1' : '0'}">
                       <span class="material-symbols-outlined text-sm">visibility</span>
                       <span>View</span>
@@ -1265,6 +1422,30 @@ export function renderMemberPortal() {
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
+
+        ${(hasUnexpiredActive || pendingPlanReq) ? `
+          <div class="p-3.5 rounded-2xl ${pendingPlanReq ? 'bg-amber-500/10 border-amber-500/30 text-amber-200' : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200'} border text-[11px] space-y-1.5">
+            ${hasUnexpiredActive ? `
+              <div class="font-bold flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">shield</span>
+                <span>Active Plan Guard: ${escapeHtml(sub.planName)} valid till ${escapeHtml(sub.endDate)} (${sub.daysRemaining}d left)</span>
+              </div>
+              <div class="text-[10px] opacity-90">
+                Any new renewal will automatically queue to start on <strong class="text-white">${escapeHtml(nextQueueStart)}</strong> so none of your current days are wasted.
+              </div>
+            ` : ''}
+            ${upcomingSubs.length > 0 ? `
+              <div class="text-[10px] font-semibold text-amber-300">
+                Already Scheduled Next: ${upcomingSubs.map(u => `${escapeHtml(u.planName)} (${escapeHtml(u.startDate)})`).join(', ')}
+              </div>
+            ` : ''}
+            ${pendingPlanReq ? `
+              <div class="text-[10px] font-bold text-amber-300">
+                ⚠ Request already sent for ${escapeHtml(pendingPlanReq.planName)} (${escapeHtml(pendingPlanReq.createdAt)}) — awaiting gym desk confirmation.
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
 
         <!-- Step 1: Plan Selector -->
         <div>
@@ -1414,6 +1595,13 @@ export function renderMemberPortal() {
           <input type="hidden" id="portal-renew-gym-upi" value="${escapeHtml(upiId)}" />
           <input type="hidden" id="portal-renew-gym-name" value="${escapeHtml(gym.gymName)}" />
 
+          ${(requiresEarlyAck || pendingPlanReq) ? `
+            <label class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-[11px] text-amber-200 cursor-pointer">
+              <input type="checkbox" id="cb-portal-early-ack" class="mt-0.5 rounded border-amber-400/50 bg-slate-950 text-amber-500 focus:ring-amber-500" />
+              <span>I understand I already have an active/queued plan and want to add another renewal starting <strong>${escapeHtml(nextQueueStart)}</strong>.</span>
+            </label>
+          ` : ''}
+
           <div class="flex items-center gap-2 pt-1">
             <button type="button" class="btn-close-portal-modal px-4 py-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 shrink-0">
               Cancel
@@ -1472,6 +1660,10 @@ export function renderMemberPortal() {
             <span class="text-slate-500">Discount / Promo:</span>
             <span class="font-mono font-bold text-emerald-700 text-right" id="receipt-modal-discount"></span>
           </div>
+          <div id="receipt-modal-refund-row" class="hidden justify-between gap-2">
+            <span class="text-slate-500">Refunded:</span>
+            <span class="font-mono font-bold text-cyan-700 text-right" id="receipt-modal-refund"></span>
+          </div>
           <div id="receipt-modal-void-banner" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-center text-[11px]">
             THIS RECEIPT WAS VOIDED BY FRONT DESK
           </div>
@@ -1490,6 +1682,50 @@ export function renderMemberPortal() {
         <button type="button" class="btn-close-portal-modal no-print w-full py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
           Close
         </button>
+      </div>
+    </div>
+
+    <!-- Member Cancellation / Refund Request Modal -->
+    <div id="modal-portal-cancel-req" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+      <div class="bg-slate-900 border border-rose-500/30 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-white/5">
+          <div>
+            <h3 class="text-base font-bold text-white">Request Plan Cancel / Refund</h3>
+            <p class="text-xs text-slate-400">Notify <strong class="text-white">${escapeHtml(gym.gymName)}</strong> to stop or refund this plan</p>
+          </div>
+          <button type="button" class="btn-close-portal-modal p-1.5 rounded-xl text-slate-400 hover:text-white">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-950 border border-white/10 text-xs space-y-1">
+          <div class="font-bold text-white" id="cancel-req-plan-name">—</div>
+          <div class="text-[11px] text-slate-400" id="cancel-req-plan-dates">—</div>
+        </div>
+
+        <form id="form-portal-cancel-req" class="space-y-3 text-xs">
+          <input type="hidden" id="cancel-req-sub-id" />
+          <input type="hidden" id="cancel-req-is-upcoming" value="1" />
+          <div>
+            <label for="cancel-req-reason" class="block text-slate-300 font-semibold mb-1">Reason for Cancellation / Refund</label>
+            <select id="cancel-req-reason" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-rose-400">
+              <option value="Accidental / duplicate purchase">Accidental / duplicate purchase</option>
+              <option value="Selected wrong plan or duration">Selected wrong plan or duration</option>
+              <option value="Personal schedule / relocation">Personal schedule / relocation</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="cancel-req-note" class="block text-slate-300 font-semibold mb-1">Additional Details (Optional)</label>
+            <textarea id="cancel-req-note" rows="2" maxlength="200" placeholder="e.g. Paid via UPI by mistake, please refund to my UPI ID..." class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-rose-400"></textarea>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" class="btn-close-portal-modal px-4 py-2.5 rounded-xl font-bold bg-slate-800 text-slate-300 border border-white/10">Keep Plan</button>
+            <button type="submit" id="btn-submit-portal-cancel-req" class="flex-1 py-2.5 px-4 rounded-xl font-extrabold bg-rose-500 hover:bg-rose-400 text-white shadow">
+              Send Cancel &amp; Refund Request
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   `;
@@ -1893,6 +2129,13 @@ export function initMemberPortalEvents() {
 
     const body = `Hi desk, I would like to ${actionWord} ${planName}${promoPart}.\n${payPart}\nPlease verify and activate my membership.\n[POS_REQ:${tagParams.toString()}]`;
 
+    const earlyAckEl = document.getElementById('cb-portal-early-ack');
+    if (earlyAckEl && !earlyAckEl.checked) {
+      showToast('Please tick the confirmation box below to queue an additional renewal.', 'warning');
+      earlyAckEl.focus();
+      return;
+    }
+
     btn.disabled = true;
     try {
       await store.sendMessage({ memberId, body });
@@ -1915,6 +2158,8 @@ export function initMemberPortalEvents() {
       const date = btn.getAttribute('data-date');
       const mode = btn.getAttribute('data-mode');
       const note = btn.getAttribute('data-note') || '';
+      const refundedPaise = parseInt(btn.getAttribute('data-refunded'), 10) || 0;
+      const refundInfo = btn.getAttribute('data-refund-info') || '';
       const isVoid = btn.getAttribute('data-void') === '1';
 
       document.getElementById('receipt-modal-no').textContent = receiptNo;
@@ -1939,20 +2184,81 @@ export function initMemberPortalEvents() {
         discRow.classList.toggle('flex', hasDisc);
       }
 
+      const refundRow = document.getElementById('receipt-modal-refund-row');
+      const refundEl = document.getElementById('receipt-modal-refund');
+      if (refundRow && refundEl) {
+        refundEl.textContent = refundedPaise > 0
+          ? `₹${(refundedPaise / 100).toLocaleString('en-IN')}.00${refundInfo ? ` (${refundInfo})` : ''}`
+          : '';
+        refundRow.classList.toggle('hidden', refundedPaise <= 0);
+        refundRow.classList.toggle('flex', refundedPaise > 0);
+      }
+
       document.getElementById('receipt-modal-void-banner')?.classList.toggle('hidden', !isVoid);
 
       receiptModal?.classList.remove('hidden');
     });
   });
 
+  // Member Cancel / Refund Request modal handlers
+  const cancelModal = document.getElementById('modal-portal-cancel-req');
+  document.querySelectorAll('.btn-open-portal-cancel').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('cancel-req-sub-id').value = btn.getAttribute('data-sub-id') || '';
+      document.getElementById('cancel-req-is-upcoming').value = btn.getAttribute('data-upcoming') || '1';
+      document.getElementById('cancel-req-plan-name').textContent = btn.getAttribute('data-plan-name') || 'Plan';
+      document.getElementById('cancel-req-plan-dates').textContent = btn.getAttribute('data-dates') || '';
+      cancelModal?.classList.remove('hidden');
+    });
+  });
+
+  document.getElementById('form-portal-cancel-req')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const memberId = document.getElementById('portal-chat-member-id')?.value;
+    const subId = document.getElementById('cancel-req-sub-id')?.value || '';
+    const upcoming = document.getElementById('cancel-req-is-upcoming')?.value === '1';
+    const planName = document.getElementById('cancel-req-plan-name')?.textContent || 'Plan';
+    const dates = document.getElementById('cancel-req-plan-dates')?.textContent || '';
+    const reason = document.getElementById('cancel-req-reason')?.value || 'Requested cancellation';
+    const note = document.getElementById('cancel-req-note')?.value?.trim() || '';
+    if (!memberId) return;
+
+    const btn = document.getElementById('btn-submit-portal-cancel-req');
+    if (btn) btn.disabled = true;
+    const tagParams = new URLSearchParams({
+      subId,
+      plan: planName,
+      upcoming: upcoming ? '1' : '0',
+      reason
+    });
+    const body = `Hi desk, please cancel ${upcoming ? 'my upcoming scheduled plan' : 'my active plan'} "${planName}" (${dates}) and process any eligible refund.\nReason: ${reason}${note ? `\nNote: ${note}` : ''}\n[POS_CANCEL:${tagParams.toString()}]`;
+    try {
+      await store.sendMessage({ memberId, body });
+      cancelModal?.classList.add('hidden');
+      _portalActiveTab = 'messages';
+      showToast('Cancellation & refund request sent to gym owner!', 'info');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not send request.', 'error');
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.getElementById('portal-chat-scroll')?.addEventListener('click', (e) => {
+    if (e.target.closest('.btn-portal-goto-invoices')) {
+      switchTab('invoices');
+    }
+  });
+
   document.querySelectorAll('.btn-close-portal-modal').forEach(btn => {
     btn.addEventListener('click', () => {
       renewModal?.classList.add('hidden');
       receiptModal?.classList.add('hidden');
+      cancelModal?.classList.add('hidden');
     });
   });
 
-  [renewModal, receiptModal].forEach(modal => {
+  [renewModal, receiptModal, cancelModal].forEach(modal => {
     modal?.addEventListener('click', (e) => {
       if (e.target === modal) modal.classList.add('hidden');
     });
