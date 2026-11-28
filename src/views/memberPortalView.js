@@ -5,6 +5,7 @@ import { hasFeature } from '../config/features.js';
 import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
 import { playSuccessChime } from '../utils/audio.js';
 import { generateQrDataUrl } from '../utils/qr.js';
+import { calculateAgeYears, formatMemberAddress } from '../utils/kyc.js';
 
 let _portalActiveTab = 'home';
 let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
@@ -876,7 +877,7 @@ export function renderMemberPortal() {
                   <span class="text-[10px] uppercase font-bold tracking-wider text-slate-500">My Profile &amp; Fitness Snapshot</span>
                   <a href="#/settings" class="text-[11px] font-bold text-emerald-400 hover:underline whitespace-nowrap">Edit Profile →</a>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5 text-[11px]">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 min-w-0">
                     <div class="text-slate-500">Member Since</div>
                     <div class="font-semibold text-white mt-0.5">${escapeHtml(member.joiningDate || '—')}</div>
@@ -885,7 +886,29 @@ export function renderMemberPortal() {
                     <div class="text-slate-500">Latest BMI</div>
                     <div class="font-semibold text-white mt-0.5">${latestAsm ? `${latestAsm.bmi} (${bmiMeta.label})` : 'Not logged'}</div>
                   </div>
+                  <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 min-w-0 col-span-2 sm:col-span-1">
+                    <div class="text-slate-500">DOB / Blood</div>
+                    <div class="font-semibold text-white mt-0.5">
+                      ${member.dateOfBirth ? `${escapeHtml(member.dateOfBirth)}${calculateAgeYears(member.dateOfBirth) !== null ? ` (${calculateAgeYears(member.dateOfBirth)}y)` : ''}` : '—'}${member.bloodGroup ? ` • <span class="text-rose-400 font-bold">${escapeHtml(member.bloodGroup)}</span>` : ''}
+                    </div>
+                  </div>
                 </div>
+                ${(member.idProofMasked || formatMemberAddress(member.address)) ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                    ${member.idProofMasked ? `
+                      <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-center justify-between gap-2">
+                        <span class="text-slate-400 shrink-0">${escapeHtml(member.idProofType || 'KYC ID')}:</span>
+                        <span class="font-mono font-bold text-emerald-400">${escapeHtml(member.idProofMasked)} ✓</span>
+                      </div>
+                    ` : ''}
+                    ${formatMemberAddress(member.address) ? `
+                      <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 min-w-0">
+                        <span class="text-slate-500 block">Address</span>
+                        <span class="text-slate-200 break-words">${escapeHtml(formatMemberAddress(member.address))}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
                 ${(member.trainerName || member.goal) ? `
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] flex items-center justify-between gap-2">
                     <span class="text-slate-400 shrink-0">Coach / Goal:</span>
@@ -894,7 +917,7 @@ export function renderMemberPortal() {
                 ` : ''}
                 ${member.emergencyContact?.name ? `
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] flex items-center justify-between gap-2">
-                    <span class="text-slate-400 shrink-0">Emergency:</span>
+                    <span class="text-slate-400 shrink-0">Emergency (${escapeHtml(member.emergencyContact.relation || 'Contact')}):</span>
                     <span class="font-semibold text-white text-right break-words">${escapeHtml(member.emergencyContact.name)}${member.emergencyContact.phone ? ` (${escapeHtml(member.emergencyContact.phone)})` : ''}</span>
                   </div>
                 ` : ''}

@@ -17,6 +17,13 @@ import {
 } from 'firebase/firestore';
 import { normalizePhoneE164, normalizeEmail } from '../utils/phone.js';
 import { sanitizeCsvCell } from '../utils/media.js';
+import {
+  BLOOD_GROUPS,
+  normalizeAndMaskGovtId,
+  validateMemberDob,
+  normalizeMemberAddress,
+  formatMemberAddress
+} from '../utils/kyc.js';
 
 const STORAGE_KEY = 'FITPULSE_GYM_SAAS_STORE_V1';
 
@@ -967,6 +974,9 @@ class StoreService {
       : (this.parseDateYMD(rawJoin) || todayStr);
     const gender = ['male', 'female', 'other'].includes(member?.gender) ? member.gender : 'male';
     const status = ['active', 'inactive'].includes(member?.status) ? member.status : 'active';
+    const bloodGroup = BLOOD_GROUPS.includes(member?.bloodGroup) ? member.bloodGroup : '';
+    const kycRes = normalizeAndMaskGovtId(member?.idProofType || '', member?.idProofNumber ?? member?.idProofMasked ?? '');
+    const address = normalizeMemberAddress(member?.address);
     const ec = member?.emergencyContact && typeof member.emergencyContact === 'object'
       ? {
           name: String(member.emergencyContact.name || '').trim().slice(0, 100),
@@ -992,6 +1002,10 @@ class StoreService {
       photoUrl: String(member?.photoUrl || '').trim(),
       gender,
       dateOfBirth: dob,
+      bloodGroup,
+      idProofType: kycRes.valid ? kycRes.idProofType : '',
+      idProofMasked: kycRes.valid ? kycRes.idProofMasked : '',
+      address,
       joiningDate,
       status,
       currentSubscription: this._normalizeSubscriptionMap(member?.currentSubscription, gymId),
@@ -1119,7 +1133,7 @@ class StoreService {
 
     if (collectionName === 'members') {
       const req = ['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance'];
-      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
+      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
       const missing = req.filter((k) => !(k in effective));
       const extra = Object.keys(effective).filter((k) => !allowed.includes(k));
       if (missing.length) reasons.push(`members missing keys: ${missing.join(',')}`);
@@ -2253,6 +2267,14 @@ class StoreService {
     if (rawEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail)) {
       throw new Error('Please enter a valid member email address or leave email blank.');
     }
+    const dobCheck = validateMemberDob(memberData.dateOfBirth || '');
+    if (!dobCheck.valid) {
+      throw new Error(dobCheck.error);
+    }
+    const kycCheck = normalizeAndMaskGovtId(memberData.idProofType || '', memberData.idProofNumber ?? memberData.idProofMasked ?? '');
+    if (!kycCheck.valid) {
+      throw new Error(kycCheck.error);
+    }
 
     const existingNums = this.getMembers().map((m) => {
       const mDigits = String(m.memberId || '').replace(/\D/g, '');
@@ -2299,6 +2321,11 @@ class StoreService {
       phone: memberData.phone,
       email: rawEmail,
       gender: memberData.gender || 'male',
+      dateOfBirth: dobCheck.dob,
+      bloodGroup: BLOOD_GROUPS.includes(memberData.bloodGroup) ? memberData.bloodGroup : '',
+      idProofType: kycCheck.idProofType,
+      idProofMasked: kycCheck.idProofMasked,
+      address: normalizeMemberAddress(memberData.address),
       photoUrl: memberData.photoUrl || '',
       notes: String(memberData.notes || '').slice(0, 500),
       trainerName: String(memberData.trainerName || '').slice(0, 100),
@@ -2346,7 +2373,7 @@ class StoreService {
         memberId,
         amount: initialPaidPaise,
         method: memberData.initialPaymentMethod || 'Cash',
-        reference: 'ENROLLMENT',
+        reference: String(memberData.initialPaymentRef || 'ENROLLMENT').trim().slice(0, 100) || 'ENROLLMENT',
         notes: `Initial enrollment fee (${newMember.currentSubscription?.planName || 'Membership'})${discAuditNote}`,
         subscriptionId: newMember.currentSubscription?.subscriptionId || null,
         promoCode: resolvedDiscount.cleanCode,
@@ -2369,6 +2396,28 @@ class StoreService {
       if (em && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(em)) {
         throw new Error('Please enter a valid email address or leave email blank.');
       }
+    }
+    if (updates.dateOfBirth !== undefined) {
+      const dobCheck = validateMemberDob(updates.dateOfBirth);
+      if (!dobCheck.valid) throw new Error(dobCheck.error);
+      updates.dateOfBirth = dobCheck.dob;
+    }
+    if (updates.idProofType !== undefined || updates.idProofNumber !== undefined || updates.idProofMasked !== undefined) {
+      const nextType = updates.idProofType ?? member.idProofType ?? '';
+      const rawIdVal = updates.idProofNumber !== undefined
+        ? updates.idProofNumber
+        : (updates.idProofMasked ?? member.idProofMasked ?? '');
+      const kycCheck = normalizeAndMaskGovtId(nextType, rawIdVal);
+      if (!kycCheck.valid) throw new Error(kycCheck.error);
+      updates.idProofType = kycCheck.idProofType;
+      updates.idProofMasked = kycCheck.idProofMasked;
+      delete updates.idProofNumber;
+    }
+    if (updates.address !== undefined) {
+      updates.address = normalizeMemberAddress(updates.address);
+    }
+    if (updates.bloodGroup !== undefined) {
+      updates.bloodGroup = BLOOD_GROUPS.includes(updates.bloodGroup) ? updates.bloodGroup : '';
     }
     const prevSnapshot = JSON.parse(JSON.stringify(member));
     Object.assign(member, updates);
@@ -3915,6 +3964,14 @@ class StoreService {
       Phone: m.phone,
       Email: m.email || '',
       Gender: m.gender,
+      DateOfBirth: m.dateOfBirth || '',
+      BloodGroup: m.bloodGroup || '',
+      IDProofType: m.idProofType || '',
+      IDProofMasked: m.idProofMasked || '',
+      Address: formatMemberAddress(m.address),
+      EmergencyContact: m.emergencyContact?.name || '',
+      EmergencyPhone: m.emergencyContact?.phone || '',
+      EmergencyRelation: m.emergencyContact?.relation || '',
       Goal: m.goal || '',
       Trainer: m.trainerName || '',
       JoiningDate: m.joiningDate,

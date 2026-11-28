@@ -309,7 +309,9 @@ service cloud.firestore {
         u.role == 'super_admin' || (
           u.get('gymId', '') == oldData.gymId && (
             u.role == 'gym_owner' ||
-            (u.role == 'receptionist' && isNotCancelledByReceptionist(oldData, newData)) ||
+            (u.role == 'receptionist' &&
+             (areImmutableFieldsUnchanged(newData, oldData, ['currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory']) ||
+              isNotCancelledByReceptionist(oldData, newData))) ||
             (u.role == 'member' &&
              oldData.gymId is string && oldData.gymId != '' && oldData.gymId != 'platform' &&
              'memberId' in u && u.memberId is string && u.memberId != '' &&
@@ -337,8 +339,9 @@ service cloud.firestore {
           u.role == 'member'
             ? isValidImageRef(newData.get('photoUrl', ''))
             : ((newData.joiningDate == oldData.get('joiningDate', '') ||
-                !(oldData.get('joiningDate', '') is string && oldData.get('joiningDate', '').size() == 10)) &&
-               isValidMember(newData, memberDocId))
+                (!(oldData.get('joiningDate', '') is string && oldData.get('joiningDate', '').size() == 10) &&
+                 isValidDateOnly(newData.joiningDate))) &&
+               isValidMemberBody(newData))
         );
     }
 
@@ -599,7 +602,6 @@ service cloud.firestore {
     function isValidQueuedSubscription(sub) {
       return sub is map &&
         sub.keys().size() <= 17 &&
-        sub.subscriptionId is string && sub.subscriptionId.size() <= 64 &&
         sub.planName is string && sub.planName.size() <= 100 &&
         sub.fee is int && sub.fee >= 0 &&
         sub.status in ['scheduled', 'cancelled'];
@@ -608,14 +610,9 @@ service cloud.firestore {
     function isValidSubscriptionMap(sub) {
       return sub is map ? (
         sub.keys().hasOnly(['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason', 'cancelledAt', 'cancelledBy', 'cancelReason']) &&
-        sub.subscriptionId is string && sub.subscriptionId.size() <= 64 &&
         sub.planName is string && sub.planName.size() <= 100 &&
-        sub.startDate is string &&
-        sub.endDate is string &&
         sub.fee is int && sub.fee >= 0 &&
         sub.status in ['active', 'expiring_soon', 'expired', 'frozen', 'scheduled', 'cancelled'] &&
-        sub.daysRemaining is int &&
-        isOptInt(sub.get('discount', 0), 100000000) &&
         (!('promoCode' in sub) || isOptStr(sub.promoCode, 32)) &&
         (!('cancelReason' in sub) || isOptStr(sub.cancelReason, 300))
       ) : sub == null;
@@ -625,13 +622,30 @@ service cloud.firestore {
       return ec is map ? ec.keys().hasOnly(['name', 'phone', 'relation']) : ec == null;
     }
 
-    function isValidMember(data, memberDocId) {
+    function isValidIdProofMasked(idType, masked) {
+      return masked == null || (
+        masked is string && (
+          idType == 'Aadhaar'
+            ? (masked == '' || masked.matches('^XXXX-XXXX-[0-9]{4}$'))
+            : masked.size() <= 32
+        )
+      );
+    }
+
+    function isValidMemberAddress(addr) {
+      return addr is map ? (
+        addr.keys().hasOnly(['street', 'city', 'state', 'pincode']) &&
+        isOptStr(addr.get('street', ''), 200) &&
+        isOptStr(addr.get('city', ''), 80) &&
+        isOptStr(addr.get('state', ''), 80) &&
+        isOptStr(addr.get('pincode', ''), 12)
+      ) : addr == null;
+    }
+
+    function isValidMemberBody(data) {
       let sh = data.get('subscriptionHistory', []);
       let us = data.get('upcomingSubscriptions', []);
-      return data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan']) &&
-        data.memberId is string && data.memberId != '' && data.memberId.size() <= 64 &&
-        data.gymId is string && data.gymId != '' && data.gymId != 'platform' &&
-        memberDocId == data.gymId + '_' + data.memberId &&
+      return data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'bloodGroup', 'idProofType', 'idProofMasked', 'address']) &&
         data.fullName is string && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() <= 25 &&
         isOptStr(data.get('phoneE164', ''), 25) &&
@@ -640,18 +654,29 @@ service cloud.firestore {
         isValidImageRef(data.get('photoUrl', '')) &&
         data.get('gender', '') in ['', 'male', 'female', 'other', null] &&
         isOptDateOnly(data.get('dateOfBirth', '')) &&
-        isValidDateOnly(data.joiningDate) &&
         data.status in ['active', 'inactive'] &&
         data.totalOutstandingBalance is int && data.totalOutstandingBalance >= 0 &&
         isValidSubscriptionMap(data.get('currentSubscription', null)) &&
-        (sh is list ? (sh.size() <= 100 && (sh.size() == 0 || (sh[0] is map && sh[0].fee is int))) : sh == null) &&
+        (sh is list ? sh.size() <= 100 : sh == null) &&
         (us is list ? (us.size() <= 10 && (us.size() == 0 || (isValidQueuedSubscription(us[0]) && (us.size() < 2 || isValidQueuedSubscription(us[1]))))) : us == null) &&
         isValidEmergencyContact(data.get('emergencyContact', null)) &&
         isOptStr(data.get('notes', ''), 500) &&
         isOptStr(data.get('trainerName', ''), 100) &&
         isOptStr(data.get('goal', ''), 150) &&
         isOptStr(data.get('workoutPlan', ''), 2000) &&
-        isOptStr(data.get('dietPlan', ''), 2000);
+        isOptStr(data.get('dietPlan', ''), 2000) &&
+        data.get('bloodGroup', '') in ['', 'A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', null] &&
+        data.get('idProofType', '') in ['', 'Aadhaar', 'PAN', 'Driving License', 'Passport', 'Voter ID', 'Student ID', null] &&
+        isValidIdProofMasked(data.get('idProofType', ''), data.get('idProofMasked', '')) &&
+        isValidMemberAddress(data.get('address', null));
+    }
+
+    function isValidMember(data, memberDocId) {
+      return isValidMemberBody(data) &&
+        data.memberId is string && data.memberId != '' && data.memberId.size() <= 64 &&
+        data.gymId is string && data.gymId != '' && data.gymId != 'platform' &&
+        memberDocId == data.gymId + '_' + data.memberId &&
+        isValidDateOnly(data.joiningDate);
     }
 
     function isValidPlan(data, planId) {

@@ -4,6 +4,7 @@ import { hasFeature } from '../config/features.js';
 import { playCashChime } from '../utils/audio.js';
 import { escapeHtml } from '../utils/media.js';
 import { generateQrDataUrl } from '../utils/qr.js';
+import { formatMemberAddress } from '../utils/kyc.js';
 
 export function renderBilling() {
   const gym = store.getActiveGym();
@@ -408,6 +409,7 @@ export function renderBilling() {
                 <div class="font-bold text-slate-950" id="receipt-member-name">${escapeHtml(initialMember.fullName)}</div>
                 <div class="text-slate-600">Member ID: <span class="font-mono font-bold text-slate-800" id="receipt-member-id">${escapeHtml(initialMember.memberId)}</span></div>
                 <div class="text-slate-600">Contact: <span id="receipt-member-phone">${escapeHtml(initialMember.phone)}</span></div>
+                <div id="receipt-member-address" class="text-[11px] text-slate-500 mt-0.5 ${formatMemberAddress(initialMember.address) ? '' : 'hidden'}">${escapeHtml(formatMemberAddress(initialMember.address))}</div>
               </div>
 
               <!-- Itemized Table -->
@@ -748,6 +750,7 @@ export function initBillingEvents() {
     const rName = document.getElementById('receipt-member-name');
     const rId = document.getElementById('receipt-member-id');
     const rPhone = document.getElementById('receipt-member-phone');
+    const rAddr = document.getElementById('receipt-member-address');
     const planNameEl = document.getElementById('pos-plan-name');
     const basePriceEl = document.getElementById('pos-base-price');
     const netPayableEl = document.getElementById('pos-net-payable');
@@ -764,6 +767,11 @@ export function initBillingEvents() {
     if (rName) rName.textContent = member.fullName;
     if (rId) rId.textContent = member.memberId;
     if (rPhone) rPhone.textContent = member.phone;
+    if (rAddr) {
+      const addrStr = formatMemberAddress(member.address);
+      rAddr.textContent = addrStr;
+      rAddr.classList.toggle('hidden', !addrStr);
+    }
 
     const txType = selectTxType?.value || 'renew';
     const priorDuesRow = document.getElementById('pos-prior-dues-row');

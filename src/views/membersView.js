@@ -3,6 +3,14 @@ import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
 import { isAtMemberLimit, SUBSCRIPTION_TIERS } from '../config/features.js';
 import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, buildWhatsAppLink, getAvatarFallbackDataUrl } from '../utils/media.js';
+import {
+  BLOOD_GROUPS,
+  GOVT_ID_TYPES,
+  normalizeAndMaskGovtId,
+  validateMemberDob,
+  calculateAgeYears,
+  formatMemberAddress
+} from '../utils/kyc.js';
 
 export function renderMembers() {
   const gym = store.getActiveGym();
@@ -260,12 +268,28 @@ export function renderMembers() {
               <span id="profile-modal-email" class="text-white truncate block"></span>
             </div>
             <div class="min-w-0">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Date of Birth</span>
+              <span id="profile-modal-dob" class="text-white block"></span>
+            </div>
+            <div class="min-w-0">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Blood Group</span>
+              <span id="profile-modal-blood" class="font-mono font-bold text-rose-400 block"></span>
+            </div>
+            <div class="min-w-0">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">KYC / Govt ID</span>
+              <span id="profile-modal-kyc" class="font-mono text-emerald-400 block break-all"></span>
+            </div>
+            <div class="min-w-0 sm:col-span-2">
               <span class="text-[10px] uppercase font-bold text-slate-500 block">Emergency Contact</span>
-              <span id="profile-modal-emergency" class="text-white truncate block"></span>
+              <span id="profile-modal-emergency" class="text-white block break-words"></span>
             </div>
             <div>
               <span class="text-[10px] uppercase font-bold text-slate-500 block">Pending Balance</span>
               <span id="profile-modal-balance" class="font-mono font-bold text-amber-400 block"></span>
+            </div>
+            <div class="col-span-2 sm:col-span-4 pt-2 border-t border-white/5 min-w-0">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Residential Address</span>
+              <span id="profile-modal-address" class="text-slate-200 block break-words mt-0.5"></span>
             </div>
           </div>
 
@@ -462,7 +486,7 @@ export function renderMembers() {
                 <input type="tel" id="edit-member-phone" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
               </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Email</label>
                 <input type="email" id="edit-member-email" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
@@ -475,15 +499,52 @@ export function renderMembers() {
                   <option value="other">Other</option>
                 </select>
               </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Date of Birth</label>
+                <input type="date" id="edit-member-dob" max="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Blood Group</label>
+                <select id="edit-member-blood" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono">
+                  <option value="">Not specified</option>
+                  ${BLOOD_GROUPS.filter(Boolean).map(bg => `<option value="${escapeHtml(bg)}">${escapeHtml(bg)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Govt ID Type</label>
+                <select id="edit-member-id-type" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white">
+                  <option value="">None</option>
+                  ${GOVT_ID_TYPES.filter(Boolean).map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">ID Number (Auto-Masked)</label>
+                <input type="text" id="edit-member-id-number" maxlength="24" placeholder="12-digit Aadhaar / ID" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5 space-y-2.5">
+              <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Residential Address</div>
+              <input type="text" id="edit-member-street" maxlength="200" placeholder="House / Flat No., Street, Locality" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white" />
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="edit-member-city" maxlength="80" placeholder="City" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white" />
+                <input type="text" id="edit-member-state" maxlength="80" placeholder="State" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white" />
+                <input type="text" id="edit-member-pincode" maxlength="12" placeholder="PIN Code" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Emergency Contact Name</label>
-                <input type="text" id="edit-member-em-name" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+                <input type="text" id="edit-member-em-name" maxlength="100" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
               </div>
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Emergency Phone</label>
-                <input type="tel" id="edit-member-em-phone" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+                <input type="tel" id="edit-member-em-phone" maxlength="25" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Relation</label>
+                <input type="text" id="edit-member-em-relation" maxlength="50" placeholder="Parent / Spouse" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -532,13 +593,13 @@ export function renderMembers() {
           <form id="form-new-member" class="flex flex-col gap-3.5 sm:gap-4 text-xs">
             <div>
               <label class="block text-slate-300 font-semibold mb-1">Full Name *</label>
-              <input type="text" id="new-member-name" required placeholder="e.g. Arjun Kapoor" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+              <input type="text" id="new-member-name" required maxlength="100" placeholder="e.g. Arjun Kapoor" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Phone Number *</label>
-                <input type="tel" id="new-member-phone" required placeholder="+91 98765 00000" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500 font-mono"/>
+                <input type="tel" id="new-member-phone" required maxlength="25" placeholder="+91 98765 00000" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500 font-mono"/>
               </div>
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Gender</label>
@@ -546,6 +607,86 @@ export function renderMembers() {
                   <option value="male">Male</option>
                   <option value="female">Female</option>
                   <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Date of Birth</label>
+                <input type="date" id="new-member-dob" max="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500 font-mono"/>
+              </div>
+            </div>
+
+            <!-- KYC & Blood Group (DPDP/UIDAI Safe Auto-Masking) -->
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm text-cyan-400">verified_user</span>
+                  <span>KYC Identity &amp; Medical Safety</span>
+                </span>
+                <span class="text-[10px] text-emerald-400 font-semibold">Auto-masked on save</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">ID Proof Type</label>
+                  <select id="new-member-id-type" class="w-full px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+                    <option value="Aadhaar" selected>Aadhaar Card</option>
+                    <option value="PAN">PAN Card</option>
+                    <option value="Driving License">Driving License</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Voter ID">Voter ID</option>
+                    <option value="Student ID">Student ID</option>
+                    <option value="">Skip ID</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Aadhaar / ID Number</label>
+                  <input type="text" id="new-member-id-number" maxlength="24" placeholder="e.g. 4123 5678 9012" class="w-full px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Blood Group</label>
+                  <select id="new-member-blood" class="w-full px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500">
+                    <option value="">Not known</option>
+                    ${BLOOD_GROUPS.filter(Boolean).map(bg => `<option value="${escapeHtml(bg)}">${escapeHtml(bg)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <p class="text-[10px] text-slate-400 leading-relaxed">
+                For UIDAI / privacy compliance, full 12-digit Aadhaar is validated and stored masked as <span class="font-mono text-emerald-400">XXXX-XXXX-1234</span>.
+              </p>
+            </div>
+
+            <!-- Residential Address -->
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-amber-400">home_pin</span>
+                <span>Residential Address</span>
+              </div>
+              <input type="text" id="new-member-street" maxlength="200" placeholder="House / Flat No., Building, Street, Locality" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="new-member-city" maxlength="80" placeholder="City (e.g. Bengaluru)" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                <input type="text" id="new-member-state" maxlength="80" placeholder="State" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                <input type="text" id="new-member-pincode" maxlength="12" placeholder="PIN Code (e.g. 560038)" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+              </div>
+            </div>
+
+            <!-- Emergency Contact (Split cleanly) -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Emergency Contact Name</label>
+                <input type="text" id="new-member-em-name" maxlength="100" placeholder="e.g. Rajesh Kapoor" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Emergency Phone</label>
+                <input type="tel" id="new-member-em-phone" maxlength="25" placeholder="+91 98765 11111" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Relation</label>
+                <select id="new-member-em-relation" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+                  <option value="Parent">Parent</option>
+                  <option value="Spouse">Spouse</option>
+                  <option value="Sibling">Sibling</option>
+                  <option value="Friend">Friend</option>
+                  <option value="Doctor">Doctor</option>
+                  <option value="Contact" selected>Other Contact</option>
                 </select>
               </div>
             </div>
@@ -595,8 +736,23 @@ export function renderMembers() {
                 </select>
               </div>
               <div>
-                <label class="block text-slate-300 font-semibold mb-1">Emergency Contact</label>
-                <input type="text" id="new-member-emergency" placeholder="Name & Phone" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                <label class="block text-slate-300 font-semibold mb-1">UTR / Payment Ref</label>
+                <input type="text" id="new-member-pay-ref" maxlength="40" placeholder="Optional UTR / Ref ID" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Fitness Goal <span class="text-slate-500">(optional)</span></label>
+                <input type="text" id="new-member-goal" maxlength="150" placeholder="Fat Loss / Strength" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Assigned Trainer</label>
+                <input type="text" id="new-member-trainer" maxlength="100" placeholder="Coach Arjun" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Medical / Desk Note</label>
+                <input type="text" id="new-member-notes" maxlength="500" placeholder="Injuries / Locker #" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
               </div>
             </div>
 
@@ -822,8 +978,12 @@ export function initMembersEvents() {
       const joined = document.getElementById('profile-modal-joined');
       const phone = document.getElementById('profile-modal-phone');
       const email = document.getElementById('profile-modal-email');
+      const dobEl = document.getElementById('profile-modal-dob');
+      const bloodEl = document.getElementById('profile-modal-blood');
+      const kycEl = document.getElementById('profile-modal-kyc');
       const emergency = document.getElementById('profile-modal-emergency');
       const balance = document.getElementById('profile-modal-balance');
+      const addrEl = document.getElementById('profile-modal-address');
       const planName = document.getElementById('profile-modal-plan-name');
       const planStatus = document.getElementById('profile-modal-plan-status');
       const planDates = document.getElementById('profile-modal-plan-dates');
@@ -836,8 +996,22 @@ export function initMembersEvents() {
       if (joined) joined.textContent = member.joiningDate;
       if (phone) phone.textContent = member.phone;
       if (email) email.textContent = member.email || 'None on file';
-      if (emergency) emergency.textContent = member.emergencyContact?.name ? `${member.emergencyContact.name} (${member.emergencyContact.relation || 'Contact'})` : 'None';
+      if (dobEl) {
+        const age = calculateAgeYears(member.dateOfBirth);
+        dobEl.textContent = member.dateOfBirth ? `${member.dateOfBirth}${age !== null ? ` (${age}y)` : ''}` : 'Not provided';
+      }
+      if (bloodEl) bloodEl.textContent = member.bloodGroup || '—';
+      if (kycEl) kycEl.textContent = member.idProofMasked ? `${member.idProofType || 'ID'} • ${member.idProofMasked}` : 'Not verified';
+      if (emergency) {
+        const ecParts = [
+          member.emergencyContact?.name,
+          member.emergencyContact?.relation ? `(${member.emergencyContact.relation})` : '',
+          member.emergencyContact?.phone ? `• ${member.emergencyContact.phone}` : ''
+        ].filter(Boolean);
+        emergency.textContent = ecParts.length ? ecParts.join(' ') : 'None';
+      }
       if (balance) balance.textContent = `₹${(member.totalOutstandingBalance / 100).toLocaleString('en-IN')}`;
+      if (addrEl) addrEl.textContent = formatMemberAddress(member.address) || 'No address on file';
       if (notes) notes.textContent = member.notes ? `Note: ${member.notes}` : '';
 
       const sub = member.currentSubscription;
@@ -1336,10 +1510,19 @@ export function initMembersEvents() {
     document.getElementById('edit-member-phone').value = member.phone || '';
     document.getElementById('edit-member-email').value = member.email || '';
     document.getElementById('edit-member-gender').value = member.gender || 'male';
+    document.getElementById('edit-member-dob').value = member.dateOfBirth || '';
+    document.getElementById('edit-member-blood').value = member.bloodGroup || '';
+    document.getElementById('edit-member-id-type').value = member.idProofType || '';
+    document.getElementById('edit-member-id-number').value = member.idProofMasked || '';
+    document.getElementById('edit-member-street').value = member.address?.street || '';
+    document.getElementById('edit-member-city').value = member.address?.city || '';
+    document.getElementById('edit-member-state').value = member.address?.state || '';
+    document.getElementById('edit-member-pincode').value = member.address?.pincode || '';
     document.getElementById('edit-member-photo-url').value = member.photoUrl || '';
     document.getElementById('edit-member-photo-preview').src = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, store.getActiveGym()?.branding?.primaryColor);
     document.getElementById('edit-member-em-name').value = member.emergencyContact?.name || '';
     document.getElementById('edit-member-em-phone').value = member.emergencyContact?.phone || '';
+    document.getElementById('edit-member-em-relation').value = member.emergencyContact?.relation || 'Contact';
     document.getElementById('edit-member-trainer').value = member.trainerName || '';
     document.getElementById('edit-member-goal').value = member.goal || '';
     document.getElementById('edit-member-workout').value = member.workoutPlan || '';
@@ -1547,9 +1730,18 @@ export function initMembersEvents() {
     const phone = document.getElementById('edit-member-phone')?.value?.trim();
     const email = document.getElementById('edit-member-email')?.value?.trim() || '';
     const gender = document.getElementById('edit-member-gender')?.value || 'male';
+    const dateOfBirth = document.getElementById('edit-member-dob')?.value?.trim() || '';
+    const bloodGroup = document.getElementById('edit-member-blood')?.value || '';
+    const idProofType = document.getElementById('edit-member-id-type')?.value || '';
+    const idProofNumber = document.getElementById('edit-member-id-number')?.value?.trim() || '';
+    const street = document.getElementById('edit-member-street')?.value?.trim() || '';
+    const city = document.getElementById('edit-member-city')?.value?.trim() || '';
+    const state = document.getElementById('edit-member-state')?.value?.trim() || '';
+    const pincode = document.getElementById('edit-member-pincode')?.value?.trim() || '';
     const photoUrl = document.getElementById('edit-member-photo-url')?.value?.trim() || '';
     const emName = document.getElementById('edit-member-em-name')?.value?.trim() || '';
     const emPhone = document.getElementById('edit-member-em-phone')?.value?.trim() || '';
+    const emRelation = document.getElementById('edit-member-em-relation')?.value?.trim() || 'Contact';
     const trainerName = document.getElementById('edit-member-trainer')?.value?.trim() || '';
     const goal = document.getElementById('edit-member-goal')?.value?.trim() || '';
     const workoutPlan = document.getElementById('edit-member-workout')?.value?.trim() || '';
@@ -1558,6 +1750,16 @@ export function initMembersEvents() {
 
     if (!isValidImageReference(photoUrl)) {
       showToast('Member photo must be an uploaded JPG/PNG/WebP image or https:// URL.', 'warning');
+      return;
+    }
+    const dobCheck = validateMemberDob(dateOfBirth);
+    if (!dobCheck.valid) {
+      showToast(dobCheck.error, 'warning');
+      return;
+    }
+    const kycCheck = normalizeAndMaskGovtId(idProofType, idProofNumber);
+    if (!kycCheck.valid) {
+      showToast(kycCheck.error, 'warning');
       return;
     }
 
@@ -1570,13 +1772,18 @@ export function initMembersEvents() {
         phone,
         email,
         gender,
+        dateOfBirth: dobCheck.dob,
+        bloodGroup,
+        idProofType: kycCheck.idProofType,
+        idProofMasked: kycCheck.idProofMasked,
+        address: { street, city, state, pincode },
         photoUrl,
         trainerName,
         goal,
         workoutPlan,
         dietPlan,
         notes,
-        emergencyContact: { name: emName, phone: emPhone, relation: 'Contact' }
+        emergencyContact: { name: emName, phone: emPhone, relation: emRelation || 'Contact' }
       });
       showToast(`Member profile updated for ${fullName}!`, 'success');
       closeEditModal();
@@ -1774,16 +1981,39 @@ export function initMembersEvents() {
       const fullName = document.getElementById('new-member-name')?.value?.trim();
       const phone = document.getElementById('new-member-phone')?.value?.trim();
       const gender = document.getElementById('new-member-gender')?.value;
+      const dateOfBirth = document.getElementById('new-member-dob')?.value?.trim() || '';
+      const bloodGroup = document.getElementById('new-member-blood')?.value || '';
+      const idProofType = document.getElementById('new-member-id-type')?.value || '';
+      const idProofNumber = document.getElementById('new-member-id-number')?.value?.trim() || '';
+      const street = document.getElementById('new-member-street')?.value?.trim() || '';
+      const city = document.getElementById('new-member-city')?.value?.trim() || '';
+      const state = document.getElementById('new-member-state')?.value?.trim() || '';
+      const pincode = document.getElementById('new-member-pincode')?.value?.trim() || '';
+      const goal = document.getElementById('new-member-goal')?.value?.trim() || '';
+      const trainerName = document.getElementById('new-member-trainer')?.value?.trim() || '';
+      const notes = document.getElementById('new-member-notes')?.value?.trim() || '';
       const photoUrl = document.getElementById('new-member-photo-url')?.value?.trim() || '';
       const email = document.getElementById('new-member-email')?.value?.trim() || '';
       if (!isValidImageReference(photoUrl)) {
         showToast('Member photo must be an uploaded JPG/PNG/WebP image or https:// URL.', 'warning');
         return;
       }
+      const dobCheck = validateMemberDob(dateOfBirth);
+      if (!dobCheck.valid) {
+        showToast(dobCheck.error, 'warning');
+        return;
+      }
+      const kycCheck = normalizeAndMaskGovtId(idProofType, idProofNumber);
+      if (!kycCheck.valid) {
+        showToast(kycCheck.error, 'warning');
+        return;
+      }
       const portalPassword = document.getElementById('new-member-password')?.value || '';
       const planSelect = document.getElementById('new-member-plan');
       const paidAmountRupees = parseFloat(document.getElementById('new-member-paid')?.value) || 0;
-      const emergency = document.getElementById('new-member-emergency')?.value || '';
+      const emName = document.getElementById('new-member-em-name')?.value?.trim() || '';
+      const emPhone = document.getElementById('new-member-em-phone')?.value?.trim() || '';
+      const emRelation = document.getElementById('new-member-em-relation')?.value || 'Contact';
 
       if (portalPassword && portalPassword.length < 6) {
         showToast('Portal password must be at least 6 characters (or leave blank).', 'warning');
@@ -1800,6 +2030,7 @@ export function initMembersEvents() {
       const manualDiscRupees = Math.max(0, parseFloat(newMemberDiscInput?.value || '0') || 0);
       const manualDiscountPaise = Math.round(manualDiscRupees * 100);
       const paymentMethod = document.getElementById('new-member-pay-mode')?.value || 'UPI';
+      const paymentRef = document.getElementById('new-member-pay-ref')?.value?.trim() || 'ENROLLMENT';
 
       const gym = store.getActiveGym();
       if (isAtMemberLimit(gym, store.getMembers().length)) {
@@ -1823,6 +2054,14 @@ export function initMembersEvents() {
           phone,
           email,
           gender,
+          dateOfBirth: dobCheck.dob,
+          bloodGroup,
+          idProofType: kycCheck.idProofType,
+          idProofMasked: kycCheck.idProofMasked,
+          address: { street, city, state, pincode },
+          goal,
+          trainerName,
+          notes,
           photoUrl,
           currentSubscription: {
             subscriptionId: 'sub_' + Date.now(),
@@ -1840,10 +2079,11 @@ export function initMembersEvents() {
           manualDiscountPaise,
           initialPaidPaise: paidPaise,
           initialPaymentMethod: paymentMethod,
+          initialPaymentRef: paymentRef,
           emergencyContact: {
-            name: emergency,
-            phone: '',
-            relation: 'Contact'
+            name: emName,
+            phone: emPhone,
+            relation: emRelation
           }
         });
       } catch (err) {
