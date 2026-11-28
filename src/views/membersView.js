@@ -46,6 +46,12 @@ export function renderMembers() {
             </button>
           ` : ''}
           ${!isReceptionist ? `
+            ${isLiveFirebaseConfigured() ? `
+              <button type="button" id="btn-copy-club-portal-link" class="flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 transition-all" title="Copy branded Member Portal link for your club">
+                <span class="material-symbols-outlined text-base">link</span>
+                <span>Club Portal Link</span>
+              </button>
+            ` : ''}
             ${isLiveFirebaseConfigured() && members.length > 0 ? `
               <button id="btn-bulk-member-logins" class="flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-all">
                 <span class="material-symbols-outlined text-base">key</span>
@@ -1292,11 +1298,24 @@ export function initMembersEvents() {
     }
   }
 
-  // Credentials Share Modal & Existing Member Portal Login Actions
+  // Copy Club Member Portal Link & Credentials Share Modal
+  document.getElementById('btn-copy-club-portal-link')?.addEventListener('click', async () => {
+    const gym = store.getActiveGym();
+    const baseHref = window.location.href.split('#')[0];
+    const url = `${baseHref}#/login?tab=member&clubId=${encodeURIComponent(gym.gymId)}&clubName=${encodeURIComponent(gym.gymName || 'Gym')}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`${gym.gymName} Member Portal link copied! Share on WhatsApp / Reception.`, 'success', 4000);
+    } catch (_) {
+      showToast('Could not copy automatically.', 'info');
+    }
+  });
+
   const credModal = document.getElementById('modal-member-credentials');
   const openCredentialsModal = ({ member, email, password, mode }) => {
     const gym = store.getActiveGym();
-    const loginUrl = `${window.location.origin}/#/login`;
+    const baseHref = window.location.href.split('#')[0];
+    const loginUrl = `${baseHref}#/login?tab=member&clubId=${encodeURIComponent(gym.gymId)}&clubName=${encodeURIComponent(gym.gymName || 'Gym')}`;
     const slip = [
       `${gym.gymName} — Member Portal Login`,
       `Member Name: ${member.fullName}`,

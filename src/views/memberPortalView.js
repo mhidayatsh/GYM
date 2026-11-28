@@ -461,43 +461,77 @@ export function renderMemberPortal() {
   const member = auth.getLinkedMember();
 
   if (!member) {
+    const clubHint = auth.getPendingClubHint();
+    const isVerifiedIdentity = Boolean(
+      !isLive ||
+      !currentUser.email ||
+      auth.isEmailVerified() ||
+      currentUser.authProvider === 'phone'
+    );
+    const copyIdentifier = currentUser.email || currentUser.phone || '';
     return `
       <div class="flex justify-center w-full min-h-[100dvh] sm:min-h-[640px] p-4 sm:py-6 animate-fadeIn">
-        <div class="w-full max-w-md bg-slate-950 border border-white/10 rounded-[32px] p-6 shadow-2xl flex flex-col items-center justify-center min-h-[500px] text-center relative">
+        <div class="w-full max-w-md bg-slate-950 border border-white/10 rounded-[32px] p-6 shadow-2xl flex flex-col items-center justify-center min-h-[520px] text-center relative">
           <button type="button" class="btn-theme-toggle absolute top-4 right-4 p-2 rounded-xl bg-slate-900 text-slate-300 border border-white/10" title="Switch Theme">
             <span class="material-symbols-outlined text-base theme-toggle-icon text-amber-400">light_mode</span>
           </button>
           <div class="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4">
             <span class="material-symbols-outlined text-cyan-400 text-3xl">badge</span>
           </div>
-          <h2 class="text-lg font-bold text-white mb-2">${isLive ? 'Membership Pass Not Linked Yet' : 'No Member Record Found'}</h2>
-          <p class="text-xs text-slate-400 mb-4 leading-relaxed max-w-xs">
-            ${isLive
-              ? `Signed in as <strong class="text-white">${escapeHtml(currentUser.phone || currentUser.email || currentUser.fullName)}</strong>. Ask your gym front desk to enroll you using this exact mobile number or email, then tap Refresh.`
-              : 'Please enroll a member first from the Members Directory.'}
-          </p>
-          ${isLive && !auth.isEmailVerified() && currentUser.email ? `
-            <div class="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 max-w-xs">
-              Verify your email (<strong class="text-white">${escapeHtml(currentUser.email)}</strong>) using the link sent to your inbox before clicking Refresh below.
-              <button id="btn-resend-member-verify" class="block mx-auto mt-2 underline font-bold text-amber-200 hover:text-white">
-                Resend Verification Email
-              </button>
-            </div>
+          <h2 class="text-lg font-bold text-white mb-1">${isLive ? 'Activate Your Club Membership Pass' : 'No Member Record Found'}</h2>
+          ${clubHint?.clubName ? `
+            <span class="mb-3 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Club: ${escapeHtml(clubHint.clubName)}
+            </span>
           ` : ''}
+
           ${isLive ? `
-            <div class="flex flex-col gap-2 w-full max-w-xs">
+            <div class="w-full max-w-xs space-y-2.5 text-left my-3 text-[11px]">
+              <div class="p-3 rounded-xl bg-slate-900 border ${isVerifiedIdentity ? 'border-emerald-500/30' : 'border-amber-500/30'}">
+                <div class="flex items-center justify-between gap-2 font-bold text-white">
+                  <span>1. Verify Email / Identity</span>
+                  <span class="${isVerifiedIdentity ? 'text-emerald-400' : 'text-amber-400'}">${isVerifiedIdentity ? 'Verified ✓' : 'Action Needed'}</span>
+                </div>
+                <p class="text-slate-400 mt-1 break-all">
+                  Signed in as <strong class="text-white">${escapeHtml(currentUser.email || currentUser.phone || currentUser.fullName)}</strong>
+                </p>
+                ${!isVerifiedIdentity && currentUser.email ? `
+                  <button type="button" id="btn-resend-member-verify" class="mt-2 px-3 py-1.5 rounded-lg font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 w-full text-center">
+                    Resend Verification Email
+                  </button>
+                ` : ''}
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
+                <div class="flex items-center justify-between gap-2 font-bold text-white">
+                  <span>2. Front-Desk Gym Enrollment</span>
+                  <span class="text-cyan-400">Waiting Match</span>
+                </div>
+                <p class="text-slate-400 mt-1 leading-relaxed">
+                  You become a member of whichever gym enrolls you. Ask your club desk to save <strong class="text-white">${escapeHtml(copyIdentifier || 'your email/phone')}</strong> in your profile, then tap Sync below.
+                </p>
+                ${copyIdentifier ? `
+                  <button type="button" id="btn-copy-unlinked-id" data-copy="${escapeHtml(copyIdentifier)}" class="mt-2 px-3 py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 w-full text-center">
+                    Copy My Login Email / Phone
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2 w-full max-w-xs mt-2">
               <button id="btn-refresh-member-link" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-cyan-400 hover:bg-cyan-300 text-slate-950 transition-all shadow-lg shadow-cyan-400/20 flex items-center justify-center gap-2">
                 <span class="material-symbols-outlined text-base">sync</span>
                 <span>Check &amp; Link My Gym Pass</span>
               </button>
-              <a href="#/settings" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10">
+              <a href="#/settings" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 text-center">
                 Profile &amp; Photo Settings
               </a>
               <button id="btn-portal-signout-unlinked" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 border border-white/10">
-                Sign Out
+                Sign Out / Switch Account
               </button>
             </div>
           ` : `
+            <p class="text-xs text-slate-400 mb-4 max-w-xs">Please enroll a member first from the Members Directory.</p>
             <a href="#/members" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members</a>
           `}
         </div>
@@ -1778,6 +1812,15 @@ export function initMemberPortalEvents() {
   };
   document.getElementById('btn-portal-logout')?.addEventListener('click', handlePortalLogout);
   document.getElementById('btn-portal-signout-unlinked')?.addEventListener('click', handlePortalLogout);
+
+  document.getElementById('btn-copy-unlinked-id')?.addEventListener('click', async (e) => {
+    const val = e.currentTarget.getAttribute('data-copy') || '';
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast(`Copied "${val}" — share this with your gym desk.`, 'success');
+    } catch (_) {}
+  });
 
   document.getElementById('btn-refresh-member-link')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;

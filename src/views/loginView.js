@@ -52,6 +52,15 @@ export function renderLogin() {
   const isLive = isLiveFirebaseConfigured();
   const gyms = Object.values(store.data.gyms || {});
   const activeGym = store.getActiveGym();
+  const hashQuery = window.location.hash.split('?')[1];
+  const loginParams = hashQuery ? new URLSearchParams(hashQuery) : null;
+  const clubIdParam = String(loginParams?.get('clubId') || '').trim().slice(0, 64);
+  const clubNameParam = String(loginParams?.get('clubName') || '').trim().slice(0, 120);
+  if (clubIdParam || clubNameParam) {
+    auth.setPendingClubHint({ clubId: clubIdParam, clubName: clubNameParam });
+  }
+  const clubHint = clubNameParam ? { clubId: clubIdParam, clubName: clubNameParam } : auth.getPendingClubHint();
+  const defaultMemberTab = loginParams?.get('tab') === 'member' || Boolean(clubIdParam || clubNameParam);
 
   return `
     <div class="min-h-[88vh] flex items-center justify-center py-4 px-4 animate-fadeIn">
@@ -71,8 +80,8 @@ export function renderLogin() {
           <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-2.5 shadow-lg shadow-emerald-500/10 border border-emerald-500/30">
             <span class="material-symbols-outlined text-2xl">fitness_center</span>
           </div>
-          <h1 class="text-2xl font-black text-white tracking-tight">FitPulse Portal</h1>
-          <p class="text-xs text-slate-400 mt-0.5">Multi-Gym Management &amp; Member Access</p>
+          <h1 class="text-2xl font-black text-white tracking-tight">${clubHint?.clubName ? escapeHtml(clubHint.clubName) : 'FitPulse Portal'}</h1>
+          <p class="text-xs text-slate-400 mt-0.5">${clubHint?.clubName ? 'Member Digital Pass &amp; Club Portal' : 'Multi-Gym Management &amp; Member Access'}</p>
           <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
             isLive
               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
@@ -91,16 +100,16 @@ export function renderLogin() {
 
         <!-- Auth Tabs -->
         <div class="flex items-center bg-slate-950/80 p-1 rounded-xl mb-5 border border-white/5 text-xs font-semibold relative z-10">
-          <button type="button" class="tab-login-mode flex-1 py-2 rounded-lg transition-all text-white bg-slate-800 shadow" data-tab="staff">
+          <button type="button" class="tab-login-mode flex-1 py-2 rounded-lg transition-all ${defaultMemberTab ? 'text-slate-400 hover:text-white' : 'text-white bg-slate-800 shadow'}" data-tab="staff">
             Staff &amp; Owner
           </button>
-          <button type="button" class="tab-login-mode flex-1 py-2 rounded-lg transition-all text-slate-400 hover:text-white" data-tab="member">
+          <button type="button" class="tab-login-mode flex-1 py-2 rounded-lg transition-all ${defaultMemberTab ? 'text-white bg-slate-800 shadow' : 'text-slate-400 hover:text-white'}" data-tab="member">
             Member Access
           </button>
         </div>
 
         <!-- TAB 1: Staff / Owner / Super Admin -->
-        <div id="panel-login-staff" class="flex flex-col gap-4 text-xs relative z-10">
+        <div id="panel-login-staff" class="${defaultMemberTab ? 'hidden ' : ''}flex flex-col gap-4 text-xs relative z-10">
           <form id="form-login-staff" class="flex flex-col gap-4">
             ${!isLive && gyms.length > 0 ? `
               <div>
@@ -184,7 +193,7 @@ export function renderLogin() {
         </div>
 
         <!-- TAB 2: Member Access (Phone OTP + Email/Google Fallback) -->
-        <div id="panel-login-member" class="hidden flex flex-col gap-3.5 text-xs relative z-10">
+        <div id="panel-login-member" class="${defaultMemberTab ? '' : 'hidden '}flex flex-col gap-3.5 text-xs relative z-10">
           ${isLive ? `
             <div class="flex items-center justify-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/5 text-[11px]">
               <button type="button" id="btn-member-mode-email" class="flex-1 py-1.5 px-2 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap flex items-center justify-center gap-1.5">
@@ -262,28 +271,37 @@ export function renderLogin() {
             </div>
           </form>
 
-          <!-- Sub-panel B: Member Email / Sign Up / Google -->
+          <!-- Sub-panel B: Member Email / Activate Portal / Google -->
           ${isLive ? `
             <div id="member-email-fallback" class="flex flex-col gap-2.5">
-              <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-[11px] text-cyan-300 leading-relaxed">
-                Sign in with your desk <strong class="text-white">Email &amp; Password</strong>, use <strong class="text-white">Forgot / Set Password</strong>, or tap <strong class="text-white">New Member? Sign Up</strong>.
+              <div id="member-portal-mode-banner" class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-[11px] text-cyan-300 leading-relaxed">
+                <span id="member-portal-mode-banner-text">
+                  ${clubHint?.clubName
+                    ? `Enrolled at <strong class="text-white">${escapeHtml(clubHint.clubName)}</strong>? Sign in below, tap <strong class="text-white">Activate Portal</strong> on first visit, or Continue with Google.`
+                    : `Enrolled at a FitPulse partner gym? Sign in below, tap <strong class="text-white">First time? Activate Portal</strong> on your initial visit, or Continue with Google.`}
+                </span>
               </div>
               <form id="form-login-member-email" class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between text-[11px] mb-0.5">
                   <span class="text-slate-400 font-semibold" id="member-email-mode-title">Sign in to Member Portal</span>
                   <button type="button" id="btn-toggle-member-signup" class="text-cyan-400 hover:underline font-bold">
-                    New Member? Sign Up
+                    First time? Activate Portal
                   </button>
                 </div>
 
-                <div id="member-signup-extra" class="hidden flex flex-col gap-3">
-                  <div>
-                    <label class="block text-slate-300 font-semibold mb-1">Full Name</label>
-                    <input type="text" id="member-reg-name" placeholder="Vikram Malhotra" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
+                <div id="member-signup-extra" class="hidden flex flex-col gap-2.5">
+                  <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[10px] text-amber-300 leading-relaxed">
+                    <strong>Requires existing gym registration:</strong> Enter the <strong>exact email address</strong> your gym front desk saved for you. After verifying your email, your profile links automatically to your gym.
                   </div>
-                  <div>
-                    <label class="block text-slate-300 font-semibold mb-1">Mobile Number (for Gym Match)</label>
-                    <input type="tel" id="member-reg-phone" placeholder="9876543210" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-cyan-400" />
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-slate-300 font-semibold mb-1">Full Name</label>
+                      <input type="text" id="member-reg-name" placeholder="Vikram Malhotra" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
+                    </div>
+                    <div>
+                      <label class="block text-slate-300 font-semibold mb-1">Mobile <span class="text-slate-500 font-normal">(optional)</span></label>
+                      <input type="tel" id="member-reg-phone" placeholder="9876543210" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-cyan-400" />
+                    </div>
                   </div>
                 </div>
 
@@ -588,12 +606,17 @@ export function initLoginEvents() {
     memberSignupMode = !memberSignupMode;
     extraSignupFields?.classList.toggle('hidden', !memberSignupMode);
     if (memberModeTitle) {
-      memberModeTitle.textContent = memberSignupMode ? 'Create Member Account' : 'Sign in to Member Portal';
+      memberModeTitle.textContent = memberSignupMode ? 'Activate Gym Member Portal' : 'Sign in to Member Portal';
     }
     if (memberSubmitLabel) {
-      memberSubmitLabel.textContent = memberSignupMode ? 'Create Member Account' : 'Sign In with Email';
+      memberSubmitLabel.textContent = memberSignupMode ? 'Create Portal Login & Link' : 'Sign In with Email';
     }
-    btnToggleSignup.textContent = memberSignupMode ? 'Already registered? Sign In' : 'New Member? Sign Up';
+    if (memPwdInput) {
+      memPwdInput.minLength = memberSignupMode ? 8 : 6;
+      memPwdInput.placeholder = memberSignupMode ? 'Set new password (min 8 chars)' : 'Min. 6 characters';
+      memPwdInput.autocomplete = memberSignupMode ? 'new-password' : 'current-password';
+    }
+    btnToggleSignup.textContent = memberSignupMode ? 'Already active? Sign In' : 'First time? Activate Portal';
   });
 
   document.getElementById('form-login-member-email')?.addEventListener('submit', async (e) => {
@@ -605,12 +628,23 @@ export function initLoginEvents() {
     const phone = document.getElementById('member-reg-phone')?.value?.trim() || '';
     const btn = document.getElementById('btn-member-email-submit');
 
-    setButtonLoading(btn, true, memberSignupMode ? 'Creating account...' : 'Signing in...');
+    if (memberSignupMode && password.length < 8) {
+      showLoginError('Please choose a stronger portal password (at least 8 characters).');
+      return;
+    }
+
+    setButtonLoading(btn, true, memberSignupMode ? 'Creating login...' : 'Signing in...');
     try {
       const user = memberSignupMode
         ? await auth.registerMemberWithEmail({ fullName: fullName || email.split('@')[0], email, password, phone })
         : await auth.loginWithEmailPassword(email, password);
-      showToast(`Welcome, ${user.fullName}!`, 'success');
+      showToast(
+        memberSignupMode && !auth.isEmailVerified()
+          ? 'Portal login created! Check your inbox to verify your email and link your gym pass.'
+          : `Welcome, ${user.fullName}!`,
+        'success',
+        4500
+      );
       window.location.hash = getPostLoginRoute(user.role);
     } catch (err) {
       showLoginError(err.message);

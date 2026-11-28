@@ -288,7 +288,8 @@ class AuthService {
 
     // 3. If Member, try matching an enrolled gym member record by phoneE164 or verified email
     if (role === ROLES.MEMBER && !memberId) {
-      const matched = await this._lookupMemberRecord(fbUser, phoneE164, email);
+      const clubHintId = hints.clubId || this.getPendingClubHint()?.clubId || '';
+      const matched = await this._lookupMemberRecord(fbUser, phoneE164, email, clubHintId);
       if (matched) {
         gymId = matched.gymId || '';
         memberId = matched.memberId || null;
@@ -331,18 +332,47 @@ class AuthService {
     };
   }
 
-  async _lookupMemberRecord(fbUser, phoneE164, email) {
+  getPendingClubHint() {
+    try {
+      const raw = globalThis.sessionStorage?.getItem('FITPULSE_CLUB_HINT');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  setPendingClubHint({ clubId = '', clubName = '' } = {}) {
+    try {
+      const cleanId = String(clubId || '').trim().slice(0, 64);
+      const cleanName = String(clubName || '').trim().slice(0, 120);
+      if (!cleanId && !cleanName) return;
+      globalThis.sessionStorage?.setItem('FITPULSE_CLUB_HINT', JSON.stringify({ clubId: cleanId, clubName: cleanName }));
+    } catch (_) {}
+  }
+
+  _pickBestMatchedMemberDoc(docs = [], preferredGymId = '') {
+    if (!docs.length) return null;
+    const records = docs.map((d) => (typeof d.data === 'function' ? d.data() : d)).filter(Boolean);
+    if (preferredGymId) {
+      const byClub = records.find((m) => m.gymId === preferredGymId);
+      if (byClub) return byClub;
+    }
+    const byActive = records.find((m) => ['active', 'expiring_soon'].includes(m.currentSubscription?.status));
+    return byActive || records[0] || null;
+  }
+
+  async _lookupMemberRecord(fbUser, phoneE164, email, preferredGymId = '') {
     if (!db || !fbUser) return null;
+    const clubPref = preferredGymId || this.getPendingClubHint()?.clubId || '';
     try {
       if (fbUser.phoneNumber) {
         const qPhone = query(collection(db, 'members'), where('phoneE164', '==', fbUser.phoneNumber));
         const snap = await getDocs(qPhone);
-        if (!snap.empty) return snap.docs[0].data();
+        if (!snap.empty) return this._pickBestMatchedMemberDoc(snap.docs, clubPref);
       }
       if (email && fbUser.emailVerified) {
         const qEmail = query(collection(db, 'members'), where('emailNormalized', '==', email));
         const snap = await getDocs(qEmail);
-        if (!snap.empty) return snap.docs[0].data();
+        if (!snap.empty) return this._pickBestMatchedMemberDoc(snap.docs, clubPref);
       }
     } catch (e) {
       console.warn('Member self-lookup failed:', e.code || e.message);
@@ -366,7 +396,8 @@ class AuthService {
     const matched = await this._lookupMemberRecord(
       fbUser,
       normalizePhoneE164(cur.phone || fbUser.phoneNumber),
-      normalizeEmail(cur.email || fbUser.email)
+      normalizeEmail(cur.email || fbUser.email),
+      this.getPendingClubHint()?.clubId || ''
     );
     if (!matched) return null;
 
