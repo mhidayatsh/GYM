@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="FitPulse — Professional Multi-Gym SaaS Platform with White-Label Branding, Member Portal, POS Billing & Check-In Terminal" />
   <meta name="theme-color" content="#0b1326" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="/manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <meta property="og:title" content="FitPulse — Multi-Gym SaaS Platform" />
   <meta property="og:description" content="Professional gym management software with multi-tenant workspaces, white-label branding, POS billing, and member self-service portal." />
   <meta property="og:type" content="website" />
@@ -36,6 +36,17 @@
     };
   </script>
   <link rel="stylesheet" href="/src/styles/main.css" />
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('fitpulse_theme');
+        if (t === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -53,19 +64,16 @@
             IF
           </div>
           <div class="flex flex-col truncate">
-            <span id="sidebar-gym-name" class="font-bold text-sm text-white tracking-tight truncate">Iron Forge Fitness</span>
-            <span id="sidebar-tier-badge" class="text-[9px] font-extrabold text-emerald-400 tracking-wider uppercase px-1.5 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/30">White-Label Pro</span>
+            <span id="sidebar-gym-name" class="font-bold text-sm text-white tracking-tight truncate">FitPulse Cloud</span>
+            <span id="sidebar-tier-badge" class="text-[9px] font-extrabold text-emerald-400 tracking-wider uppercase px-1.5 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/30">Cloud SaaS</span>
           </div>
         </a>
       </div>
 
-      <!-- Gym Workspace Switcher -->
-      <div class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
+      <!-- Gym Workspace Switcher (Super Admin / Demo Only) -->
+      <div id="active-gym-switcher-wrap" class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
         <label class="block text-[10px] uppercase font-bold text-slate-500 mb-1">Active Workspace</label>
         <select id="select-active-gym" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-emerald-400 font-semibold focus:outline-none cursor-pointer">
-          <option value="gym_ironforge">Iron Forge (WL Pro)</option>
-          <option value="gym_metrofit">Metro Fitness (Standard)</option>
-          <option value="gym_apex">Apex Strength (Trial)</option>
         </select>
       </div>
 
@@ -93,9 +101,20 @@
           <span>Members Directory</span>
         </a>
 
+        <a href="#/leads" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="leads">
+          <span class="material-symbols-outlined text-lg text-amber-400">person_search</span>
+          <span>Enquiries &amp; Trials</span>
+        </a>
+
         <a href="#/billing" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="billing">
           <span class="material-symbols-outlined text-lg">point_of_sale</span>
           <span>POS Billing</span>
+        </a>
+
+        <a href="#/communications" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="communications">
+          <span class="material-symbols-outlined text-lg text-cyan-400">forum</span>
+          <span class="flex-1">Notices &amp; Chat</span>
+          <span id="nav-unread-msg-badge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-500 text-white">0</span>
         </a>
 
         <!-- SECTION: Owner Only -->
@@ -134,6 +153,12 @@
           <span>My Member Portal</span>
         </a>
 
+        <!-- Profile & Settings (All Roles) -->
+        <a href="#/settings" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="settings">
+          <span class="material-symbols-outlined text-lg text-slate-400">settings</span>
+          <span>Profile &amp; Settings</span>
+        </a>
+
         <!-- Super Admin (hidden for non-super-admins) -->
         <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-2" id="nav-section-platform" style="display:none;">Platform</div>
         <a href="#/super-admin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="super-admin" style="display:none;">
@@ -147,8 +172,8 @@
     <!-- Sidebar Footer: User Info + Role Switcher + Logout -->
     <div class="shrink-0 border-t border-white/5 bg-slate-950/80">
 
-      <!-- Demo Role Switcher -->
-      <div class="p-3 pb-0">
+      <!-- Demo Role Switcher (Hidden automatically when Live Firebase is configured) -->
+      <div id="demo-role-switcher-wrap" class="p-3 pb-0">
         <label class="block text-[10px] uppercase font-bold text-slate-500 mb-1">Demo: Switch Role</label>
         <select id="select-persona-role" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-semibold focus:outline-none mb-2 cursor-pointer">
           <option value="gym_owner">👑 Gym Owner / Admin</option>
@@ -160,17 +185,17 @@
 
       <!-- Current User Card -->
       <div class="p-3 pt-2">
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5">
-          <div class="flex items-center gap-2 truncate">
-            <div class="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-[11px] font-bold text-slate-950 shrink-0" id="sidebar-user-avatar">
-              RS
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 hover:border-white/15 transition-colors">
+          <a href="#/settings" class="flex items-center gap-2 truncate flex-1 min-w-0" title="Edit Profile Photo & Account Settings">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-[11px] font-bold text-slate-950 shrink-0 overflow-hidden border border-white/10" id="sidebar-user-avatar">
+              FP
             </div>
             <div class="flex flex-col truncate">
-              <span class="text-xs font-bold text-white truncate" id="sidebar-user-name">Rahul Sharma</span>
-              <span class="text-[9px] text-slate-400 font-semibold" id="sidebar-user-role">👑 Gym Owner</span>
+              <span class="text-xs font-bold text-white truncate" id="sidebar-user-name">Signing in...</span>
+              <span class="text-[9px] text-slate-400 font-semibold" id="sidebar-user-role">FitPulse Cloud</span>
             </div>
-          </div>
-          <button id="btn-sidebar-logout" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors" title="Sign Out">
+          </a>
+          <button id="btn-sidebar-logout" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0" title="Sign Out">
             <span class="material-symbols-outlined text-base">logout</span>
           </button>
         </div>
@@ -182,10 +207,10 @@
   <div id="sidebar-backdrop" class="fixed inset-0 bg-black/60 z-30 hidden lg:hidden"></div>
 
   <!-- Main Content Wrapper -->
-  <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+  <div id="app-main-wrapper" class="flex-1 lg:pl-64 flex flex-col min-h-screen">
 
     <!-- Top Navigation Bar -->
-    <header class="h-16 px-5 border-b border-white/5 bg-[#0b1326]/90 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between no-print">
+    <header id="app-header" class="h-16 px-5 border-b border-white/5 bg-[#0b1326]/95 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between no-print">
       <div class="flex items-center gap-3">
         <button id="btn-toggle-mobile-sidebar" class="lg:hidden p-2 rounded-lg bg-slate-900 text-slate-300 hover:text-white border border-white/10">
           <span class="material-symbols-outlined">menu</span>
@@ -202,6 +227,12 @@
           <span class="material-symbols-outlined text-emerald-400 text-sm">schedule</span>
           <span id="topbar-date">Today: Loading...</span>
         </div>
+
+        <!-- Theme Toggle (Dark / Light) -->
+        <button type="button" id="btn-toggle-theme" class="btn-theme-toggle flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white hover:border-emerald-500/40 transition-colors text-xs font-semibold" title="Switch Dark / Light Theme">
+          <span class="material-symbols-outlined text-base theme-toggle-icon text-amber-400">light_mode</span>
+          <span class="hidden md:inline theme-toggle-label">Light</span>
+        </button>
 
         <!-- Notification Bell -->
         <div class="relative" id="topbar-notif-wrapper">
@@ -234,7 +265,7 @@
     </header>
 
     <!-- Main Dynamic View Container -->
-    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+    <main id="app-main-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
       <div id="app-view">
         <!-- Loading Skeleton -->
         <div class="flex items-center justify-center min-h-[400px]">
@@ -247,6 +278,29 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Reusable In-App Confirmation Modal -->
+  <div id="modal-confirm-dialog" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-white/10 rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-scaleUp">
+      <div class="flex items-start gap-3 mb-4">
+        <div id="confirm-dialog-icon-wrap" class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+          <span id="confirm-dialog-icon" class="material-symbols-outlined text-xl">warning</span>
+        </div>
+        <div>
+          <h3 id="confirm-dialog-title" class="text-base font-extrabold text-white">Confirm Action</h3>
+          <p id="confirm-dialog-message" class="text-xs text-slate-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/5">
+        <button type="button" id="btn-confirm-dialog-cancel" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10">
+          Cancel
+        </button>
+        <button type="button" id="btn-confirm-dialog-ok" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-500 hover:bg-rose-400 text-white">
+          Confirm
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification Container -->

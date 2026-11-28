@@ -49,12 +49,24 @@ export function renderExpenses() {
 
       <!-- Expenses Ledger Table -->
       <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
-        <div class="flex items-center justify-between pb-4 border-b border-white/5 mb-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5 mb-4">
           <h3 class="text-base font-bold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-emerald-400">payments</span>
             <span>Recorded Expense Vouchers</span>
           </h3>
-          <span class="text-xs text-slate-400 font-mono">${expenses.length} vouchers</span>
+          <div class="flex items-center gap-2">
+            <select id="filter-expense-category" class="px-3 py-1.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-slate-300 focus:outline-none">
+              <option value="">All Categories</option>
+              <option value="Rent">Rent</option>
+              <option value="Utilities">Utilities</option>
+              <option value="Salary">Salary</option>
+              <option value="Maintenance">Maintenance</option>
+              <option value="Equipment">Equipment</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Other">Other</option>
+            </select>
+            <span class="text-xs text-slate-400 font-mono">${expenses.length} vouchers</span>
+          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -71,7 +83,7 @@ export function renderExpenses() {
             </thead>
             <tbody class="divide-y divide-white/5">
               ${expenses.map(exp => `
-                <tr class="hover:bg-slate-800/40 transition-colors">
+                <tr class="expense-row hover:bg-slate-800/40 transition-colors" data-category="${exp.category}">
                   <td class="py-3 px-3 text-xs font-mono text-slate-400 whitespace-nowrap">${exp.expenseDate}</td>
                   <td class="py-3 px-3">
                     <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-200 border border-white/5">
@@ -84,9 +96,14 @@ export function renderExpenses() {
                   </td>
                   <td class="py-3 px-3 text-xs text-slate-400">${exp.createdBy}</td>
                   <td class="py-3 px-3 text-right">
-                    <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 transition-colors" data-id="${exp.expenseId}" title="Delete">
-                      <span class="material-symbols-outlined text-sm">delete</span>
-                    </button>
+                    <div class="flex items-center justify-end gap-1.5">
+                      <button class="btn-edit-expense p-1.5 rounded-lg bg-slate-800 hover:bg-cyan-950/40 text-slate-400 hover:text-cyan-400 transition-colors" data-id="${exp.expenseId}" title="Edit">
+                        <span class="material-symbols-outlined text-sm">edit</span>
+                      </button>
+                      <button class="btn-delete-expense p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/40 text-slate-400 hover:text-rose-400 transition-colors" data-id="${exp.expenseId}" title="Delete">
+                        <span class="material-symbols-outlined text-sm">delete</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               `).join('')}
@@ -95,13 +112,13 @@ export function renderExpenses() {
         </div>
       </div>
 
-      <!-- Add Expense Modal -->
+      <!-- Add / Edit Expense Modal -->
       <div id="modal-add-expense" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-md w-full shadow-2xl">
           <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <span class="material-symbols-outlined text-emerald-400">receipt_long</span>
-              <span>Record Expense Voucher</span>
+              <span id="expense-modal-title">Record Expense Voucher</span>
             </h3>
             <button id="btn-close-expense-modal" class="text-slate-400 hover:text-white">
               <span class="material-symbols-outlined">close</span>
@@ -109,6 +126,7 @@ export function renderExpenses() {
           </div>
 
           <form id="form-new-expense" class="flex flex-col gap-3.5 text-xs">
+            <input type="hidden" id="edit-expense-id" value="" />
             <div>
               <label class="block text-slate-300 font-semibold mb-1">Expense Category *</label>
               <select id="expense-category" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
@@ -142,7 +160,7 @@ export function renderExpenses() {
               <button type="button" id="btn-cancel-expense-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>
-              <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
+              <button type="submit" id="btn-submit-expense" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
                 Record Expense
               </button>
             </div>
@@ -163,9 +181,24 @@ export function initExpensesEvents() {
   const openM = () => modal?.classList.remove('hidden');
   const closeM = () => modal?.classList.add('hidden');
 
-  btnOpen?.addEventListener('click', openM);
+  btnOpen?.addEventListener('click', () => {
+    form?.reset();
+    document.getElementById('edit-expense-id').value = '';
+    document.getElementById('expense-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('expense-modal-title').textContent = 'Record Expense Voucher';
+    document.getElementById('btn-submit-expense').textContent = 'Record Expense';
+    openM();
+  });
   btnClose?.addEventListener('click', closeM);
   btnCancel?.addEventListener('click', closeM);
+
+  // Category Filter
+  document.getElementById('filter-expense-category')?.addEventListener('change', (e) => {
+    const cat = e.target.value;
+    document.querySelectorAll('.expense-row').forEach(row => {
+      row.style.display = !cat || row.dataset.category === cat ? '' : 'none';
+    });
+  });
 
   // Backdrop click to close
   if (modal) {
@@ -174,34 +207,84 @@ export function initExpensesEvents() {
     });
   }
 
+  document.querySelectorAll('.btn-edit-expense').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      const exp = store.getExpenses().find(item => item.expenseId === id);
+      if (!exp) return;
+      document.getElementById('edit-expense-id').value = exp.expenseId;
+      document.getElementById('expense-category').value = exp.category;
+      document.getElementById('expense-amount').value = Math.round((exp.amount || 0) / 100);
+      document.getElementById('expense-date').value = exp.expenseDate;
+      document.getElementById('expense-note').value = exp.note || '';
+      document.getElementById('expense-modal-title').textContent = 'Edit Expense Voucher';
+      document.getElementById('btn-submit-expense').textContent = 'Save Changes';
+      openM();
+    });
+  });
+
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = document.getElementById('btn-submit-expense');
+      const editId = document.getElementById('edit-expense-id')?.value;
       const category = document.getElementById('expense-category')?.value;
       const amountRupees = parseFloat(document.getElementById('expense-amount')?.value) || 0;
       const expenseDate = document.getElementById('expense-date')?.value;
       const note = document.getElementById('expense-note')?.value;
 
-      store.addExpense({
-        category,
-        amount: Math.round(amountRupees * 100),
-        expenseDate,
-        note
-      });
+      const origText = submitBtn?.textContent;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+      }
 
-      showToast(`Expense Logged: ₹${amountRupees} for ${category}`, 'success');
-      closeM();
-      window.location.hash = '#/expenses';
+      try {
+        if (editId) {
+          await store.updateExpense(editId, {
+            category,
+            amount: Math.round(amountRupees * 100),
+            expenseDate,
+            note
+          });
+          showToast(`Expense Updated: ₹${amountRupees} (${category})`, 'success');
+        } else {
+          await store.addExpense({
+            category,
+            amount: Math.round(amountRupees * 100),
+            expenseDate,
+            note
+          });
+          showToast(`Expense Logged: ₹${amountRupees} for ${category}`, 'success');
+        }
+        closeM();
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message || 'Could not save expense voucher.', 'error');
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
+      }
     });
   }
 
   document.querySelectorAll('.btn-delete-expense').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-id');
-      if (confirm('Delete this expense record?')) {
-        store.deleteExpense(id);
+      const ok = await window.showConfirmModal?.({
+        title: 'Delete Expense Voucher',
+        message: 'Permanently delete this facility expense voucher from financial calculations?',
+        confirmLabel: 'Delete Expense',
+        dangerous: true
+      });
+      if (!ok) return;
+      try {
+        await store.deleteExpense(id);
         showToast('Expense record deleted', 'info');
-        window.location.hash = '#/expenses';
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message || 'Could not delete expense.', 'error');
       }
     });
   });

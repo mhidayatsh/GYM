@@ -1,11 +1,17 @@
 import { store } from '../services/store.js';
 import { playSuccessChime, playAlertChime } from '../utils/audio.js';
+import { escapeHtml, getAvatarFallbackDataUrl } from '../utils/media.js';
 
 export function renderCheckIn() {
   const gym = store.getActiveGym();
   const members = store.getMembers();
   const todayAttendance = store.getTodayAttendance();
   const primaryColor = gym.branding.primaryColor || '#10b981';
+
+  const hashParts = window.location.hash.split('?');
+  const requestedMemberId = hashParts[1] ? new URLSearchParams(hashParts[1]).get('member') : null;
+  const firstMember = (requestedMemberId && members.find(m => m.memberId === requestedMemberId)) || members[0] || null;
+  const expiredSample = members.find(m => m.currentSubscription?.status === 'expired') || null;
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
@@ -18,12 +24,16 @@ export function renderCheckIn() {
           <div>
             <h1 class="text-xl font-bold text-white tracking-tight">Front-Desk Check-In Terminal</h1>
             <p class="text-xs text-slate-400">
-              Terminal #01 (Operator: <strong class="text-white">${store.data.currentUser.fullName}</strong>) • Turnstile Sync Active
+              Terminal #01 (Operator: <strong class="text-white">${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</strong>) • Turnstile Sync Active
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" id="btn-open-qr-scanner" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 transition-colors">
+            <span class="material-symbols-outlined text-base">qr_code_scanner</span>
+            <span>Scan Member QR</span>
+          </button>
           <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span>Live Gate Active</span>
@@ -65,17 +75,25 @@ export function renderCheckIn() {
             <button 
               type="button" 
               class="btn-select-member px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/5 hover:border-emerald-500/40 transition-all"
-              data-id="${m.memberId}"
+              data-id="${escapeHtml(m.memberId)}"
             >
-              ${m.fullName} (${m.memberId})
+              ${escapeHtml(m.fullName)} (${escapeHtml(m.memberId)})
             </button>
           `).join('')}
         </div>
       </div>
 
       <!-- Member Verification & Access Card (Dynamic Focus) -->
+      ${!firstMember ? `
+        <div class="p-8 rounded-2xl bg-slate-900 border border-white/10 text-center">
+          <span class="material-symbols-outlined text-slate-600 text-5xl mb-2">person_add</span>
+          <h3 class="text-base font-bold text-white mb-1">No Members Enrolled in ${escapeHtml(gym.gymName)} Yet</h3>
+          <p class="text-xs text-slate-400 mb-4">Register your first gym member to start tracking gate check-ins.</p>
+          <a href="#/members" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members Directory</a>
+        </div>
+      ` : `
       <div id="member-verification-card" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Default Active Preview: Vikram Malhotra -->
+        <!-- Dynamic First Member Preview -->
         <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
           <div class="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -84,27 +102,27 @@ export function renderCheckIn() {
               <div class="flex items-center gap-4">
                 <img 
                   id="target-member-photo"
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" 
+                  src="${escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor))}" 
                   class="w-16 h-16 rounded-2xl object-cover ring-2 ring-emerald-500/30"
-                  alt="Member"
+                  alt="${escapeHtml(firstMember.fullName)}"
                 />
                 <div>
-                  <div class="flex items-center gap-2">
-                    <h2 id="target-member-name" class="text-2xl font-bold text-white tracking-tight">Vikram Malhotra</h2>
-                    <span id="target-member-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      ACTIVE 🟢
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 id="target-member-name" class="text-2xl font-bold text-white tracking-tight">${escapeHtml(firstMember.fullName)}</h2>
+                    <span id="target-member-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold ${firstMember.currentSubscription?.status === 'frozen' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}">
+                      ${firstMember.currentSubscription?.status === 'frozen' ? 'FROZEN ❄' : firstMember.currentSubscription?.status === 'expired' ? 'EXPIRED 🔴' : 'ACTIVE 🟢'}
                     </span>
                   </div>
                   <div class="text-sm font-mono text-slate-400 mt-0.5">
-                    ID: <span id="target-member-id" class="text-slate-200 font-bold">IFF-00214</span> • Phone: <span id="target-member-phone">+91 98765 43210</span>
+                    ID: <span id="target-member-id" class="text-slate-200 font-bold">${escapeHtml(firstMember.memberId)}</span> • Phone: <span id="target-member-phone">${escapeHtml(firstMember.phone)}</span>
                   </div>
                 </div>
               </div>
 
               <div class="text-right">
                 <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Enrolled Plan</span>
-                <div id="target-member-plan" class="text-base font-bold text-white">Annual VIP Athlete</div>
-                <div id="target-member-expiry" class="text-xs font-semibold text-emerald-400">40 Days Remaining</div>
+                <div id="target-member-plan" class="text-base font-bold text-white">${escapeHtml(firstMember.currentSubscription?.planName || 'No Active Plan')}</div>
+                <div id="target-member-expiry" class="text-xs font-semibold text-emerald-400">${firstMember.currentSubscription ? `${firstMember.currentSubscription.daysRemaining} Days Remaining` : '—'}</div>
               </div>
             </div>
 
@@ -112,8 +130,8 @@ export function renderCheckIn() {
             <div id="access-rule-banner" class="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6">
               <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
               <div>
-                <div class="text-sm font-bold text-emerald-300">Member Eligible For Check-In</div>
-                <div class="text-xs text-emerald-400/80">Membership is valid and no check-in recorded yet for today.</div>
+                <div class="text-sm font-bold text-emerald-300">Member Ready For Check-In</div>
+                <div class="text-xs text-emerald-400/80">Click below or press Enter to verify check-in at ${escapeHtml(gym.gymName)}.</div>
               </div>
             </div>
           </div>
@@ -122,42 +140,59 @@ export function renderCheckIn() {
           <div class="flex flex-col sm:flex-row items-center gap-3">
             <button 
               id="btn-confirm-checkin"
-              data-id="IFF-00214"
+              data-id="${escapeHtml(firstMember.memberId)}"
               class="w-full sm:flex-1 py-4 px-6 rounded-xl text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
               style="background: ${primaryColor};"
             >
               <span class="material-symbols-outlined text-xl">bolt</span>
               <span>CONFIRM CHECK-IN (PRESS ENTER)</span>
             </button>
-            <a href="#/billing" class="w-full sm:w-auto px-5 py-4 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors text-center">
+            <a id="btn-checkin-billing-link" href="#/billing?member=${encodeURIComponent(firstMember.memberId)}" class="w-full sm:w-auto px-5 py-4 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors text-center">
               Renew / Pay Fee
             </a>
           </div>
         </div>
 
-        <!-- Right Side: Exception / Expired Member Simulator Card -->
+        <!-- Right Side: Selected Member Gate Override & Expired Queue -->
         <div class="lg:col-span-5 bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
           <div>
-            <div class="flex items-center gap-2 pb-3 border-b border-white/5 mb-4">
-              <span class="material-symbols-outlined text-amber-400 text-xl">security</span>
-              <h3 class="text-base font-bold text-white">Exception & Override Protocol</h3>
-            </div>
-            
-            <p class="text-xs text-slate-400 leading-relaxed mb-4">
-              If an athlete's membership has expired or fees are pending, the gate halts automatically. Staff can apply an authorized 1-day pass override or trigger renewal.
-            </p>
-
-            <div class="p-4 rounded-xl bg-rose-950/30 border border-rose-500/30 mb-4">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-xs font-bold text-rose-300">EXPIRED SAMPLE: Rohan Verma</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400">EXPIRED 4d AGO</span>
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/5 mb-4">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-amber-400 text-xl">security</span>
+                <h3 class="text-base font-bold text-white">Exception &amp; Override Protocol</h3>
               </div>
-              <div class="text-xs text-slate-300">Pending Dues: <strong class="text-amber-400">₹1,500</strong></div>
             </div>
+
+            <div id="override-status-box" class="p-4 rounded-xl ${firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-950/30 border border-rose-500/30' : 'bg-emerald-950/20 border border-emerald-500/20'} mb-4">
+              <div class="flex items-center justify-between mb-1">
+                <span id="override-target-label" class="text-xs font-bold ${firstMember.currentSubscription?.status === 'expired' ? 'text-rose-300' : 'text-emerald-300'}">
+                  ${firstMember.currentSubscription?.status === 'expired' ? `SELECTED EXPIRED: ${escapeHtml(firstMember.fullName)}` : `SELECTED CLEAR: ${escapeHtml(firstMember.fullName)}`}
+                </span>
+                <span id="override-target-id" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 font-mono">${escapeHtml(firstMember.memberId)}</span>
+              </div>
+              <div id="override-target-desc" class="text-xs text-slate-300">
+                ${firstMember.currentSubscription?.status === 'expired'
+                  ? `Pending Dues: ₹${((firstMember.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')} — Authorize 1-day override below or renew.`
+                  : 'Membership is valid — standard gate check-in works without override.'}
+              </div>
+            </div>
+
+            ${expiredSample ? `
+              <div class="mb-4">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Expired Members Queue (Click to inspect):</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${members.filter(m => m.currentSubscription?.status === 'expired').slice(0, 4).map(em => `
+                    <button type="button" class="btn-select-member px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20" data-id="${em.memberId}">
+                      ${em.fullName}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
 
             <!-- Override Input -->
             <div class="mb-4">
-              <label class="block text-xs text-slate-400 mb-1">Supervisor Override Reason:</label>
+              <label class="block text-xs text-slate-400 mb-1">Supervisor Override Reason (for expired members):</label>
               <input 
                 type="text" 
                 id="input-override-reason" 
@@ -169,14 +204,15 @@ export function renderCheckIn() {
 
           <button 
             id="btn-override-checkin"
-            data-id="IFF-00217"
+            data-id="${firstMember.memberId}"
             class="w-full py-3 px-4 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors flex items-center justify-center gap-2"
           >
             <span class="material-symbols-outlined text-base">emergency</span>
-            <span>AUTHORIZE 1-DAY OVERRIDE CHECK-IN</span>
+            <span>AUTHORIZE 1-DAY OVERRIDE FOR SELECTED MEMBER</span>
           </button>
         </div>
       </div>
+      `}
 
       <!-- Today's Check-in Log Table -->
       <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
@@ -203,11 +239,11 @@ export function renderCheckIn() {
             <tbody id="attendance-tbody" class="divide-y divide-white/5">
               ${todayAttendance.map(att => `
                 <tr class="hover:bg-slate-800/40 transition-colors">
-                  <td class="py-3 px-3 text-emerald-400 font-mono font-bold">${att.checkInTime}</td>
-                  <td class="py-3 px-3 font-semibold text-white">${att.memberName}</td>
-                  <td class="py-3 px-3 font-mono text-xs text-slate-400">${att.memberId}</td>
-                  <td class="py-3 px-3 text-xs text-slate-300">${att.method}</td>
-                  <td class="py-3 px-3 text-xs text-slate-400">${att.recordedBy}</td>
+                  <td class="py-3 px-3 text-emerald-400 font-mono font-bold">${escapeHtml(att.checkInTime)}</td>
+                  <td class="py-3 px-3 font-semibold text-white">${escapeHtml(att.memberName)}</td>
+                  <td class="py-3 px-3 font-mono text-xs text-slate-400">${escapeHtml(att.memberId)}</td>
+                  <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(att.method)}</td>
+                  <td class="py-3 px-3 text-xs text-slate-400">${escapeHtml(att.recordedBy)}</td>
                   <td class="py-3 px-3">
                     ${att.overrideUsed ? `
                       <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
@@ -226,6 +262,31 @@ export function renderCheckIn() {
         </div>
       </div>
     </div>
+
+    <!-- Live QR Scanner Modal -->
+    <div id="modal-qr-scanner" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scaleUp space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-cyan-400">qr_code_scanner</span>
+            <h3 class="text-base font-bold text-white">Scan Member Portal QR Pass</h3>
+          </div>
+          <button type="button" id="btn-close-qr-scanner" class="text-slate-400 hover:text-white">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-white/10 aspect-video flex items-center justify-center">
+          <video id="qr-scanner-video" class="w-full h-full object-cover" autoplay muted playsinline></video>
+          <div id="qr-scanner-status" class="absolute inset-x-0 bottom-0 p-2.5 bg-slate-950/80 text-center text-[11px] text-cyan-300">
+            Initializing camera...
+          </div>
+        </div>
+        <form id="form-qr-manual-token" class="flex items-center gap-2 text-xs">
+          <input type="text" id="input-qr-manual-token" placeholder="Or scan USB scanner token (e.g. MEM-IFF-00214)" class="flex-1 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold bg-emerald-500 text-slate-950">Check In</button>
+        </form>
+      </div>
+    </div>
   `;
 }
 
@@ -234,11 +295,12 @@ export function initCheckInEvents() {
   const btnConfirm = document.getElementById('btn-confirm-checkin');
   const btnOverride = document.getElementById('btn-override-checkin');
 
-  // Search by name, phone, or ID
+  // Search by name, phone, or ID (including scanned MEM-... token prefix)
   if (inputSearch) {
     inputSearch.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      if (!q) return;
+      const raw = e.target.value.toLowerCase().trim();
+      if (!raw) return;
+      const q = raw.replace(/^mem-/, '');
       const found = store.getMembers().find(m => 
         m.fullName.toLowerCase().includes(q) || 
         m.phone.includes(q) || 
@@ -258,6 +320,82 @@ export function initCheckInEvents() {
       }
     });
   }
+
+  // Camera QR Pass Scanner Modal
+  const qrModal = document.getElementById('modal-qr-scanner');
+  const qrVideo = document.getElementById('qr-scanner-video');
+  const qrStatus = document.getElementById('qr-scanner-status');
+  let _qrStream = null;
+  let _qrRaf = null;
+
+  const stopQrScanner = () => {
+    if (_qrRaf) { cancelAnimationFrame(_qrRaf); _qrRaf = null; }
+    if (_qrStream) {
+      _qrStream.getTracks().forEach(t => t.stop());
+      _qrStream = null;
+    }
+    if (qrVideo) qrVideo.srcObject = null;
+    qrModal?.classList.add('hidden');
+  };
+
+  document.getElementById('btn-close-qr-scanner')?.addEventListener('click', stopQrScanner);
+  qrModal?.addEventListener('click', (e) => { if (e.target === qrModal) stopQrScanner(); });
+
+  const processQrToken = (rawToken) => {
+    const cleanId = String(rawToken || '').trim().replace(/^MEM-/i, '').toLowerCase();
+    const found = store.getMembers().find(m => m.memberId.toLowerCase() === cleanId);
+    if (!found) {
+      showToast(`No member matches scanned token "${rawToken}"`, 'error');
+      return false;
+    }
+    stopQrScanner();
+    selectMember(found);
+    triggerCheckIn(found.memberId);
+    return true;
+  };
+
+  document.getElementById('form-qr-manual-token')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = document.getElementById('input-qr-manual-token')?.value;
+    if (val) processQrToken(val);
+  });
+
+  document.getElementById('btn-open-qr-scanner')?.addEventListener('click', async () => {
+    qrModal?.classList.remove('hidden');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (qrStatus) qrStatus.textContent = 'Camera unavailable — enter/scan QR token below.';
+      return;
+    }
+    try {
+      _qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (qrVideo) {
+        qrVideo.srcObject = _qrStream;
+        await qrVideo.play();
+      }
+      if (!('BarcodeDetector' in window)) {
+        if (qrStatus) qrStatus.textContent = 'Camera active (live QR auto-detect requires Chrome/Edge/Android — or type MEM-ID below).';
+        return;
+      }
+      if (qrStatus) qrStatus.textContent = 'Point Member Portal QR code at camera...';
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const tick = async () => {
+        if (!_qrStream || !qrVideo || qrVideo.readyState < 2) {
+          _qrRaf = requestAnimationFrame(tick);
+          return;
+        }
+        try {
+          const codes = await detector.detect(qrVideo);
+          if (codes && codes.length > 0 && codes[0].rawValue) {
+            if (processQrToken(codes[0].rawValue)) return;
+          }
+        } catch (_) {}
+        _qrRaf = requestAnimationFrame(tick);
+      };
+      _qrRaf = requestAnimationFrame(tick);
+    } catch (err) {
+      if (qrStatus) qrStatus.textContent = `Camera permission blocked (${err.message}). Type MEM-ID below.`;
+    }
+  });
 
   // Quick select chips
   document.querySelectorAll('.btn-select-member').forEach(btn => {
@@ -284,9 +422,20 @@ export function initCheckInEvents() {
       triggerCheckIn(id, reason);
     });
   }
+
+  // Synchronize initial member status styling accurately (honoring ?member=... deep-link)
+  const initialMembers = store.getMembers();
+  if (initialMembers.length) {
+    const hashParts = window.location.hash.split('?');
+    const requestedId = hashParts[1] ? new URLSearchParams(hashParts[1]).get('member') : null;
+    const initialMember = (requestedId && initialMembers.find(m => m.memberId === requestedId)) || initialMembers[0];
+    selectMember(initialMember);
+  }
 }
 
 function selectMember(member) {
+  const gym = store.getActiveGym();
+  const accent = gym.branding?.primaryColor || '#10b981';
   const photo = document.getElementById('target-member-photo');
   const name = document.getElementById('target-member-name');
   const idEl = document.getElementById('target-member-id');
@@ -295,61 +444,162 @@ function selectMember(member) {
   const expiry = document.getElementById('target-member-expiry');
   const badge = document.getElementById('target-member-badge');
   const btnConfirm = document.getElementById('btn-confirm-checkin');
+  const btnOverride = document.getElementById('btn-override-checkin');
   const banner = document.getElementById('access-rule-banner');
 
-  if (photo) photo.src = member.photoUrl;
+  if (photo) photo.src = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, accent);
   if (name) name.textContent = member.fullName;
   if (idEl) idEl.textContent = member.memberId;
   if (phone) phone.textContent = member.phone;
   if (btnConfirm) btnConfirm.setAttribute('data-id', member.memberId);
+  if (btnOverride) btnOverride.setAttribute('data-id', member.memberId);
+  const btnBilling = document.getElementById('btn-checkin-billing-link');
+  if (btnBilling) btnBilling.href = `#/billing?member=${encodeURIComponent(member.memberId)}`;
+
+  const overrideBox = document.getElementById('override-status-box');
+  const overrideLabel = document.getElementById('override-target-label');
+  const overrideId = document.getElementById('override-target-id');
+  const overrideDesc = document.getElementById('override-target-desc');
+  const isExp = member.currentSubscription?.status === 'expired';
+  if (overrideBox) {
+    overrideBox.className = `p-4 rounded-xl ${isExp ? 'bg-rose-950/30 border border-rose-500/30' : 'bg-emerald-950/20 border border-emerald-500/20'} mb-4`;
+  }
+  if (overrideLabel) {
+    overrideLabel.className = `text-xs font-bold ${isExp ? 'text-rose-300' : 'text-emerald-300'}`;
+    overrideLabel.textContent = isExp ? `SELECTED EXPIRED: ${member.fullName}` : `SELECTED CLEAR: ${member.fullName}`;
+  }
+  if (overrideId) overrideId.textContent = member.memberId;
+  if (overrideDesc) {
+    overrideDesc.textContent = isExp
+      ? `Pending Dues: ₹${((member.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')} — Authorize 1-day override below or renew.`
+      : 'Membership is valid — standard gate check-in works without override.';
+  }
+
+  if (member.status === 'inactive') {
+    if (plan) plan.textContent = 'Account Deactivated';
+    if (expiry) {
+      expiry.className = 'text-xs font-semibold text-rose-400';
+      expiry.textContent = 'Access Suspended';
+    }
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+      badge.textContent = 'INACTIVE';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-rose-400 text-2xl">person_off</span>
+        <div>
+          <div class="text-sm font-bold text-rose-300">Member Profile Inactive</div>
+          <div class="text-xs text-rose-400/80">Reactivate member in Members Directory before checking in.</div>
+        </div>
+      `;
+    }
+    return;
+  }
 
   const sub = member.currentSubscription;
-  if (sub) {
-    if (plan) plan.textContent = sub.planName;
-    if (expiry) expiry.textContent = `${sub.daysRemaining} Days Remaining (Valid till ${sub.endDate})`;
-    
-    if (sub.status === 'expired') {
-      if (badge) {
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
-        badge.textContent = 'EXPIRED 🔴';
-      }
-      if (banner) {
-        banner.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3 mb-6';
-        banner.innerHTML = `
-          <span class="material-symbols-outlined text-rose-400 text-2xl">error</span>
-          <div>
-            <div class="text-sm font-bold text-rose-300">Membership Has Expired</div>
-            <div class="text-xs text-rose-400/80">Check-in blocked. Renewal or supervisor override required.</div>
-          </div>
-        `;
-      }
-    } else {
-      if (badge) {
-        badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-        badge.textContent = 'ACTIVE 🟢';
-      }
-      if (banner) {
-        banner.className = 'p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6';
-        banner.innerHTML = `
-          <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
-          <div>
-            <div class="text-sm font-bold text-emerald-300">Member Eligible For Check-In</div>
-            <div class="text-xs text-emerald-400/80">Membership is active and clear.</div>
-          </div>
-        `;
-      }
+  if (!sub) {
+    if (plan) plan.textContent = 'No Active Plan';
+    if (expiry) {
+      expiry.className = 'text-xs font-semibold text-amber-400';
+      expiry.textContent = 'Needs Enrollment';
+    }
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-white/10';
+      badge.textContent = 'NO PLAN';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-amber-400 text-2xl">warning</span>
+        <div>
+          <div class="text-sm font-bold text-amber-300">No Active Plan Attached</div>
+          <div class="text-xs text-amber-400/80">Assign a plan in POS Billing or apply a manual entry.</div>
+        </div>
+      `;
+    }
+    return;
+  }
+
+  if (plan) plan.textContent = sub.planName;
+  if (expiry) {
+    expiry.className = sub.status === 'frozen'
+      ? 'text-xs font-semibold text-sky-300'
+      : sub.status === 'expired'
+        ? 'text-xs font-semibold text-rose-400'
+        : sub.status === 'expiring_soon'
+          ? 'text-xs font-semibold text-amber-400'
+          : 'text-xs font-semibold text-emerald-400';
+    expiry.textContent = sub.status === 'frozen'
+      ? `Frozen until ${sub.frozenUntil || 'Resume'}`
+      : sub.status === 'expired'
+        ? `Expired (Valid till ${sub.endDate})`
+        : `${sub.daysRemaining} Days Remaining (Valid till ${sub.endDate})`;
+  }
+
+  if (sub.status === 'frozen') {
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+      badge.textContent = 'FROZEN ❄';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-sky-950/40 border border-sky-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-sky-400 text-2xl">ac_unit</span>
+        <div>
+          <div class="text-sm font-bold text-sky-300">Membership Paused (Frozen)</div>
+          <div class="text-xs text-sky-300/80">Check-in blocked until ${escapeHtml(sub.frozenUntil || 'manual resume')}. Resume in Members Directory if returning early.</div>
+        </div>
+      `;
+    }
+  } else if (sub.status === 'expired') {
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+      badge.textContent = 'EXPIRED 🔴';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-rose-400 text-2xl">error</span>
+        <div>
+          <div class="text-sm font-bold text-rose-300">Membership Has Expired</div>
+          <div class="text-xs text-rose-400/80">Check-in blocked. Renewal or supervisor override required.</div>
+        </div>
+      `;
+    }
+  } else {
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+      badge.textContent = 'ACTIVE 🟢';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
+        <div>
+          <div class="text-sm font-bold text-emerald-300">Member Eligible For Check-In</div>
+          <div class="text-xs text-emerald-400/80">Membership is active and clear.</div>
+        </div>
+      `;
     }
   }
 }
 
-function triggerCheckIn(memberId, overrideReason = '') {
+async function triggerCheckIn(memberId, overrideReason = '') {
+  const btnConfirm = document.getElementById('btn-confirm-checkin');
+  const btnOverride = document.getElementById('btn-override-checkin');
+  if (btnConfirm) btnConfirm.disabled = true;
+  if (btnOverride) btnOverride.disabled = true;
   try {
-    const record = store.checkInMember(memberId, overrideReason);
+    const record = await store.checkInMember(memberId, overrideReason);
     playSuccessChime();
     showToast(`✅ Check-In recorded for ${record.memberName} at ${record.checkInTime}`, 'success');
-    setTimeout(() => { window.location.hash = '#/checkin'; }, 500);
+    setTimeout(() => { window.fitpulseRefreshView?.(); }, 350);
   } catch (err) {
     playAlertChime();
     showToast(`⚠️ ${err.message}`, 'error');
+    if (btnConfirm) btnConfirm.disabled = false;
+    if (btnOverride) btnOverride.disabled = false;
   }
 }

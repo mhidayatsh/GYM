@@ -73,7 +73,7 @@ export const FEATURE_MATRIX = {
   checkIn:               { trial: true,  standard: true,  professional: true,  white_label_pro: true  },
   memberDirectory:       { trial: true,  standard: true,  professional: true,  white_label_pro: true  },
   billing:               { trial: true,  standard: true,  professional: true,  white_label_pro: true  },
-  memberPlans:           { trial: false, standard: true,  professional: true,  white_label_pro: true  },
+  memberPlans:           { trial: true,  standard: true,  professional: true,  white_label_pro: true  },
   expenses:              { trial: false, standard: true,  professional: true,  white_label_pro: true  },
 
   // ─ Reporting & Analytics ─────────────────────────────────────────────

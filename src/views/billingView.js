@@ -1,10 +1,62 @@
 import { store } from '../services/store.js';
+import { auth } from '../services/auth.js';
+import { hasFeature } from '../config/features.js';
 import { playCashChime } from '../utils/audio.js';
+import { escapeHtml } from '../utils/media.js';
 
 export function renderBilling() {
   const gym = store.getActiveGym();
+  const branding = gym.branding || {};
+  const isWL = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const isOwner = auth.isOwner();
   const members = store.getMembers();
-  const primaryColor = gym.branding.primaryColor || '#10b981';
+  const plans = store.getPlans().filter((p) => p.active !== false);
+  const activePromos = store.getPromos({ includeInactive: false });
+  const maxManualPct = store.getMaxManualDiscountPercent();
+  const payments = store.getPayments(null, null, { includeVoided: true });
+  const primaryColor = isWL ? (branding.primaryColor || '#10b981') : '#10b981';
+
+  if (members.length === 0) {
+    return `
+      <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
+        <div class="p-8 rounded-2xl bg-slate-900 border border-white/10 text-center">
+          <span class="material-symbols-outlined text-slate-600 text-5xl mb-2">point_of_sale</span>
+          <h3 class="text-base font-bold text-white mb-1">No Members Enrolled in ${escapeHtml(gym.gymName)} Yet</h3>
+          <p class="text-xs text-slate-400 mb-4">Enroll a member first to collect payments, renew plans, and issue GST invoices.</p>
+          <a href="#/members" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members Directory</a>
+        </div>
+      </div>
+    `;
+  }
+
+  const hashParts = window.location.hash.split('?');
+  const queryParams = hashParts[1] ? new URLSearchParams(hashParts[1]) : null;
+  const requestedMemberId = queryParams?.get('member') || '';
+  const requestedMode = queryParams?.get('mode') || '';
+  const preselectedMember = requestedMemberId ? members.find((m) => m.memberId === requestedMemberId) : null;
+  const initialMember = preselectedMember || members[0];
+  const matchedPlan = plans.find((p) => p.planId === initialMember.currentSubscription?.planId) || plans[0] || null;
+  const isDuesDefault = (requestedMode === 'dues' && (initialMember.totalOutstandingBalance || 0) > 0) || plans.length === 0;
+  const initialDuesRupees = Math.round((initialMember.totalOutstandingBalance || 0) / 100);
+  const firstFeeRupees = isDuesDefault
+    ? (initialDuesRupees > 0 ? initialDuesRupees : 2500)
+    : matchedPlan
+      ? Math.round(matchedPlan.price / 100)
+      : initialMember.currentSubscription?.fee
+        ? Math.round(initialMember.currentSubscription.fee / 100)
+        : 2500;
+  const firstPlanTitle = isDuesDefault
+    ? 'Pending Dues Settlement'
+    : matchedPlan
+      ? `${matchedPlan.name} Renewal`
+      : 'Membership Pass Renewal';
+  const maxSeq = payments.reduce((max, p) => {
+    const m = String(p.receiptNo || '').match(/(\d+)$/);
+    const seq = m ? parseInt(m[1], 10) : 0;
+    return seq > max ? seq : max;
+  }, 0);
+  const nextReceiptNo = `${branding.receiptPrefix || 'FP-REC-'}${String(maxSeq + 1).padStart(5, '0')}`;
+  const gymUpiId = (gym.settings?.upiId || '').trim() || `${(gym.slug || 'fitpulse').replace(/[^a-z0-9]/gi, '').toLowerCase()}@upi`;
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
@@ -15,15 +67,21 @@ export function renderBilling() {
             <span class="material-symbols-outlined text-2xl">point_of_sale</span>
           </div>
           <div>
-            <h1 class="text-xl font-bold text-white tracking-tight">POS Billing & Payment Terminal</h1>
+            <h1 class="text-xl font-bold text-white tracking-tight">POS Billing &amp; Payment Terminal</h1>
             <p class="text-xs text-slate-400">
-              Terminal #01 (Operator: <strong class="text-white">${store.data.currentUser.fullName}</strong>) • Fast Payment Ledger
+              Terminal #01 (Operator: <strong class="text-white">${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</strong>) • Fast Payment Ledger
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
-          <button onclick="window.print()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+        <div class="flex items-center gap-2 flex-wrap">
+          ${isOwner && payments.length > 0 ? `
+            <button type="button" id="btn-pos-export-csv" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base text-emerald-400">download</span>
+              <span>Export CSV</span>
+            </button>
+          ` : ''}
+          <button type="button" onclick="window.print()" class="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
             <span class="material-symbols-outlined text-base">print</span>
             <span>Print Invoice (Ctrl+P)</span>
           </button>
@@ -44,38 +102,131 @@ export function renderBilling() {
 
           <!-- Select Member -->
           <div>
-            <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">
-              Select Member / Athlete
-            </label>
+            <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+              <label for="billing-member-select" class="block text-xs uppercase tracking-wider text-slate-400 font-bold">
+                Select Member / Athlete
+              </label>
+              <div class="flex items-center gap-2">
+                ${preselectedMember ? `
+                  <span id="billing-direct-link-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    Preselected: ${escapeHtml(preselectedMember.fullName)}
+                  </span>
+                ` : ''}
+                <span id="billing-member-match-count" class="hidden text-[11px] font-mono text-slate-400"></span>
+              </div>
+            </div>
+            <div class="relative mb-2">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none select-none">search</span>
+              <input
+                type="search"
+                id="billing-member-search"
+                placeholder="Quick filter by name, ID (e.g. IFF-00216), or phone..."
+                class="w-full pl-9 pr-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
             <select 
               id="billing-member-select" 
               class="w-full px-4 py-3 bg-slate-950 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500 font-medium"
             >
-              ${members.map(m => `
-                <option value="${m.memberId}">
-                  ${m.fullName} (${m.memberId}) — ${m.currentSubscription ? m.currentSubscription.planName : 'No Plan'} [Dues: ₹${(m.totalOutstandingBalance/100)}]
+              ${members.map((m) => `
+                <option value="${escapeHtml(m.memberId)}" ${m.memberId === initialMember.memberId ? 'selected' : ''}>
+                  ${escapeHtml(m.fullName)} (${escapeHtml(m.memberId)}) — ${escapeHtml(m.currentSubscription ? m.currentSubscription.planName : 'No Plan')} [Dues: ₹${Math.round((m.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')}]
                 </option>
               `).join('')}
             </select>
           </div>
 
+          <!-- Transaction Type & Plan Selection -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Transaction Purpose</label>
+              <select id="billing-tx-type" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-semibold">
+                <option value="renew" ${!isDuesDefault && plans.length > 0 ? 'selected' : ''}>Renew / Assign Membership Plan</option>
+                <option value="dues" ${isDuesDefault ? 'selected' : ''}>Settle Pending Dues Only</option>
+              </select>
+            </div>
+
+            <div id="billing-plan-wrap" class="${isDuesDefault || plans.length === 0 ? 'hidden' : ''}">
+              <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Plan to Renew / Assign</label>
+              <select id="billing-plan-select" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-semibold">
+                ${plans.map((p) => `
+                  <option value="${escapeHtml(p.planId)}" data-price="${p.price}" ${matchedPlan && p.planId === matchedPlan.planId ? 'selected' : ''}>
+                    ${escapeHtml(p.name)} — ₹${(p.price / 100).toLocaleString('en-IN')} (${p.durationValue} ${escapeHtml(p.durationUnit)})
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+
+          <!-- Promo Code & Discount Controls -->
+          <div id="pos-discount-controls" class="${isDuesDefault || plans.length === 0 ? 'hidden' : ''} p-4 rounded-xl bg-slate-950/70 border border-white/10 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-amber-400">local_offer</span>
+                <span>Promo Code &amp; Discount</span>
+              </span>
+              <span class="text-[11px] text-slate-400 font-semibold">
+                ${maxManualPct >= 100 ? 'Owner: Full discount control' : maxManualPct === 0 ? 'Desk: Promo codes only' : `Desk spot cap: up to ${maxManualPct}%`}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div class="sm:col-span-7 flex items-center gap-1.5">
+                <input type="text" id="pos-promo-input" maxlength="24" placeholder="Enter promo code (e.g. WELCOME10)" class="flex-1 min-w-0 px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
+                <button type="button" id="btn-apply-pos-promo" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 shrink-0">
+                  Apply
+                </button>
+                <button type="button" id="btn-clear-pos-promo" class="hidden px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 shrink-0">
+                  Clear
+                </button>
+              </div>
+              <div class="sm:col-span-5 flex items-center gap-1.5">
+                <select id="pos-manual-disc-type" ${maxManualPct === 0 ? 'disabled' : ''} class="px-2 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500 disabled:opacity-50">
+                  <option value="flat">₹ Disc</option>
+                  <option value="percent">% Disc</option>
+                </select>
+                <input type="number" id="pos-manual-disc-value" min="0" value="0" ${maxManualPct === 0 ? 'disabled placeholder="Restricted"' : 'placeholder="Spot disc"'} class="w-full min-w-0 px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono focus:outline-none focus:border-emerald-500 disabled:opacity-50" />
+              </div>
+            </div>
+
+            ${activePromos.length > 0 ? `
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quick Offers:</span>
+                ${activePromos.slice(0, 6).map(pr => `
+                  <button type="button" class="btn-pos-quick-promo px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/25 transition-colors" data-code="${escapeHtml(pr.code)}">
+                    ${escapeHtml(pr.code)} (${pr.discountType === 'percent' ? `${pr.discountValue}%` : `₹${Math.round(pr.discountValue / 100)}`})
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div id="pos-promo-feedback" class="hidden text-[11px] font-semibold"></div>
+          </div>
+
           <!-- Line Items & Fee Selection -->
           <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5 flex flex-col gap-3">
             <div class="flex items-center justify-between text-sm">
-              <span class="text-slate-300 font-medium">Plan Renewal / Fee Item:</span>
-              <span id="pos-plan-name" class="font-bold text-white">Annual VIP Athlete Pass Renewal</span>
+              <span class="text-slate-300 font-medium">Billing Item:</span>
+              <span id="pos-plan-name" class="font-bold text-white">${escapeHtml(firstPlanTitle)}</span>
             </div>
             <div class="flex items-center justify-between text-sm">
-              <span class="text-slate-400">Base Plan Price:</span>
-              <span id="pos-base-price" class="font-mono text-slate-200">₹18,000</span>
+              <span class="text-slate-400">Item Fee / Pending Dues:</span>
+              <span id="pos-base-price" class="font-mono text-slate-200">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
             </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-slate-400">Promotional Discount (Voucher):</span>
-              <span class="font-mono text-emerald-400">-₹1,500</span>
+            <div id="pos-discount-line" class="hidden items-center justify-between text-xs pt-1 border-t border-white/5 text-emerald-400 font-semibold">
+              <span id="pos-discount-label">Offer / Discount Applied:</span>
+              <span id="pos-discount-amt" class="font-mono font-bold">-₹0</span>
+            </div>
+            <div id="pos-prior-dues-row" class="${!isDuesDefault && initialDuesRupees > 0 && plans.length > 0 ? '' : 'hidden'} flex items-center justify-between text-xs pt-1 border-t border-white/5">
+              <label class="flex items-center gap-2 text-amber-400 font-semibold cursor-pointer">
+                <input type="checkbox" id="cb-include-prior-dues" class="rounded border-white/20 bg-slate-900 text-amber-500 focus:ring-amber-500" />
+                <span>Also settle prior pending dues (+₹<span id="pos-prior-dues-amt">${initialDuesRupees.toLocaleString('en-IN')}</span>)</span>
+              </label>
+              <span class="font-mono text-amber-400 font-bold" id="pos-prior-dues-badge">₹${initialDuesRupees.toLocaleString('en-IN')}</span>
             </div>
             <div class="pt-2 border-t border-white/10 flex items-center justify-between">
               <span class="text-base font-bold text-white">Net Amount Payable:</span>
-              <span id="pos-net-payable" class="text-2xl font-extrabold text-emerald-400 font-mono">₹16,500</span>
+              <span id="pos-net-payable" class="text-2xl font-extrabold text-emerald-400 font-mono">₹${firstFeeRupees.toLocaleString('en-IN')}</span>
             </div>
           </div>
 
@@ -92,8 +243,9 @@ export function renderBilling() {
               <input 
                 type="number" 
                 id="input-pos-amount" 
-                value="16500" 
-                step="500"
+                value="${firstFeeRupees}" 
+                min="0"
+                step="50"
                 class="w-full pl-9 pr-4 py-3 bg-slate-950 border border-white/10 rounded-xl text-lg font-bold text-white focus:outline-none focus:border-emerald-500 font-mono"
               />
             </div>
@@ -127,11 +279,11 @@ export function renderBilling() {
           <!-- Dynamic UPI Box Preview -->
           <div id="dynamic-upi-container" class="p-4 rounded-xl bg-slate-950/80 border border-emerald-500/30 flex items-center gap-4">
             <div class="w-20 h-20 bg-white p-1 rounded-lg flex items-center justify-center shrink-0">
-              <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=upi://pay?pa=ironforge@upi&pn=IronForge&am=16500" alt="UPI QR" class="w-full h-full object-contain"/>
+              <img id="pos-upi-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`upi://pay?pa=${gymUpiId}&pn=${gym.gymName}&am=${firstFeeRupees}`)}" alt="UPI QR" class="w-full h-full object-contain"/>
             </div>
-            <div>
+            <div class="flex-1 min-w-0">
               <div class="text-xs font-bold text-emerald-400">Scan QR to pay via GPay / PhonePe / Paytm</div>
-              <div class="text-xs text-slate-400 mt-1">UPI ID: <span class="text-white font-mono">ironforge@hdfcbank</span></div>
+              <div class="text-xs text-slate-400 mt-1">UPI ID: <span class="text-white font-mono">${escapeHtml(gymUpiId)}</span></div>
               <input 
                 type="text" 
                 id="input-pos-reference" 
@@ -154,6 +306,24 @@ export function renderBilling() {
             />
           </div>
 
+          <!-- Target Member Safeguard Strip -->
+          <div id="pos-target-member-guard" class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/30 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="material-symbols-outlined text-emerald-400 text-xl shrink-0">verified_user</span>
+              <div class="min-w-0">
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Applying Payment To</div>
+                <div class="text-sm font-extrabold text-white truncate">
+                  <span id="pos-guard-name">${escapeHtml(initialMember.fullName)}</span>
+                  <span id="pos-guard-id" class="ml-1 font-mono text-xs text-emerald-400">(${escapeHtml(initialMember.memberId)})</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0 text-xs">
+              <div id="pos-guard-status" class="font-bold text-slate-200">${escapeHtml(initialMember.currentSubscription?.status === 'expired' ? 'EXPIRED' : initialMember.currentSubscription?.status === 'frozen' ? 'FROZEN' : (initialMember.currentSubscription?.planName || 'No Plan'))}</div>
+              <div id="pos-guard-dues" class="text-[11px] font-mono ${initialDuesRupees > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}">Dues: ₹${initialDuesRupees.toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+
           <!-- Confirm Payment Button -->
           <button 
             id="btn-submit-payment" 
@@ -161,7 +331,7 @@ export function renderBilling() {
             style="background: ${primaryColor};"
           >
             <span class="material-symbols-outlined text-lg">verified</span>
-            <span>CONFIRM PAYMENT & ISSUE TAX INVOICE</span>
+            <span>CONFIRM PAYMENT &amp; ISSUE TAX INVOICE</span>
           </button>
         </div>
 
@@ -180,19 +350,22 @@ export function renderBilling() {
           <div id="printable-receipt-area" class="bg-white text-slate-900 p-6 rounded-2xl shadow-2xl border border-slate-200 flex flex-col justify-between min-h-[460px]">
             <div>
               <!-- Invoice Header -->
-              <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4">
-                <div>
-                  <h2 class="text-lg font-black text-slate-950 tracking-tight uppercase">${gym.gymName}</h2>
-                  <div class="text-[11px] text-slate-600 font-medium">${gym.legalEntity || gym.gymName}</div>
-                  <div class="text-[10px] text-slate-500">${gym.address.street}, ${gym.address.city}</div>
-                  <div class="text-[10px] text-slate-500">GSTIN: <strong class="text-slate-800">${gym.branding.gstin || '29ABCDE1234F1Z5'}</strong></div>
+              <div class="flex items-start justify-between border-b border-slate-200 pb-4 mb-4 gap-3">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  ${isWL && branding.logoUrl ? `<img src="${escapeHtml(branding.logoUrl)}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0" alt="" />` : ''}
+                  <div class="min-w-0">
+                    <h2 class="text-lg font-black text-slate-950 tracking-tight uppercase">${escapeHtml(branding.receiptHeader || gym.gymName)}</h2>
+                    <div class="text-[11px] text-slate-600 font-medium">${escapeHtml(gym.legalEntity || gym.gymName)}</div>
+                    <div class="text-[10px] text-slate-500">${gym.address?.street ? `${escapeHtml(gym.address.street)}, ` : ''}${escapeHtml(gym.address?.city || '')}</div>
+                    <div class="text-[10px] text-slate-500">GSTIN: <strong class="text-slate-800">${escapeHtml(branding.gstin || 'N/A')}</strong></div>
+                  </div>
                 </div>
-                <div class="text-right">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 uppercase tracking-widest border border-emerald-300">
+                <div class="text-right shrink-0">
+                  <span class="inline-block whitespace-nowrap px-2.5 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800 uppercase tracking-widest border border-emerald-300">
                     TAX INVOICE
                   </span>
                   <div class="text-[11px] font-mono font-bold text-slate-800 mt-1" id="live-receipt-no">
-                    ${gym.branding.receiptPrefix}00414
+                    ${nextReceiptNo}
                   </div>
                   <div class="text-[10px] text-slate-500" id="live-receipt-date">
                     ${new Date().toLocaleDateString('en-GB')}
@@ -202,9 +375,9 @@ export function renderBilling() {
 
               <!-- Bill To Member -->
               <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 mb-4 text-xs">
-                <div class="font-bold text-slate-950" id="receipt-member-name">Vikram Malhotra</div>
-                <div class="text-slate-600">Member ID: <span class="font-mono font-bold text-slate-800" id="receipt-member-id">IFF-00214</span></div>
-                <div class="text-slate-600">Contact: <span id="receipt-member-phone">+91 98765 43210</span></div>
+                <div class="font-bold text-slate-950" id="receipt-member-name">${escapeHtml(initialMember.fullName)}</div>
+                <div class="text-slate-600">Member ID: <span class="font-mono font-bold text-slate-800" id="receipt-member-id">${escapeHtml(initialMember.memberId)}</span></div>
+                <div class="text-slate-600">Contact: <span id="receipt-member-phone">${escapeHtml(initialMember.phone)}</span></div>
               </div>
 
               <!-- Itemized Table -->
@@ -218,16 +391,20 @@ export function renderBilling() {
                 <tbody class="divide-y divide-slate-100">
                   <tr>
                     <td class="py-2">
-                      <div class="font-bold text-slate-800" id="receipt-item-name">Annual VIP Athlete Pass Renewal</div>
-                      <div class="text-[10px] text-slate-500">Validity: 365 Days</div>
+                      <div class="font-bold text-slate-800" id="receipt-item-name">${escapeHtml(firstPlanTitle)}</div>
+                      <div class="text-[10px] text-slate-500">Official Receipt</div>
                     </td>
                     <td class="py-2 text-right font-mono font-bold text-slate-900" id="receipt-item-price">
-                      ₹18,000.00
+                      ₹${firstFeeRupees.toLocaleString('en-IN')}.00
                     </td>
                   </tr>
-                  <tr>
-                    <td class="py-1 text-slate-500">Festival Promo Discount</td>
-                    <td class="py-1 text-right font-mono text-emerald-600">-₹1,500.00</td>
+                  <tr id="receipt-discount-row" class="hidden">
+                    <td class="py-1.5">
+                      <div class="font-semibold text-emerald-700" id="receipt-discount-label">Discount Applied</div>
+                    </td>
+                    <td class="py-1.5 text-right font-mono font-bold text-emerald-700" id="receipt-discount-amt">
+                      -₹0.00
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -237,35 +414,327 @@ export function renderBilling() {
             <div class="pt-3 border-t-2 border-slate-900">
               <div class="flex items-center justify-between text-sm font-extrabold text-slate-950 mb-1">
                 <span>Total Amount Paid:</span>
-                <span class="font-mono text-base text-emerald-700" id="receipt-total-paid">₹16,500.00</span>
+                <span class="font-mono text-base text-emerald-700" id="receipt-total-paid">₹${firstFeeRupees.toLocaleString('en-IN')}.00</span>
               </div>
               <div class="flex items-center justify-between text-xs text-slate-600 mb-3">
                 <span>Payment Mode:</span>
-                <span class="font-semibold text-slate-800" id="receipt-payment-mode">UPI (Ref: Direct)</span>
+                <span class="font-semibold text-slate-800" id="receipt-payment-mode">UPI</span>
               </div>
 
               <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-[10px] text-slate-500">
-                <span>Verified by: ${store.data.currentUser.fullName}</span>
-                <span class="font-bold text-emerald-800">● PAID & VERIFIED</span>
+                <span>Verified by: ${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</span>
+                <span class="font-bold text-emerald-800">● PAID &amp; VERIFIED</span>
               </div>
+              ${gym.settings?.invoiceFooter ? `<div class="text-[10px] text-center text-slate-400 italic mt-2">${escapeHtml(gym.settings.invoiceFooter)}</div>` : ''}
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Recent Receipts Ledger -->
+      <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl">
+        <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <span class="material-symbols-outlined text-emerald-400">receipt</span>
+            <span>Recent POS Receipts</span>
+          </h3>
+          <span class="text-xs text-slate-400 font-mono">${payments.length} receipts</span>
+        </div>
+        ${payments.length === 0 ? `
+          <div class="py-8 text-center text-xs text-slate-500">No payments collected yet.</div>
+        ` : `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-slate-400 uppercase tracking-wider border-b border-white/5">
+                  <th class="py-2.5 px-3">Receipt No</th>
+                  <th class="py-2.5 px-3">Member</th>
+                  <th class="py-2.5 px-3">Amount</th>
+                  <th class="py-2.5 px-3">Mode &amp; Ref</th>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                ${payments.slice(0, 15).map(p => {
+                  const isVoid = p.status === 'void';
+                  return `
+                  <tr class="hover:bg-slate-800/40 ${isVoid ? 'opacity-65' : ''}">
+                    <td class="py-2.5 px-3 font-mono font-bold ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'}">
+                      ${escapeHtml(p.receiptNo)}
+                      ${isVoid ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[9px] bg-rose-500/20 text-rose-400 no-underline inline-block">VOID</span>` : ''}
+                    </td>
+                    <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(p.memberName)} <span class="text-slate-500 font-mono">(${escapeHtml(p.memberId)})</span></td>
+                    <td class="py-2.5 px-3 font-mono font-bold text-white">
+                      ₹${((p.amount || 0) / 100).toLocaleString('en-IN')}
+                      ${(p.discountAmount > 0 || p.promoCode) ? `
+                        <div class="text-[10px] font-normal text-amber-400">
+                          ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
+                        </div>
+                      ` : ''}
+                    </td>
+                    <td class="py-2.5 px-3 text-slate-300">${escapeHtml(p.method)} · <span class="text-slate-500 font-mono">${escapeHtml(p.reference || 'DIRECT')}</span></td>
+                    <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap">${escapeHtml(p.paidAt)}</td>
+                    <td class="py-2.5 px-3 text-right">
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button type="button" class="btn-pos-load-receipt px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold" data-id="${escapeHtml(p.paymentId)}">
+                          Print Copy
+                        </button>
+                        ${isOwner && !isVoid ? `
+                          <button type="button" class="btn-pos-void-receipt px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-semibold" data-id="${escapeHtml(p.paymentId)}" data-rec="${escapeHtml(p.receiptNo)}">
+                            Void
+                          </button>
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `; }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
       </div>
     </div>
   `;
 }
 
 export function initBillingEvents() {
+  const gym = store.getActiveGym();
   const selectMember = document.getElementById('billing-member-select');
+  const selectTxType = document.getElementById('billing-tx-type');
+  const selectPlan = document.getElementById('billing-plan-select');
+  const planWrap = document.getElementById('billing-plan-wrap');
   const inputAmount = document.getElementById('input-pos-amount');
   const btnSubmit = document.getElementById('btn-submit-payment');
   let selectedMode = 'UPI';
 
+  if (!selectMember) return;
+
+  const updateQrAmount = (rupees) => {
+    const qrImg = document.getElementById('pos-upi-qr-img');
+    if (!qrImg) return;
+    const upiId = (gym.settings?.upiId || '').trim() || `${(gym.slug || 'fitpulse').replace(/[^a-z0-9]/gi, '').toLowerCase()}@upi`;
+    const upiUri = `upi://pay?pa=${upiId}&pn=${gym.gymName}&am=${Math.max(1, rupees)}`;
+    qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(upiUri)}`;
+  };
+
+  const inputMemberSearch = document.getElementById('billing-member-search');
+  const matchCountEl = document.getElementById('billing-member-match-count');
+  const discountControlsWrap = document.getElementById('pos-discount-controls');
+  const promoInput = document.getElementById('pos-promo-input');
+  const btnApplyPromo = document.getElementById('btn-apply-pos-promo');
+  const btnClearPromo = document.getElementById('btn-clear-pos-promo');
+  const promoFeedback = document.getElementById('pos-promo-feedback');
+  const manualDiscTypeEl = document.getElementById('pos-manual-disc-type');
+  const manualDiscValEl = document.getElementById('pos-manual-disc-value');
+  let appliedPromoCode = '';
+
+  const matchMemberPlan = (member) => {
+    if (member?.currentSubscription?.planId && selectPlan) {
+      const hasOpt = Array.from(selectPlan.options).some((o) => o.value === member.currentSubscription.planId);
+      if (hasOpt) selectPlan.value = member.currentSubscription.planId;
+    }
+  };
+
+  const syncDirectBadge = (member) => {
+    const directBadge = document.getElementById('billing-direct-link-badge');
+    if (directBadge && member) {
+      directBadge.textContent = `Selected: ${member.fullName}`;
+    }
+  };
+
+  const computePosDiscounts = (basePaise) => {
+    let promoDiscPaise = 0;
+    let promoValidObj = null;
+    let promoError = '';
+
+    if (appliedPromoCode) {
+      const res = store.evaluatePromoCode({
+        code: appliedPromoCode,
+        planId: selectPlan?.value || '',
+        amountPaise: basePaise
+      });
+      if (res.valid) {
+        promoDiscPaise = res.discountPaise;
+        promoValidObj = res.promo;
+      } else {
+        promoError = res.reason;
+      }
+    }
+
+    const rawMan = Math.max(0, parseFloat(manualDiscValEl?.value || '0') || 0);
+    const manualRawPaise = manualDiscTypeEl?.value === 'percent'
+      ? Math.round((basePaise * Math.min(100, rawMan)) / 100)
+      : Math.round(rawMan * 100);
+    const maxPct = store.getMaxManualDiscountPercent();
+    const maxAllowedPaise = maxPct >= 100 ? basePaise : Math.floor((basePaise * maxPct) / 100);
+    const overManualCap = manualRawPaise > maxAllowedPaise;
+    const manualDiscPaise = Math.min(basePaise, manualRawPaise, maxAllowedPaise);
+    const totalDiscPaise = Math.min(basePaise, promoDiscPaise + manualDiscPaise);
+
+    return {
+      promoDiscPaise,
+      promoValidObj,
+      promoError,
+      manualDiscPaise,
+      manualRawPaise,
+      maxPct,
+      maxAllowedPaise,
+      overManualCap,
+      totalDiscPaise
+    };
+  };
+
+  const syncPosSummary = () => {
+    const member = store.getMembers().find((m) => m.memberId === selectMember.value);
+    const guardNameEl = document.getElementById('pos-guard-name');
+    const guardIdEl = document.getElementById('pos-guard-id');
+    const guardStatusEl = document.getElementById('pos-guard-status');
+    const guardDuesEl = document.getElementById('pos-guard-dues');
+
+    if (!member) {
+      if (guardNameEl) guardNameEl.textContent = 'No matching member selected';
+      if (guardIdEl) guardIdEl.textContent = '';
+      if (guardStatusEl) guardStatusEl.textContent = '—';
+      if (guardDuesEl) {
+        guardDuesEl.textContent = 'Dues: —';
+        guardDuesEl.className = 'text-[11px] font-mono text-slate-400';
+      }
+      if (btnSubmit) btnSubmit.disabled = true;
+      return;
+    }
+
+    const rName = document.getElementById('receipt-member-name');
+    const rId = document.getElementById('receipt-member-id');
+    const rPhone = document.getElementById('receipt-member-phone');
+    const planNameEl = document.getElementById('pos-plan-name');
+    const basePriceEl = document.getElementById('pos-base-price');
+    const netPayableEl = document.getElementById('pos-net-payable');
+    const rItemName = document.getElementById('receipt-item-name');
+    const rItemPrice = document.getElementById('receipt-item-price');
+    const rTotal = document.getElementById('receipt-total-paid');
+    const posDiscLine = document.getElementById('pos-discount-line');
+    const posDiscLabel = document.getElementById('pos-discount-label');
+    const posDiscAmt = document.getElementById('pos-discount-amt');
+    const rDiscRow = document.getElementById('receipt-discount-row');
+    const rDiscLabel = document.getElementById('receipt-discount-label');
+    const rDiscAmt = document.getElementById('receipt-discount-amt');
+
+    if (rName) rName.textContent = member.fullName;
+    if (rId) rId.textContent = member.memberId;
+    if (rPhone) rPhone.textContent = member.phone;
+
+    const txType = selectTxType?.value || 'renew';
+    const priorDuesRow = document.getElementById('pos-prior-dues-row');
+    const priorDuesCb = document.getElementById('cb-include-prior-dues');
+    const priorDuesAmtEl = document.getElementById('pos-prior-dues-amt');
+    const priorDuesBadgeEl = document.getElementById('pos-prior-dues-badge');
+    const priorDuesRupees = Math.round((member.totalOutstandingBalance || 0) / 100);
+
+    const subStatus = member.currentSubscription?.status;
+    const guardStatusText = subStatus === 'expired'
+      ? 'EXPIRED'
+      : subStatus === 'frozen'
+        ? 'FROZEN'
+        : (member.currentSubscription?.planName || 'No Plan');
+    if (guardNameEl) guardNameEl.textContent = member.fullName;
+    if (guardIdEl) guardIdEl.textContent = `(${member.memberId})`;
+    if (guardStatusEl) guardStatusEl.textContent = guardStatusText;
+    if (guardDuesEl) {
+      guardDuesEl.textContent = `Dues: ₹${priorDuesRupees.toLocaleString('en-IN')}`;
+      guardDuesEl.className = `text-[11px] font-mono ${priorDuesRupees > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}`;
+    }
+
+    let feeRupees = 0;
+    let baseItemRupees = 0;
+    let discRupees = 0;
+    let discLabelText = 'Offer / Discount Applied';
+    let title = 'Pending Dues Settlement';
+    let blockSubmit = false;
+
+    if (txType === 'renew' && selectPlan?.options.length) {
+      planWrap?.classList.remove('hidden');
+      discountControlsWrap?.classList.remove('hidden');
+      const opt = selectPlan.selectedOptions[0];
+      const pPaise = parseInt(opt?.getAttribute('data-price'), 10) || 250000;
+      baseItemRupees = Math.round(pPaise / 100);
+
+      const disc = computePosDiscounts(pPaise);
+      discRupees = Math.round(disc.totalDiscPaise / 100);
+      blockSubmit = disc.overManualCap;
+
+      if (btnClearPromo) btnClearPromo.classList.toggle('hidden', !appliedPromoCode);
+      if (promoFeedback) {
+        if (disc.overManualCap) {
+          promoFeedback.className = 'text-[11px] font-semibold text-rose-400';
+          promoFeedback.textContent = `Manual discount exceeds your role cap of ${disc.maxPct}% (max ₹${Math.round(disc.maxAllowedPaise / 100).toLocaleString('en-IN')}). Use a promo code instead.`;
+          promoFeedback.classList.remove('hidden');
+        } else if (disc.promoError) {
+          promoFeedback.className = 'text-[11px] font-semibold text-rose-400';
+          promoFeedback.textContent = disc.promoError;
+          promoFeedback.classList.remove('hidden');
+        } else if (disc.promoValidObj) {
+          promoFeedback.className = 'text-[11px] font-semibold text-emerald-400';
+          promoFeedback.textContent = `✓ Promo ${disc.promoValidObj.code} applied (-₹${Math.round(disc.promoDiscPaise / 100).toLocaleString('en-IN')})`;
+          promoFeedback.classList.remove('hidden');
+        } else {
+          promoFeedback.classList.add('hidden');
+          promoFeedback.textContent = '';
+        }
+      }
+
+      const discParts = [];
+      if (disc.promoValidObj && disc.promoDiscPaise > 0) discParts.push(`Promo ${disc.promoValidObj.code}`);
+      if (disc.manualDiscPaise > 0) discParts.push('Spot Discount');
+      discLabelText = discParts.length ? discParts.join(' + ') : 'Offer / Discount';
+
+      if (priorDuesRow) priorDuesRow.classList.toggle('hidden', priorDuesRupees <= 0);
+      if (priorDuesAmtEl) priorDuesAmtEl.textContent = priorDuesRupees.toLocaleString('en-IN');
+      if (priorDuesBadgeEl) priorDuesBadgeEl.textContent = `₹${priorDuesRupees.toLocaleString('en-IN')}`;
+      const includeDues = priorDuesRupees > 0 && Boolean(priorDuesCb?.checked);
+      feeRupees = Math.max(0, baseItemRupees - discRupees) + (includeDues ? priorDuesRupees : 0);
+      title = `${opt.text.split('—')[0].trim()} Renewal${includeDues ? ' + Prior Dues' : ''}`;
+      if (basePriceEl) basePriceEl.textContent = `₹${baseItemRupees.toLocaleString('en-IN')}`;
+    } else {
+      planWrap?.classList.add('hidden');
+      discountControlsWrap?.classList.add('hidden');
+      if (priorDuesRow) priorDuesRow.classList.add('hidden');
+      if (priorDuesCb) priorDuesCb.checked = false;
+      baseItemRupees = member.totalOutstandingBalance > 0
+        ? priorDuesRupees
+        : 2500;
+      feeRupees = baseItemRupees;
+      title = 'Pending Dues Settlement';
+      if (basePriceEl) basePriceEl.textContent = `₹${feeRupees.toLocaleString('en-IN')}`;
+    }
+
+    if (btnSubmit) btnSubmit.disabled = blockSubmit;
+
+    const showDiscRow = discRupees > 0;
+    if (posDiscLine) {
+      posDiscLine.classList.toggle('hidden', !showDiscRow);
+      posDiscLine.classList.toggle('flex', showDiscRow);
+    }
+    if (posDiscLabel) posDiscLabel.textContent = `${discLabelText}:`;
+    if (posDiscAmt) posDiscAmt.textContent = `-₹${discRupees.toLocaleString('en-IN')}`;
+
+    if (rDiscRow) rDiscRow.classList.toggle('hidden', !showDiscRow);
+    if (rDiscLabel) rDiscLabel.textContent = discLabelText;
+    if (rDiscAmt) rDiscAmt.textContent = `-₹${discRupees.toLocaleString('en-IN')}.00`;
+
+    if (planNameEl) planNameEl.textContent = title;
+    if (netPayableEl) netPayableEl.textContent = `₹${feeRupees.toLocaleString('en-IN')}`;
+    if (inputAmount) inputAmount.value = feeRupees;
+    if (rItemName) rItemName.textContent = title;
+    if (rItemPrice) rItemPrice.textContent = `₹${baseItemRupees.toLocaleString('en-IN')}.00`;
+    if (rTotal) rTotal.textContent = `₹${feeRupees.toLocaleString('en-IN')}.00`;
+    updateQrAmount(feeRupees);
+  };
+
   // Mode Buttons
-  document.querySelectorAll('.btn-pos-mode').forEach(btn => {
+  document.querySelectorAll('.btn-pos-mode').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.btn-pos-mode').forEach(b => {
+      document.querySelectorAll('.btn-pos-mode').forEach((b) => {
         b.className = 'btn-pos-mode px-3 py-3 rounded-xl border border-white/10 bg-slate-800 text-slate-300 flex flex-col items-center gap-1 font-semibold text-xs hover:border-white/20';
       });
       btn.className = 'btn-pos-mode px-3 py-3 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-400 flex flex-col items-center gap-1 font-bold text-xs';
@@ -276,91 +745,288 @@ export function initBillingEvents() {
 
       const upiBox = document.getElementById('dynamic-upi-container');
       if (upiBox) {
-        upiBox.style.display = (selectedMode === 'UPI') ? 'flex' : 'none';
+        upiBox.style.display = selectedMode === 'UPI' ? 'flex' : 'none';
       }
     });
   });
 
-  // Member select changes receipt
-  if (selectMember) {
-    selectMember.addEventListener('change', (e) => {
-      const memberId = e.target.value;
-      const member = store.getMembers().find(m => m.memberId === memberId);
-      if (member) {
-        const rName = document.getElementById('receipt-member-name');
-        const rId = document.getElementById('receipt-member-id');
-        const rPhone = document.getElementById('receipt-member-phone');
-        const planName = document.getElementById('pos-plan-name');
-        const basePrice = document.getElementById('pos-base-price');
-        const netPayable = document.getElementById('pos-net-payable');
-        const rItemName = document.getElementById('receipt-item-name');
-        const rItemPrice = document.getElementById('receipt-item-price');
-        const rTotal = document.getElementById('receipt-total-paid');
-        
-        if (rName) rName.textContent = member.fullName;
-        if (rId) rId.textContent = member.memberId;
-        if (rPhone) rPhone.textContent = member.phone;
-        
-        let feeRupees = 2500;
-        let planTitle = 'Membership Pass';
-        if (member.currentSubscription) {
-          feeRupees = member.currentSubscription.fee ? Math.round(member.currentSubscription.fee / 100) : 2500;
-          planTitle = member.currentSubscription.planName + ' Renewal';
-        } else if (member.totalOutstandingBalance > 0) {
-          feeRupees = Math.round(member.totalOutstandingBalance / 100);
-          planTitle = 'Pending Dues Settlement';
-        }
-
-        if (planName) planName.textContent = planTitle;
-        if (basePrice) basePrice.textContent = '₹' + feeRupees.toLocaleString('en-IN');
-        if (netPayable) netPayable.textContent = '₹' + feeRupees.toLocaleString('en-IN');
-        if (inputAmount) inputAmount.value = feeRupees;
-        if (rItemName) rItemName.textContent = planTitle;
-        if (rItemPrice) rItemPrice.textContent = '₹' + feeRupees.toLocaleString('en-IN') + '.00';
-        if (rTotal) rTotal.textContent = '₹' + feeRupees.toLocaleString('en-IN') + '.00';
+  const applyPromoCodeInput = (rawCode) => {
+    const cleaned = String(rawCode || '').trim().toUpperCase();
+    if (!cleaned) {
+      appliedPromoCode = '';
+      syncPosSummary();
+      return;
+    }
+    const opt = selectPlan?.selectedOptions[0];
+    const pPaise = parseInt(opt?.getAttribute('data-price'), 10) || 0;
+    const check = store.evaluatePromoCode({ code: cleaned, planId: selectPlan?.value || '', amountPaise: pPaise });
+    if (!check.valid) {
+      appliedPromoCode = '';
+      if (promoFeedback) {
+        promoFeedback.className = 'text-[11px] font-semibold text-rose-400';
+        promoFeedback.textContent = check.reason;
+        promoFeedback.classList.remove('hidden');
       }
-    });
-  }
+      syncPosSummary();
+      return;
+    }
+    appliedPromoCode = check.promo.code;
+    if (promoInput) promoInput.value = check.promo.code;
+    syncPosSummary();
+    showToast(`Promo "${check.promo.code}" applied (-₹${Math.round(check.discountPaise / 100).toLocaleString('en-IN')})!`, 'success');
+  };
 
-  // Amount input updates receipt
-  if (inputAmount) {
-    inputAmount.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value) || 0;
-      const receiptTotal = document.getElementById('receipt-total-paid');
-      if (receiptTotal) {
-        receiptTotal.textContent = `₹${val.toLocaleString('en-IN')}.00`;
+  btnApplyPromo?.addEventListener('click', () => applyPromoCodeInput(promoInput?.value));
+  btnClearPromo?.addEventListener('click', () => {
+    appliedPromoCode = '';
+    if (promoInput) promoInput.value = '';
+    syncPosSummary();
+  });
+  promoInput?.addEventListener('input', () => {
+    promoInput.value = promoInput.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!promoInput.value && appliedPromoCode) {
+      appliedPromoCode = '';
+      syncPosSummary();
+    }
+  });
+  promoInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyPromoCodeInput(promoInput.value);
+    }
+  });
+  document.querySelectorAll('.btn-pos-quick-promo').forEach((btn) => {
+    btn.addEventListener('click', () => applyPromoCodeInput(btn.getAttribute('data-code')));
+  });
+  manualDiscTypeEl?.addEventListener('change', syncPosSummary);
+  manualDiscValEl?.addEventListener('input', syncPosSummary);
+
+  inputMemberSearch?.addEventListener('input', () => {
+    const allMembers = store.getMembers();
+    const raw = inputMemberSearch.value.trim();
+    const q = raw.toLowerCase();
+    const filtered = q
+      ? allMembers.filter((m) =>
+          (m.fullName || '').toLowerCase().includes(q) ||
+          (m.memberId || '').toLowerCase().includes(q) ||
+          (m.phone || '').toLowerCase().includes(q)
+        )
+      : allMembers;
+
+    const prevId = selectMember.value;
+    selectMember.innerHTML = '';
+
+    if (filtered.length === 0) {
+      const emptyOpt = document.createElement('option');
+      emptyOpt.value = '';
+      emptyOpt.disabled = true;
+      emptyOpt.selected = true;
+      emptyOpt.textContent = `No member matches "${raw}"`;
+      selectMember.appendChild(emptyOpt);
+    } else {
+      filtered.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.memberId;
+        opt.textContent = `${m.fullName} (${m.memberId}) — ${m.currentSubscription ? m.currentSubscription.planName : 'No Plan'} [Dues: ₹${Math.round((m.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')}]`;
+        selectMember.appendChild(opt);
+      });
+      const nextId = filtered.some((m) => m.memberId === prevId) ? prevId : filtered[0].memberId;
+      selectMember.value = nextId;
+      const selectedObj = filtered.find((m) => m.memberId === nextId);
+      matchMemberPlan(selectedObj);
+      syncDirectBadge(selectedObj);
+      if (window.location.hash.includes('?')) {
+        window.history.replaceState(null, '', `#/billing?member=${encodeURIComponent(nextId)}`);
       }
-    });
-  }
+    }
 
-  // Submit Payment
-  if (btnSubmit) {
-    btnSubmit.addEventListener('click', () => {
-      const memberId = selectMember.value;
-      const amountRupees = parseFloat(inputAmount.value);
-      if (!amountRupees || amountRupees <= 0) {
-        showToast('Please enter a valid payment amount.', 'warning');
-        return;
+    if (matchCountEl) {
+      if (q) {
+        matchCountEl.textContent = `${filtered.length} of ${allMembers.length} shown`;
+        matchCountEl.classList.remove('hidden');
+      } else {
+        matchCountEl.classList.add('hidden');
       }
+    }
+    syncPosSummary();
+  });
 
-      const reference = document.getElementById('input-pos-reference')?.value || 'COUNTER-REC';
-      const notes = document.getElementById('input-pos-notes')?.value || '';
+  selectMember.addEventListener('change', () => {
+    const member = store.getMembers().find((m) => m.memberId === selectMember.value);
+    matchMemberPlan(member);
+    syncDirectBadge(member);
+    if (member && window.location.hash.includes('?')) {
+      window.history.replaceState(null, '', `#/billing?member=${encodeURIComponent(member.memberId)}`);
+    }
+    syncPosSummary();
+  });
 
-      try {
-        const payment = store.recordPayment({
+  selectTxType?.addEventListener('change', syncPosSummary);
+  selectPlan?.addEventListener('change', syncPosSummary);
+  document.getElementById('cb-include-prior-dues')?.addEventListener('change', syncPosSummary);
+
+  syncPosSummary();
+
+  inputAmount?.addEventListener('input', (e) => {
+    const val = parseFloat(e.target.value) || 0;
+    const receiptTotal = document.getElementById('receipt-total-paid');
+    if (receiptTotal) {
+      receiptTotal.textContent = `₹${val.toLocaleString('en-IN')}.00`;
+    }
+    updateQrAmount(val);
+  });
+
+  btnSubmit?.addEventListener('click', async () => {
+    const memberId = selectMember.value;
+    const targetMember = store.getMembers().find((m) => m.memberId === memberId);
+    if (!targetMember) {
+      showToast('Please select a valid member before collecting payment.', 'warning');
+      return;
+    }
+    const txType = selectTxType?.value || 'renew';
+    const planId = selectPlan?.value || '';
+    const opt = selectPlan?.selectedOptions[0];
+    const basePlanPaise = opt ? (parseInt(opt.getAttribute('data-price'), 10) || 0) : 0;
+
+    let effectivePromo = appliedPromoCode;
+    const rawTypedPromo = promoInput?.value?.trim().toUpperCase() || '';
+    if (txType === 'renew' && rawTypedPromo && rawTypedPromo !== appliedPromoCode) {
+      applyPromoCodeInput(rawTypedPromo);
+      if (appliedPromoCode) {
+        showToast(`Promo ${appliedPromoCode} applied — verify Net Amount Payable and click Confirm.`, 'info', 3500);
+      }
+      return;
+    }
+
+    const discCheck = txType === 'renew' && planId
+      ? computePosDiscounts(basePlanPaise)
+      : { overManualCap: false, manualDiscPaise: 0, totalDiscPaise: 0 };
+
+    if (discCheck.overManualCap) {
+      showToast(`Manual discount exceeds your ${discCheck.maxPct}% role limit.`, 'error');
+      return;
+    }
+
+    const amountRupees = parseFloat(inputAmount?.value || '0');
+    const isComplimentaryFullDiscount = txType === 'renew' && planId && basePlanPaise > 0 && discCheck.totalDiscPaise >= basePlanPaise;
+    if (Number.isNaN(amountRupees) || amountRupees < 0 || (amountRupees === 0 && !isComplimentaryFullDiscount)) {
+      showToast('Please enter a valid payment amount.', 'warning');
+      return;
+    }
+
+    const reference = document.getElementById('input-pos-reference')?.value?.trim() || 'COUNTER-REC';
+    const notes = document.getElementById('input-pos-notes')?.value?.trim() || '';
+    const txPurposeLabel = (txType === 'renew' && planId)
+      ? `${selectPlan?.selectedOptions[0]?.text.split('—')[0].trim() || 'Membership Plan'} Renewal`
+      : 'Pending Dues Settlement';
+    const discConfirmSuffix = discCheck.totalDiscPaise > 0
+      ? ` (after ₹${Math.round(discCheck.totalDiscPaise / 100).toLocaleString('en-IN')} discount${effectivePromo ? ` • ${effectivePromo}` : ''})`
+      : '';
+
+    if (window.showConfirmModal) {
+      const confirmed = await window.showConfirmModal({
+        title: 'Confirm Payment Collection',
+        message: `Collect ₹${amountRupees.toLocaleString('en-IN')} via ${selectedMode} from ${targetMember.fullName} (${targetMember.memberId}) for "${txPurposeLabel}"${discConfirmSuffix}?`,
+        confirmLabel: `Collect ₹${amountRupees.toLocaleString('en-IN')}`
+      });
+      if (!confirmed) return;
+    }
+
+    const origLabel = btnSubmit.innerHTML;
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<span>Saving Payment &amp; Updating Membership...</span>';
+
+    try {
+      let receipt;
+      if (txType === 'renew' && planId) {
+        const res = await store.renewSubscription({
           memberId,
-          amount: Math.round(amountRupees * 100), // convert to paise minor units
+          planId,
+          discountPaise: discCheck.manualDiscPaise,
+          promoCode: effectivePromo,
+          paidPaise: Math.round(amountRupees * 100),
+          paymentMode: selectedMode,
+          reference,
+          notes
+        });
+        receipt = res.receipt;
+      } else {
+        receipt = await store.recordPayment({
+          memberId,
+          amount: Math.round(amountRupees * 100),
           method: selectedMode,
           reference,
           notes
         });
+      }
 
-        playCashChime();
-        showToast(`Payment Successful! Receipt: ${payment.receiptNo} | ₹${(payment.amount/100).toLocaleString('en-IN')} via ${payment.method}`, 'success');
-        window.location.hash = '#/dashboard';
+      playCashChime();
+      showToast(
+        receipt
+          ? `Payment Successful! Receipt: ${receipt.receiptNo} | ₹${(receipt.amount / 100).toLocaleString('en-IN')} via ${receipt.method}`
+          : 'Plan renewed successfully!',
+        'success'
+      );
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(`Error: ${err.message}`, 'error');
+      btnSubmit.disabled = false;
+      btnSubmit.innerHTML = origLabel;
+    }
+  });
+
+  document.getElementById('btn-pos-export-csv')?.addEventListener('click', () => {
+    store.exportPaymentsCSV();
+    showToast('Payment ledger exported to CSV!', 'success');
+  });
+
+  document.querySelectorAll('.btn-pos-load-receipt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = store.getPayments().find(item => item.paymentId === btn.dataset.id);
+      if (!p) return;
+      const discPaise = Number(p.discountAmount || 0);
+      const grossPaise = (Number(p.amount || 0)) + discPaise;
+      document.getElementById('live-receipt-no').textContent = p.receiptNo;
+      document.getElementById('live-receipt-date').textContent = p.paidAt;
+      document.getElementById('receipt-member-name').textContent = p.memberName;
+      document.getElementById('receipt-member-id').textContent = p.memberId;
+      document.getElementById('receipt-item-name').textContent = p.notes || 'Membership Payment';
+      document.getElementById('receipt-item-price').textContent = `₹${(grossPaise / 100).toLocaleString('en-IN')}.00`;
+
+      const rDiscRow = document.getElementById('receipt-discount-row');
+      const rDiscLabel = document.getElementById('receipt-discount-label');
+      const rDiscAmt = document.getElementById('receipt-discount-amt');
+      if (rDiscRow) rDiscRow.classList.toggle('hidden', discPaise <= 0);
+      if (rDiscLabel) rDiscLabel.textContent = p.promoCode ? `Promo ${p.promoCode}` : 'Discount Applied';
+      if (rDiscAmt) rDiscAmt.textContent = `-₹${(discPaise / 100).toLocaleString('en-IN')}.00`;
+
+      const amtStr = `₹${((p.amount || 0) / 100).toLocaleString('en-IN')}.00`;
+      document.getElementById('receipt-total-paid').textContent = amtStr;
+      document.getElementById('receipt-payment-mode').textContent = p.method;
+      window.print();
+    });
+  });
+
+  document.querySelectorAll('.btn-pos-void-receipt').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const rec = btn.dataset.rec;
+      const ok = await window.showConfirmModal?.({
+        title: `Void Receipt ${rec}?`,
+        message: 'Voiding reverses this collection from the financial ledger and restores pending dues to the member balance.',
+        confirmLabel: 'Void & Reverse Receipt',
+        dangerous: true
+      });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await store.voidPayment(id, true);
+        showToast(`Receipt ${rec} voided and ledger updated.`, 'warning');
+        window.fitpulseRefreshView?.();
       } catch (err) {
-        showToast(`Error: ${err.message}`, 'error');
+        showToast(err.message || 'Could not void receipt.', 'error');
+        btn.disabled = false;
       }
     });
-  }
+  });
 }

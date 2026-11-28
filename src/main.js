@@ -1,3 +1,4 @@
+import { isLiveFirebaseConfigured } from './config/firebase.js';
 import { store } from './services/store.js';
 import { auth, ROLES } from './services/auth.js';
 import { hasFeature, getUpgradePrompt, getTierLabel, getTierBadge, SUBSCRIPTION_TIERS } from './config/features.js';
@@ -12,6 +13,76 @@ import { renderWhiteLabel, initWhiteLabelEvents } from './views/whiteLabelView.j
 import { renderMemberPortal, initMemberPortalEvents } from './views/memberPortalView.js';
 import { renderSuperAdmin, initSuperAdminEvents } from './views/superAdminView.js';
 import { renderLogin, initLoginEvents } from './views/loginView.js';
+import { renderCommunications, initCommunicationsEvents } from './views/communicationsView.js';
+import { renderSettings, initSettingsEvents } from './views/settingsView.js';
+import { renderLeads, initLeadsEvents } from './views/leadsView.js';
+import { escapeHtml } from './utils/media.js';
+import { initTheme, toggleTheme, applyTheme } from './utils/theme.js';
+
+// ─── Reusable Confirmation Modal Helper ─────────────────────────────────
+window.showConfirmModal = function({ title = 'Confirm Action', message = 'Are you sure?', confirmLabel = 'Confirm', dangerous = true } = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('modal-confirm-dialog');
+    const titleEl = document.getElementById('confirm-dialog-title');
+    const msgEl = document.getElementById('confirm-dialog-message');
+    const okBtn = document.getElementById('btn-confirm-dialog-ok');
+    const cancelBtn = document.getElementById('btn-confirm-dialog-cancel');
+    const iconWrap = document.getElementById('confirm-dialog-icon-wrap');
+    const iconEl = document.getElementById('confirm-dialog-icon');
+
+    if (!modal || !okBtn || !cancelBtn) {
+      resolve(window.confirm(message));
+      return;
+    }
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    okBtn.textContent = confirmLabel;
+    okBtn.className = dangerous
+      ? 'px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-500 hover:bg-rose-400 text-white'
+      : 'px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950';
+    if (iconWrap) {
+      iconWrap.className = dangerous
+        ? 'w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0'
+        : 'w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0';
+    }
+    if (iconEl) iconEl.textContent = dangerous ? 'warning' : 'help';
+
+    const cleanup = (result) => {
+      modal.classList.add('hidden');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      resolve(result);
+    };
+
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    const onBackdrop = (e) => { if (e.target === modal) cleanup(false); };
+
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    modal.classList.remove('hidden');
+  });
+};
+
+function hexToRgbTuple(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    return Number.isNaN(r) ? '16, 185, 129' : `${r}, ${g}, ${b}`;
+  }
+  if (clean.length >= 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return Number.isNaN(r) ? '16, 185, 129' : `${r}, ${g}, ${b}`;
+  }
+  return '16, 185, 129';
+}
 
 // ─── Toast Notification System ─────────────────────────────────────────
 window.showToast = function(message, type = 'success', duration = 3500) {
@@ -22,7 +93,7 @@ window.showToast = function(message, type = 'success', duration = 3500) {
   toast.className = `toast ${type}`;
   toast.innerHTML = `
     <span class="material-symbols-outlined" style="font-size:20px;">${icons[type] || 'info'}</span>
-    <span>${message}</span>
+    <span>${escapeHtml(message)}</span>
   `;
   container.appendChild(toast);
   setTimeout(() => {
@@ -40,11 +111,14 @@ const routes = {
   'checkin':       { render: renderCheckIn,       init: initCheckInEvents,       requiredRole: 'receptionist',   requiredFeature: 'checkIn'        },
   'members':       { render: renderMembers,       init: initMembersEvents,       requiredRole: 'receptionist',   requiredFeature: 'memberDirectory' },
   'billing':       { render: renderBilling,       init: initBillingEvents,       requiredRole: 'receptionist',   requiredFeature: 'billing'        },
+  'leads':         { render: renderLeads,         init: initLeadsEvents,         requiredRole: 'receptionist',   requiredFeature: null             },
+  'communications':{ render: renderCommunications,init: initCommunicationsEvents,requiredRole: 'receptionist',   requiredFeature: null             },
   'plans':         { render: renderPlans,         init: initPlansEvents,         requiredRole: 'gym_owner',      requiredFeature: 'memberPlans'    },
   'expenses':      { render: renderExpenses,      init: initExpensesEvents,      requiredRole: 'gym_owner',      requiredFeature: 'expenses'       },
   'reports':       { render: renderReports,       init: initReportsEvents,       requiredRole: 'gym_owner',      requiredFeature: 'basicReports'   },
   'whitelabel':    { render: renderWhiteLabel,    init: initWhiteLabelEvents,    requiredRole: 'gym_owner',      requiredFeature: 'whiteLabel'     },
   'member-portal': { render: renderMemberPortal,  init: initMemberPortalEvents,  requiredRole: 'member',         requiredFeature: null             },
+  'settings':      { render: renderSettings,      init: initSettingsEvents,      requiredRole: 'member',         requiredFeature: null             },
   'super-admin':   { render: renderSuperAdmin,    init: initSuperAdminEvents,    requiredRole: 'super_admin',    requiredFeature: null             },
   'login':         { render: renderLogin,         init: initLoginEvents,         requiredRole: null,             requiredFeature: null             }
 };
@@ -113,7 +187,7 @@ function renderSuspendedBlock(gym) {
         Your gym workspace has been temporarily suspended by FitPulse Platform.
       </p>
       <div class="px-4 py-2.5 rounded-xl bg-slate-900 border border-rose-500/20 text-xs text-rose-300 mb-6 max-w-sm">
-        <strong>Reason:</strong> ${reason}
+        <strong>Reason:</strong> ${escapeHtml(reason)}
       </div>
       <p class="text-xs text-slate-500">
         Contact <a href="mailto:support@fitpulse.app" class="text-cyan-400 hover:underline">support@fitpulse.app</a> 
@@ -174,8 +248,41 @@ function updateGymDropdown() {
   const currentVal = store.data.activeGymId;
   const tierLabels = { trial: 'Trial', standard: 'Standard', professional: 'Pro', white_label_pro: 'WL Pro' };
   selectGym.innerHTML = gyms.map(g =>
-    `<option value="${g.gymId}" ${g.gymId === currentVal ? 'selected' : ''}>${g.gymName} (${tierLabels[g.subscriptionTier?.tier] || 'Std'})</option>`
+    `<option value="${escapeHtml(g.gymId)}" ${g.gymId === currentVal ? 'selected' : ''}>${escapeHtml(g.gymName)} (${tierLabels[g.subscriptionTier?.tier] || 'Std'})</option>`
   ).join('');
+}
+
+function updateShellVisibility(isAuthScreen, activeRoute = '') {
+  const sidebar = document.getElementById('app-sidebar');
+  const header = document.getElementById('app-header');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  const mainWrapper = document.getElementById('app-main-wrapper');
+  const mainContent = document.getElementById('app-main-content');
+
+  if (isAuthScreen) {
+    if (sidebar) sidebar.style.display = 'none';
+    if (header) header.style.display = 'none';
+    if (backdrop) backdrop.classList.add('hidden');
+    if (mainWrapper) mainWrapper.classList.remove('lg:pl-64');
+    if (mainContent) mainContent.className = 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto';
+    return;
+  }
+
+  const isMemberPortalView = auth.isMember() && activeRoute === 'member-portal';
+  if (sidebar) sidebar.style.display = '';
+  if (header) {
+    header.style.display = '';
+    // On mobile (< lg), Member Portal provides its own native single header bar so avoid double-header overlap
+    header.classList.toggle('hidden', isMemberPortalView);
+    header.classList.toggle('lg:flex', isMemberPortalView);
+    header.classList.toggle('flex', !isMemberPortalView);
+  }
+  if (mainWrapper) mainWrapper.classList.add('lg:pl-64');
+  if (mainContent) {
+    mainContent.className = isMemberPortalView
+      ? 'flex-1 p-0 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto'
+      : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto';
+  }
 }
 
 function updateNotifications() {
@@ -183,6 +290,7 @@ function updateNotifications() {
   const notifCount = document.getElementById('notif-count-text');
   const container = document.getElementById('notif-list-container');
   if (!container) return;
+  if (!auth.isAuthenticated() || auth.isMember()) return;
 
   const members = store.getMembers();
   const alerts = [];
@@ -212,7 +320,7 @@ function updateNotifications() {
         type: 'expiring',
         title: `${m.fullName} — Plan Expiring`,
         desc: `${msub.planName} expires in ${msub.daysRemaining} days`,
-        link: '#/billing',
+        link: `#/billing?member=${encodeURIComponent(m.memberId)}`,
         action: 'Renew',
         badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
         dotColor: 'bg-amber-400'
@@ -222,7 +330,7 @@ function updateNotifications() {
         type: 'expired',
         title: `${m.fullName} — Expired Membership`,
         desc: `Plan expired. Gate check-in requires override.`,
-        link: '#/checkin',
+        link: `#/checkin?member=${encodeURIComponent(m.memberId)}`,
         action: 'Override',
         badgeBg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
         dotColor: 'bg-rose-400'
@@ -233,7 +341,7 @@ function updateNotifications() {
         type: 'dues',
         title: `${m.fullName} — Outstanding Balance`,
         desc: `Pending dues: ₹${(m.totalOutstandingBalance / 100).toLocaleString('en-IN')}`,
-        link: '#/billing',
+        link: `#/billing?member=${encodeURIComponent(m.memberId)}&mode=dues`,
         action: 'Collect Fee',
         badgeBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
         dotColor: 'bg-cyan-400'
@@ -262,12 +370,12 @@ function updateNotifications() {
       <div>
         <div class="font-bold text-white text-xs flex items-center gap-1.5">
           <span class="w-1.5 h-1.5 rounded-full ${a.dotColor}"></span>
-          <span>${a.title}</span>
+          <span>${escapeHtml(a.title)}</span>
         </div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${a.desc}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(a.desc)}</div>
       </div>
       <a href="${a.link}" class="px-2 py-1 rounded-lg text-[10px] font-bold border ${a.badgeBg} hover:brightness-110 shrink-0">
-        ${a.action}
+        ${escapeHtml(a.action)}
       </a>
     </div>
   `).join('');
@@ -314,23 +422,40 @@ function updateSubscriptionBanner() {
 
 function applyBranding() {
   const gym = store.getActiveGym();
-  const branding = gym.branding;
+  const branding = gym.branding || {};
   const sub = gym.subscriptionTier;
+  const isWhiteLabelEffective = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const primary = isWhiteLabelEffective ? (branding.primaryColor || '#10b981') : '#10b981';
+  const secondary = isWhiteLabelEffective ? (branding.secondaryColor || '#06b6d4') : '#06b6d4';
 
-  if (branding.primaryColor) document.documentElement.style.setProperty('--primary-accent', branding.primaryColor);
-  if (branding.secondaryColor) document.documentElement.style.setProperty('--secondary-accent', branding.secondaryColor);
+  document.documentElement.style.setProperty('--primary-accent', primary);
+  document.documentElement.style.setProperty('--primary-accent-rgb', hexToRgbTuple(primary));
+  document.documentElement.style.setProperty('--secondary-accent', secondary);
 
   const logoIcon = document.getElementById('sidebar-logo-icon');
   const gymNameEl = document.getElementById('sidebar-gym-name');
   const tierBadge = document.getElementById('sidebar-tier-badge');
   const pageTitle = document.querySelector('title');
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
 
   if (gymNameEl) gymNameEl.textContent = gym.gymName;
-  if (pageTitle) pageTitle.textContent = `${gym.gymName} — FitPulse SaaS Portal`;
+  if (pageTitle) {
+    pageTitle.textContent = isWhiteLabelEffective
+      ? `${gym.gymName} — ${branding.subText || 'Fitness Portal'}`
+      : `${gym.gymName} — FitPulse SaaS Portal`;
+  }
+  if (themeMeta) themeMeta.setAttribute('content', primary);
 
   if (logoIcon) {
-    logoIcon.style.backgroundColor = branding.primaryColor || '#10b981';
-    logoIcon.textContent = gym.gymName.substring(0, 2).toUpperCase();
+    logoIcon.style.backgroundColor = primary;
+    const initials = (gym.gymName || 'FP').substring(0, 2).toUpperCase();
+    if (isWhiteLabelEffective && branding.logoUrl) {
+      logoIcon.innerHTML = `<img src="${escapeHtml(branding.logoUrl)}" class="w-full h-full object-cover rounded-lg" alt="${escapeHtml(initials)}" onerror="this.remove();" />`;
+      logoIcon.classList.add('overflow-hidden');
+    } else {
+      logoIcon.textContent = initials;
+      logoIcon.classList.remove('overflow-hidden');
+    }
   }
 
   if (tierBadge) {
@@ -364,14 +489,23 @@ function applyBranding() {
     userRoleEl.textContent = roleDisplay[currentUser.role] || currentUser.role.replace('_', ' ').toUpperCase();
   }
   if (userAvatarEl) {
-    const initials = currentUser.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
-    userAvatarEl.textContent = initials || 'FP';
+    const initials = (currentUser.fullName || 'FP').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'FP';
+    const resolvedAvatar = auth.getResolvedAvatarUrl();
+    if (resolvedAvatar) {
+      userAvatarEl.innerHTML = `<img src="${escapeHtml(resolvedAvatar)}" class="w-full h-full object-cover rounded-full" alt="${escapeHtml(initials)}" />`;
+    } else {
+      userAvatarEl.textContent = initials;
+    }
   }
 
-  // Member-specific Topbar Adaptation (Privacy & RBAC Protection)
+  // Topbar Adaptation (Privacy & White-Label Protection)
   const topbarCheckIn = document.getElementById('topbar-btn-checkin');
   const topbarNotif = document.getElementById('topbar-notif-wrapper');
   const topbarContext = document.getElementById('topbar-context-badge');
+
+  if (topbarCheckIn) {
+    topbarCheckIn.style.backgroundColor = primary;
+  }
 
   if (currentRole === ROLES.MEMBER) {
     if (topbarCheckIn) topbarCheckIn.style.display = 'none';
@@ -380,7 +514,18 @@ function applyBranding() {
   } else {
     if (topbarCheckIn) topbarCheckIn.style.display = 'flex';
     if (topbarNotif) topbarNotif.style.display = 'block';
-    if (topbarContext) topbarContext.textContent = `FitPulse Cloud • Multi-Gym SaaS`;
+    if (topbarContext) {
+      topbarContext.textContent = isWhiteLabelEffective
+        ? `${gym.gymName} • ${branding.subText || 'Official Club Portal'}`
+        : `FitPulse Cloud • Multi-Gym SaaS`;
+    }
+  }
+
+  const unreadNavBadge = document.getElementById('nav-unread-msg-badge');
+  if (unreadNavBadge && currentRole !== ROLES.MEMBER) {
+    const unreadMsgs = store.getUnreadMessagesCount(currentRole);
+    unreadNavBadge.textContent = unreadMsgs;
+    unreadNavBadge.classList.toggle('hidden', unreadMsgs <= 0);
   }
 
   // Update sidebar nav visibility based on role
@@ -399,7 +544,7 @@ function updateSidebarNavForRole(role, gym) {
   const memberOnlyRoutes    = ['member-portal'];
   const ownerOnlyRoutes     = ['plans', 'expenses', 'reports', 'whitelabel'];
   const superAdminRoutes    = ['super-admin'];
-  const operationalRoutes   = ['dashboard', 'checkin', 'members', 'billing'];
+  const operationalRoutes   = ['dashboard', 'checkin', 'members', 'leads', 'billing', 'communications'];
 
   // ── Section headings ───────────────────────────────────────────────────
   const sections = {
@@ -452,9 +597,20 @@ function updateSidebarNavForRole(role, gym) {
     });
   });
 
-  // ── Workspace switcher: hide from members ─────────────────────────────
-  const gymSwitcherWrap = document.getElementById('select-active-gym')?.closest('div');
-  if (gymSwitcherWrap) gymSwitcherWrap.style.display = isMember ? 'none' : '';
+  // ── Demo Role Switcher: strictly hidden when Live Firebase is active ────
+  const demoWrap = document.getElementById('demo-role-switcher-wrap');
+  if (demoWrap) {
+    demoWrap.style.display = isLiveFirebaseConfigured() ? 'none' : '';
+  }
+
+  // ── Workspace switcher: Super Admin only in Live Mode; hide from members ──
+  const gymSwitcherWrap = document.getElementById('active-gym-switcher-wrap') || document.getElementById('select-active-gym')?.closest('div');
+  if (gymSwitcherWrap) {
+    const showWorkspaceSwitcher = isLiveFirebaseConfigured()
+      ? (isSuperAdmin && Object.keys(store.data.gyms || {}).length > 0)
+      : !isMember;
+    gymSwitcherWrap.style.display = showWorkspaceSwitcher ? '' : 'none';
+  }
 
   // ── Subscription banner: hide from members ────────────────────────────
   const subBanner = document.getElementById('subscription-status-banner');
@@ -462,20 +618,53 @@ function updateSidebarNavForRole(role, gym) {
 }
 
 function handleNavigation() {
+  if (!auth.initialized) return;
+
   const rawHash = window.location.hash.replace(/^#\/?/, '') || 'dashboard';
   const cleanRoute = rawHash.split('?')[0] || 'dashboard';
 
   // ── Auth gate ──────────────────────────────────────────────────────────
   if (!auth.isAuthenticated() && cleanRoute !== 'login') {
+    updateShellVisibility(true);
     window.location.hash = '#/login';
     return;
   }
 
+  // Already logged in visiting #/login -> redirect to landing workspace
+  if (auth.isAuthenticated() && cleanRoute === 'login') {
+    window.location.hash = auth.isMember() ? '#/member-portal' : '#/dashboard';
+    return;
+  }
+
+  if (cleanRoute === 'login' || !auth.isAuthenticated()) {
+    updateShellVisibility(true);
+    const appContainer = document.getElementById('app-view');
+    if (appContainer) {
+      appContainer.innerHTML = renderLogin();
+      initLoginEvents();
+      applyTheme();
+    }
+    return;
+  }
+
+  updateShellVisibility(false, cleanRoute);
+
   const currentUser = auth.getCurrentUser();
   const userRole = currentUser.role || 'guest';
 
-  // ── Members can ONLY see their portal ─────────────────────────────────
-  if (auth.isMember() && cleanRoute !== 'member-portal' && cleanRoute !== 'login') {
+  // ── Super Admin with empty live database -> jump straight to Developer Console ──
+  if (
+    isLiveFirebaseConfigured() &&
+    userRole === ROLES.SUPER_ADMIN &&
+    cleanRoute === 'dashboard' &&
+    Object.keys(store.data.gyms || {}).length === 0
+  ) {
+    window.location.hash = '#/super-admin';
+    return;
+  }
+
+  // ── Members can ONLY see their portal & personal profile settings ─────
+  if (auth.isMember() && cleanRoute !== 'member-portal' && cleanRoute !== 'settings') {
     window.location.hash = '#/member-portal';
     return;
   }
@@ -529,6 +718,7 @@ function handleNavigation() {
 
   updateNavHighlight(cleanRoute);
   applyBranding();
+  applyTheme();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -536,7 +726,7 @@ function updateNavHighlight(activeRoute) {
   document.querySelectorAll('.nav-item').forEach(item => {
     const itemRoute = item.getAttribute('data-route');
     if (itemRoute === activeRoute) {
-      item.className = 'nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors bg-emerald-500/10 text-emerald-400 font-bold border border-emerald-500/30';
+      item.className = 'nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors nav-active font-bold';
     } else {
       item.className = 'nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-400 hover:text-white font-semibold';
     }
@@ -544,7 +734,15 @@ function updateNavHighlight(activeRoute) {
 }
 
 // ─── Initialize Application ────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  initTheme();
+  document.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest?.('.btn-theme-toggle');
+    if (!toggleBtn) return;
+    const mode = toggleTheme();
+    showToast(`Switched to ${mode === 'light' ? 'Light' : 'Dark'} theme`, 'info', 1800);
+  });
+
   const btnToggle = document.getElementById('btn-toggle-mobile-sidebar');
   const sidebar = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -560,8 +758,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const selectGym = document.getElementById('select-active-gym');
-  selectGym?.addEventListener('change', (e) => {
-    store.switchGym(e.target.value);
+  selectGym?.addEventListener('change', async (e) => {
+    if (isLiveFirebaseConfigured() && !auth.isSuperAdmin()) return;
+    await store.switchGym(e.target.value);
     applyBranding();
     handleNavigation();
     showToast(`Switched workspace to: ${store.getActiveGym().gymName}`, 'info');
@@ -569,6 +768,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const selectPersona = document.getElementById('select-persona-role');
   selectPersona?.addEventListener('change', (e) => {
+    if (isLiveFirebaseConfigured()) return;
     const targetRole = e.target.value;
     auth.switchPersona(targetRole);
     applyBranding();
@@ -586,8 +786,8 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast(`Switched to: ${auth.getCurrentUser().fullName} (${auth.getCurrentUser().role.replace('_', ' ')})`, 'info');
   });
 
-  document.getElementById('btn-sidebar-logout')?.addEventListener('click', () => {
-    auth.logout();
+  document.getElementById('btn-sidebar-logout')?.addEventListener('click', async () => {
+    await auth.logout();
     showToast('Signed out of session.', 'info');
     window.location.hash = '#/login';
   });
@@ -606,15 +806,29 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   store.subscribe(() => {
-    applyBranding();
-    updateGymDropdown();
-    updateNotifications();
+    if (auth.isAuthenticated()) {
+      applyBranding();
+      updateGymDropdown();
+      updateNotifications();
+    }
   });
 
+  window.fitpulseRefreshView = () => handleNavigation();
   window.addEventListener('hashchange', handleNavigation);
+
+  if (isLiveFirebaseConfigured()) {
+    updateShellVisibility(true);
+  }
+
+  await auth.init();
+
+  auth.onChange(() => {
+    handleNavigation();
+  });
+
   handleNavigation();
 
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
   }
 });

@@ -1,6 +1,8 @@
+import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { SUBSCRIPTION_TIERS, getTierLabel, getTierBadge, isAtMemberLimit } from '../config/features.js';
-import { auth } from '../services/auth.js';
+import { auth, ROLES } from '../services/auth.js';
+import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
 
 export function renderDashboard() {
   const gym = store.getActiveGym();
@@ -13,37 +15,62 @@ export function renderDashboard() {
   const daysToExpiry = sub.expiresAt ? Math.ceil((new Date(sub.expiresAt) - new Date()) / (1000*60*60*24)) : null;
   const isTrialMode = sub.status === 'trial';
   const isSuspended = sub.status === 'suspended';
+  const isLive = isLiveFirebaseConfigured();
+  const isOwner = auth.isOwner();
+  const staffList = store.getGymStaff();
+  const pendingInvites = store.getGymInvites();
+  const maxStaff = tierInfo.maxStaff ?? -1;
+  const activeStaffCount = staffList.filter(s => s.status !== 'disabled').length;
+  const staffLimitReached = maxStaff > 0 && (activeStaffCount + pendingInvites.length) >= maxStaff;
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Operational Header & Facility Status -->
-      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-6 rounded-2xl relative overflow-hidden shadow-lg border border-white/5" style="background: linear-gradient(135deg, #0f172a 0%, #171f33 100%);">
+      <div class="dashboard-hero-banner flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-6 rounded-2xl relative overflow-hidden shadow-lg border border-white/5">
         <div class="flex flex-col gap-1 z-10">
           <div class="flex items-center gap-3 flex-wrap">
-            <h1 class="text-2xl xl:text-3xl font-extrabold text-white tracking-tight">Good Day, ${store.data.currentUser.fullName} 👋</h1>
+            <h1 class="text-2xl xl:text-3xl font-extrabold text-white tracking-tight">Good Day, ${escapeHtml(store.data.currentUser?.fullName || 'Team')} 👋</h1>
             <span class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider" style="background: rgba(16, 185, 129, 0.15); color: ${primaryColor};">
               <span class="w-2 h-2 rounded-full animate-pulse" style="background: ${primaryColor};"></span>
               <span>Terminal #01 Active</span>
             </span>
-            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${tierInfo.label}</span>
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${escapeHtml(tierInfo.label)}</span>
           </div>
-          <p class="text-sm text-slate-400">Managing <strong class="text-white">${gym.gymName}</strong> (${gym.address.city}).</p>
+          <p class="text-sm text-slate-400">Managing <strong class="text-white">${escapeHtml(gym.gymName)}</strong> (${escapeHtml(gym.address?.city || 'Cloud')}).</p>
         </div>
 
-        <div class="flex items-center gap-3 z-10 flex-wrap">
-          <a href="#/checkin" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 transition-all transform active:scale-95 shadow-md shadow-emerald-500/20" style="background: ${primaryColor};">
-            <span class="material-symbols-outlined text-lg">bolt</span>
-            <span>Fast Check-In Desk</span>
-          </a>
-          <a href="#/billing" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-            <span class="material-symbols-outlined text-lg">point_of_sale</span>
-            <span>Record Payment</span>
-          </a>
-          <a href="#/members" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-            <span class="material-symbols-outlined text-lg">person_add</span>
-            <span>New Member</span>
-          </a>
-        </div>
+        ${!isSuspended ? `
+          <div class="flex items-center gap-2.5 z-10 flex-wrap">
+            <a href="#/checkin" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 transition-all transform active:scale-95 shadow-md shadow-emerald-500/20" style="background: ${primaryColor};">
+              <span class="material-symbols-outlined text-lg">bolt</span>
+              <span>Fast Check-In Desk</span>
+            </a>
+            <a href="#/leads" class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-lg">person_search</span>
+              <span>Enquiries (${kpis.openLeadsCount || 0})</span>
+            </a>
+            <a href="#/billing" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-lg">point_of_sale</span>
+              <span>Record Payment</span>
+            </a>
+            <a href="#/communications" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-lg">forum</span>
+              <span>Notices &amp; Chat</span>
+            </a>
+            ${isOwner ? `
+              <a href="#/members" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+                <span class="material-symbols-outlined text-lg">person_add</span>
+                <span>New Member</span>
+              </a>
+            ` : ''}
+            ${isLive && isOwner && gym.gymId ? `
+              <button id="btn-open-staff-modal" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition-colors">
+                <span class="material-symbols-outlined text-lg">manage_accounts</span>
+                <span>Team Logins</span>
+              </button>
+            ` : ''}
+          </div>
+        ` : ''}
       </div>
 
       <!-- Top KPI Stat Cards -->
@@ -114,7 +141,7 @@ export function renderDashboard() {
         <span class="material-symbols-outlined text-rose-400 text-2xl">block</span>
         <div>
           <div class="font-bold text-rose-400 text-sm">Account Suspended</div>
-          <div class="text-xs text-rose-300/70 mt-0.5">${sub.suspendedReason || 'Contact FitPulse support.'} — <a href="mailto:support@fitpulse.app" class="underline">support@fitpulse.app</a></div>
+          <div class="text-xs text-rose-300/70 mt-0.5">${escapeHtml(sub.suspendedReason || 'Contact FitPulse support.')} — <a href="mailto:support@fitpulse.app" class="underline">support@fitpulse.app</a></div>
         </div>
       </div>` : ''}
 
@@ -177,11 +204,11 @@ export function renderDashboard() {
                   ${todayAttendance.map(att => `
                     <tr class="hover:bg-slate-800/40 transition-colors">
                       <td class="py-3 px-3 font-semibold text-white flex items-center gap-2">
-                        <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">${att.memberName.charAt(0)}</div>
-                        ${att.memberName}
+                        <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs text-emerald-400 font-bold border border-white/10">${escapeHtml(att.memberName.charAt(0))}</div>
+                        ${escapeHtml(att.memberName)}
                       </td>
-                      <td class="py-3 px-3 font-mono text-xs text-slate-400">${att.memberId}</td>
-                      <td class="py-3 px-3 text-slate-300 font-medium">${att.checkInTime}</td>
+                      <td class="py-3 px-3 font-mono text-xs text-slate-400">${escapeHtml(att.memberId)}</td>
+                      <td class="py-3 px-3 text-slate-300 font-medium">${escapeHtml(att.checkInTime)}</td>
                       <td class="py-3 px-3">
                         ${att.overrideUsed
                           ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
@@ -210,42 +237,215 @@ export function renderDashboard() {
                   <span class="material-symbols-outlined text-slate-700 text-4xl mb-2">celebration</span>
                   <div class="text-sm text-slate-500">No subscriptions expiring soon.</div>
                 </div>
-              ` : kpis.expiringSoonMembers.map(m => `
-                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-white/5 hover:border-amber-500/30 transition-all">
-                  <div class="flex items-center gap-3">
-                    <img src="${m.photoUrl || ''}" class="w-10 h-10 rounded-full object-cover border border-white/10" alt="${m.fullName}" onerror="this.style.display='none'"/>
-                    <div>
-                      <div class="text-sm font-bold text-white">${m.fullName}</div>
-                      <div class="text-xs text-amber-400 font-semibold">${m.currentSubscription.planName} • Expires in ${m.currentSubscription.daysRemaining} days</div>
+              ` : kpis.expiringSoonMembers.map(m => {
+                const waRemind = buildWhatsAppLink(m.phone, `Hi ${m.fullName}, your ${m.currentSubscription?.planName || 'gym membership'} at ${gym.gymName} expires in ${m.currentSubscription?.daysRemaining ?? 0} days (${m.currentSubscription?.endDate || ''}). Renew at reception or via your Member Portal.`);
+                return `
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-800/60 border border-white/5 hover:border-amber-500/30 transition-all">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img src="${escapeHtml(m.photoUrl || '')}" class="w-10 h-10 rounded-full object-cover border border-white/10 shrink-0" alt="${escapeHtml(m.fullName)}" onerror="this.style.display='none'"/>
+                    <div class="min-w-0">
+                      <div class="text-sm font-bold text-white truncate">${escapeHtml(m.fullName)}</div>
+                      <div class="text-xs text-amber-400 font-semibold truncate">${escapeHtml(m.currentSubscription.planName)} • ${m.currentSubscription.daysRemaining}d left</div>
                     </div>
                   </div>
-                  <a href="#/billing" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shrink-0">Renew</a>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${waRemind ? `<a href="${waRemind}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" title="Send WhatsApp Renewal Reminder">WA</a>` : ''}
+                    <a href="#/billing?member=${encodeURIComponent(m.memberId)}" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">Renew</a>
+                  </div>
                 </div>
-              `).join('')}
+              `; }).join('')}
             </div>
           </div>
 
-          <div class="p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
-            <div class="flex items-center gap-3 mb-2">
-              <span class="material-symbols-outlined text-cyan-400 text-2xl">verified_user</span>
-              <h4 class="text-base font-bold text-white">White-Label Brand Edition</h4>
+          ${isOwner ? `
+            <div class="p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="material-symbols-outlined text-cyan-400 text-2xl">verified_user</span>
+                <h4 class="text-base font-bold text-white">White-Label Brand Edition</h4>
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                ${gym.branding.isWhiteLabelActive
+                  ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are fully active.'
+                  : 'Upgrade to White-Label Pro to display your own custom logo, custom colors, and provide members with a branded mobile app.'}
+              </p>
+              <div class="flex items-center gap-4 flex-wrap">
+                <a href="#/whitelabel" class="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline">
+                  <span>White-Label Studio</span>
+                  <span class="material-symbols-outlined text-sm">arrow_forward</span>
+                </a>
+                <a href="#/settings?tab=gym" class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:underline">
+                  <span>Gym Hours, Address &amp; UPI Settings</span>
+                  <span class="material-symbols-outlined text-sm">settings</span>
+                </a>
+              </div>
             </div>
-            <p class="text-xs text-slate-300 leading-relaxed mb-4">
-              ${gym.branding.isWhiteLabelActive
-                ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are fully active.'
-                : 'Upgrade to White-Label Pro to display your own custom logo, custom colors, and provide members with a branded mobile app.'}
-            </p>
-            <a href="#/whitelabel" class="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline">
-              <span>Customize Branding & Settings</span>
-              <span class="material-symbols-outlined text-sm">arrow_forward</span>
-            </a>
-          </div>
+          ` : ''}
         </div>
       </div>
+
+      ${isLive && isOwner && gym.gymId ? `
+        <!-- Staff / Receptionist Access Provisioning Modal -->
+        <div id="modal-manage-staff" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <div class="bg-slate-900 border border-violet-500/30 rounded-2xl w-full max-w-lg shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
+            <div class="p-5 border-b border-white/5 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                  <span class="material-symbols-outlined text-violet-400">badge</span>
+                  <span>Team &amp; Front-Desk Staff Logins</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">
+                  Staff seats: ${activeStaffCount}${maxStaff > 0 ? ` / ${maxStaff}` : ' (Unlimited)'} on ${tierInfo.label}
+                </p>
+              </div>
+              <button type="button" class="btn-close-staff-modal p-1.5 rounded-lg text-slate-400 hover:text-white">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div class="p-5 space-y-5 text-xs">
+              ${staffLimitReached ? `
+                <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                  Staff seat limit (${maxStaff}) reached for your ${tierInfo.label} plan. Upgrade plan or disable an existing staff seat below.
+                </div>
+              ` : `
+              <form id="form-add-staff" class="space-y-3 p-4 rounded-xl bg-slate-950/70 border border-white/5">
+                <div class="font-bold text-white text-xs">Add New Receptionist / Desk Operator</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-slate-400 mb-1">Full Name *</label>
+                    <input type="text" id="staff-full-name" required placeholder="Pooja Desk Manager" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-1">Phone</label>
+                    <input type="tel" id="staff-phone" placeholder="9876500002" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-violet-500" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Work Email *</label>
+                  <input type="email" id="staff-email" required placeholder="desk@yourgym.com" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Initial Login Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
+                  <input type="password" id="staff-password" minlength="6" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
+                </div>
+                <button type="submit" id="btn-submit-staff" class="w-full py-2.5 rounded-xl font-bold bg-violet-500 hover:bg-violet-400 text-white transition-all">
+                  Create Receptionist Account
+                </button>
+              </form>
+              `}
+
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Staff Accounts (${staffList.length}) &amp; Pending Invites (${pendingInvites.length})
+                </div>
+                <div class="space-y-2 max-h-48 overflow-y-auto">
+                  ${staffList.map(u => `
+                    <div class="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-white truncate">${u.fullName}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${u.email}</div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.status === 'disabled' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}">${u.status === 'disabled' ? 'DISABLED' : u.role}</span>
+                        ${u.role === 'receptionist' ? `
+                          <button type="button" class="btn-toggle-staff-status px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10" data-uid="${u.uid}" data-status="${u.status || 'active'}">
+                            ${u.status === 'disabled' ? 'Enable' : 'Disable'}
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                  ${pendingInvites.map(inv => `
+                    <div class="p-2.5 rounded-xl bg-slate-950/60 border border-amber-500/20 flex items-center justify-between">
+                      <div>
+                        <div class="font-bold text-white">${inv.fullName}</div>
+                        <div class="text-[11px] text-slate-400">${inv.email}</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">INVITED (${inv.role})</span>
+                    </div>
+                  `).join('')}
+                  ${staffList.length === 0 && pendingInvites.length === 0 ? '<div class="text-slate-500 py-2 text-center">No additional staff logins yet.</div>' : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : ''}
     </div>
   `;
 }
 
 export function initDashboardEvents() {
-  // KPI cards use onclick attributes for navigation - no additional binding needed
+  const modal = document.getElementById('modal-manage-staff');
+  const btnOpen = document.getElementById('btn-open-staff-modal');
+  const form = document.getElementById('form-add-staff');
+
+  btnOpen?.addEventListener('click', () => modal?.classList.remove('hidden'));
+  document.querySelectorAll('.btn-close-staff-modal').forEach(b => {
+    b.addEventListener('click', () => modal?.classList.add('hidden'));
+  });
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) modal.classList.add('hidden');
+  });
+
+  document.querySelectorAll('.btn-toggle-staff-status').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const uid = btn.getAttribute('data-uid');
+      const curStatus = btn.getAttribute('data-status');
+      const nextStatus = curStatus === 'disabled' ? 'active' : 'disabled';
+      try {
+        await auth.toggleStaffStatus(uid, nextStatus);
+        showToast(`Staff account ${nextStatus === 'disabled' ? 'disabled' : 'enabled'}.`, 'info');
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const gym = store.getActiveGym();
+    const fullName = document.getElementById('staff-full-name')?.value?.trim() || '';
+    const phone = document.getElementById('staff-phone')?.value?.trim() || '';
+    const email = document.getElementById('staff-email')?.value?.trim() || '';
+    const password = document.getElementById('staff-password')?.value || '';
+    const submitBtn = document.getElementById('btn-submit-staff');
+
+    if (password && password.length < 6) {
+      showToast('Password must be at least 6 characters.', 'warning');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating...';
+    }
+
+    try {
+      const res = await auth.provisionAccount({
+        fullName,
+        email,
+        password,
+        phone,
+        role: ROLES.RECEPTIONIST,
+        gymId: gym.gymId
+      });
+      showToast(
+        res.mode === 'created'
+          ? `Receptionist login created for ${res.email}!`
+          : `Google Sign-In invite sent for ${res.email}!`,
+        'success'
+      );
+      modal?.classList.add('hidden');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create Receptionist Account';
+      }
+    }
+  });
 }

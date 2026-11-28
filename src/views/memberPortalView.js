@@ -1,23 +1,135 @@
+import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
+import { hasFeature } from '../config/features.js';
+import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
+
+let _portalActiveTab = 'home';
+let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
+
+function formatRupees(paise) {
+  return `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`;
+}
+
+function formatGymAddress(address) {
+  if (!address || typeof address !== 'object') return '';
+  const statePin = [address.state, address.pincode].filter(Boolean).join(' - ');
+  return [address.street, address.city, statePin].filter(Boolean).join(', ');
+}
+
+function computePlanProgress(sub) {
+  if (!sub) return { pct: 0, label: 'No Active Plan' };
+  if (sub.status === 'frozen') {
+    return { pct: 100, label: `Paused until ${sub.frozenUntil || 'Resume'}` };
+  }
+  const daysLeft = Math.max(0, Number(sub.daysRemaining || 0));
+  if (sub.status === 'expired' || daysLeft === 0) {
+    return { pct: 0, label: 'Plan Expired' };
+  }
+  const start = sub.startDate ? new Date(`${sub.startDate}T00:00:00`) : null;
+  const end = sub.endDate ? new Date(`${sub.endDate}T00:00:00`) : null;
+  if (start && end && !Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime()) && end > start) {
+    const totalDays = Math.max(1, Math.round((end - start) / 86400000));
+    const pct = Math.max(5, Math.min(100, Math.round((daysLeft / totalDays) * 100)));
+    return { pct, label: `${daysLeft} of ${totalDays} days left` };
+  }
+  const pct = Math.max(5, Math.min(100, Math.round((daysLeft / 30) * 100)));
+  return { pct, label: `${daysLeft} days left` };
+}
+
+function buildUpiQrUrl(upiId, gymName, amountPaise = 0) {
+  const cleanUpi = String(upiId || '').trim();
+  if (!cleanUpi) return '';
+  const amountQuery = amountPaise > 0 ? `&am=${(Number(amountPaise) / 100).toFixed(2)}` : '';
+  const uri = `upi://pay?pa=${cleanUpi}&pn=${String(gymName || 'Gym').trim()}&cu=INR${amountQuery}`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(uri)}`;
+}
+
+function getBmiCategory(bmi) {
+  const n = Number(bmi || 0);
+  if (n <= 0) return { label: '—', cls: 'bg-slate-800 text-slate-400' };
+  if (n < 18.5) return { label: 'Underweight', cls: 'bg-cyan-500/15 text-cyan-400' };
+  if (n < 25) return { label: 'Healthy Fit', cls: 'bg-emerald-500/15 text-emerald-400' };
+  if (n < 30) return { label: 'Overweight', cls: 'bg-amber-500/15 text-amber-300' };
+  return { label: 'Obese', cls: 'bg-rose-500/15 text-rose-400' };
+}
+
+function renderStatusBadge(subStatus, theme = 'dark') {
+  if (subStatus === 'frozen') {
+    return theme === 'light'
+      ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-700 border border-sky-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-600"></span>FROZEN</span>'
+      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>FROZEN</span>';
+  }
+  if (subStatus === 'expired') {
+    return theme === 'light'
+      ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>EXPIRED</span>'
+      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>EXPIRED</span>';
+  }
+  if (subStatus === 'expiring_soon') {
+    return theme === 'light'
+      ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap shrink-0 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>EXPIRING</span>'
+      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>EXPIRING</span>';
+  }
+  if (subStatus === 'none') {
+    return theme === 'light'
+      ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap shrink-0">NO PLAN</span>'
+      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-800 text-slate-300 border border-white/10 whitespace-nowrap shrink-0">NO PLAN</span>';
+  }
+  return theme === 'light'
+    ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>ACTIVE</span>'
+    : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>ACTIVE</span>';
+}
 
 export function renderMemberPortal() {
+  const isLive = isLiveFirebaseConfigured();
   const gym = store.getActiveGym();
-  const primaryColor = gym.branding.primaryColor || '#10b981';
+  const branding = gym.branding || {};
+  const isWL = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const primaryColor = isWL ? (branding.primaryColor || '#10b981') : '#10b981';
 
-  let member;
   const currentUser = auth.getCurrentUser();
-  if (currentUser.memberId) member = store.getMemberById(currentUser.memberId);
-  if (!member) member = store.getMembers()[0];
+  const member = auth.getLinkedMember();
 
   if (!member) {
     return `
-      <div class="flex justify-center w-full min-h-screen py-6 animate-fadeIn">
-        <div class="w-full max-w-md bg-slate-950 border border-white/10 rounded-[32px] p-6 shadow-2xl flex flex-col items-center justify-center min-h-[500px]">
-          <span class="material-symbols-outlined text-slate-700 text-6xl mb-4">person_off</span>
-          <h2 class="text-lg font-bold text-white mb-2">No Member Record Found</h2>
-          <p class="text-xs text-slate-400 text-center mb-4">Please enroll a member first from the Members Directory.</p>
-          <a href="#/members" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members</a>
+      <div class="flex justify-center w-full min-h-[100dvh] sm:min-h-[640px] p-4 sm:py-6 animate-fadeIn">
+        <div class="w-full max-w-md bg-slate-950 border border-white/10 rounded-[32px] p-6 shadow-2xl flex flex-col items-center justify-center min-h-[500px] text-center relative">
+          <button type="button" class="btn-theme-toggle absolute top-4 right-4 p-2 rounded-xl bg-slate-900 text-slate-300 border border-white/10" title="Switch Theme">
+            <span class="material-symbols-outlined text-base theme-toggle-icon text-amber-400">light_mode</span>
+          </button>
+          <div class="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4">
+            <span class="material-symbols-outlined text-cyan-400 text-3xl">badge</span>
+          </div>
+          <h2 class="text-lg font-bold text-white mb-2">${isLive ? 'Membership Pass Not Linked Yet' : 'No Member Record Found'}</h2>
+          <p class="text-xs text-slate-400 mb-4 leading-relaxed max-w-xs">
+            ${isLive
+              ? `Signed in as <strong class="text-white">${escapeHtml(currentUser.phone || currentUser.email || currentUser.fullName)}</strong>. Ask your gym front desk to enroll you using this exact mobile number or email, then tap Refresh.`
+              : 'Please enroll a member first from the Members Directory.'}
+          </p>
+          ${isLive && !auth.isEmailVerified() && currentUser.email ? `
+            <div class="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 max-w-xs">
+              Verify your email (<strong class="text-white">${escapeHtml(currentUser.email)}</strong>) using the link sent to your inbox before clicking Refresh below.
+              <button id="btn-resend-member-verify" class="block mx-auto mt-2 underline font-bold text-amber-200 hover:text-white">
+                Resend Verification Email
+              </button>
+            </div>
+          ` : ''}
+          ${isLive ? `
+            <div class="flex flex-col gap-2 w-full max-w-xs">
+              <button id="btn-refresh-member-link" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-cyan-400 hover:bg-cyan-300 text-slate-950 transition-all shadow-lg shadow-cyan-400/20 flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-base">sync</span>
+                <span>Check &amp; Link My Gym Pass</span>
+              </button>
+              <a href="#/settings" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10">
+                Profile &amp; Photo Settings
+              </a>
+              <button id="btn-portal-signout-unlinked" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 border border-white/10">
+                Sign Out
+              </button>
+            </div>
+          ` : `
+            <a href="#/members" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950">Go to Members</a>
+          `}
         </div>
       </div>
     `;
@@ -25,368 +137,822 @@ export function renderMemberPortal() {
 
   const sub = member.currentSubscription;
   const subStatus = sub ? sub.status : 'none';
+  const progress = computePlanProgress(sub);
   const memberAttendance = store.getAttendanceHistory(member.memberId);
-  const payments = store.getPayments(member.memberId);
-  const plans = store.getPlans();
+  const nowDate = new Date();
+  const currentMonthPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+  const thisMonthVisits = memberAttendance.filter(a => String(a.dateString || '').startsWith(currentMonthPrefix)).length;
+  const allMemberPayments = store.getPayments(member.memberId, null, { includeVoided: true });
+  const validPayments = allMemberPayments.filter(p => p.status !== 'void');
+  const totalPaidPaise = validPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const plans = store.getPlans().filter(p => p.active !== false);
+  const portalPromos = store.getPromos({ includeInactive: false, portalOnly: true });
+  const announcements = store.getAnnouncements({ member });
+  const chatMessages = store.getMessages(member.memberId);
+  const unreadReplies = store.getUnreadMessagesCount('member', member.memberId);
+  const subHistory = Array.isArray(member.subscriptionHistory) ? member.subscriptionHistory : [];
+  const assessments = store.getAssessments(member.memberId);
+  const latestAsm = assessments[0] || null;
+  const bmiMeta = getBmiCategory(latestAsm?.bmi);
 
-  const statusBadge = subStatus === 'expired'
-    ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-400 border border-rose-500/30">EXPIRED 🔴</span>'
-    : subStatus === 'expiring_soon'
-    ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30">EXPIRING ⚠️</span>'
-    : '<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>ACTIVE 🟢</span></span>';
+  const gymAddressText = formatGymAddress(gym.address);
+  const gymOperatingHours = String(gym.settings?.operatingHours || '').trim();
+  const upiId = String(gym.settings?.upiId || '').trim();
+  const upiQrUrl = buildUpiQrUrl(upiId, gym.gymName, member.totalOutstandingBalance || 0);
+
+  if (_portalActiveTab === 'messages' && unreadReplies > 0) {
+    store.markConversationRead(member.memberId, 'member');
+  }
+
+  const avatarUrl = auth.getResolvedAvatarUrl() || member.photoUrl || '';
+  const avatarInitials = (member.fullName || currentUser.fullName || 'FP').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'FP';
+  const avatarThumbHtml = avatarUrl
+    ? `<img src="${escapeHtml(avatarUrl)}" class="w-7 h-7 rounded-full object-cover border border-emerald-500/40" alt="${escapeHtml(member.fullName)}"/>`
+    : `<div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black text-slate-950" style="background:${primaryColor};">${escapeHtml(avatarInitials)}</div>`;
+
+  const gymLogoHtml = isWL && branding.logoUrl
+    ? `<img src="${escapeHtml(branding.logoUrl)}" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/15 shrink-0" alt="${escapeHtml(gym.gymName)}" />`
+    : `<div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-950 font-black text-xs shadow-md shrink-0" style="background:${primaryColor};">${escapeHtml((gym.gymName || 'FP').substring(0, 2).toUpperCase())}</div>`;
+
+  const darkStatusBadge = renderStatusBadge(subStatus, 'dark');
+  const lightStatusBadge = renderStatusBadge(subStatus, 'light');
+
+  const priorityStyles = {
+    urgent: 'border-rose-500/40 bg-rose-500/10',
+    important: 'border-amber-500/30 bg-amber-500/10',
+    info: 'border-white/10 bg-slate-900'
+  };
 
   return `
-    <div class="flex justify-center w-full min-h-screen py-2 sm:py-6 animate-fadeIn">
-      <div class="w-full max-w-lg bg-slate-950 border border-white/10 rounded-[32px] shadow-2xl flex flex-col min-h-[780px] relative overflow-hidden">
-        
+    <div class="flex justify-center w-full min-w-0 sm:py-4 animate-fadeIn">
+      <div class="w-full max-w-lg min-w-0 bg-slate-950 border-0 sm:border sm:border-white/10 rounded-none sm:rounded-[32px] shadow-2xl flex flex-col h-[100dvh] sm:h-[780px] sm:max-h-[calc(100dvh-6.5rem)] relative overflow-hidden">
+
         <!-- App Mobile Topbar -->
-        <div class="p-5 pb-3 border-b border-white/5 flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-950 font-black text-xs shadow-md" style="background:${primaryColor};">
-              ${gym.gymName.substring(0, 2).toUpperCase()}
-            </div>
-            <div>
-              <h1 class="text-sm font-bold text-white tracking-tight">${gym.gymName}</h1>
-              <div class="text-[10px] text-slate-400 flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                Member Portal
+        <div class="shrink-0 w-full min-w-0 px-3 py-3 sm:px-5 sm:py-3.5 border-b border-white/5 flex items-center justify-between gap-2 bg-slate-950">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <button type="button" id="btn-portal-open-sidebar" class="lg:hidden p-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-white/10 shrink-0" title="Open Menu">
+              <span class="material-symbols-outlined text-lg leading-none">menu</span>
+            </button>
+            ${gymLogoHtml}
+            <div class="min-w-0 flex-1">
+              <h1 class="text-xs sm:text-sm font-bold text-white tracking-tight truncate">${escapeHtml(gym.gymName)}</h1>
+              <div class="text-[10px] text-slate-400 flex items-center gap-1 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${primaryColor};"></span>
+                <span class="truncate">${escapeHtml(isWL ? (branding.subText || 'Official Member App') : 'Member Self-Service')}</span>
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <img src="${member.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" class="w-9 h-9 rounded-full object-cover border border-emerald-500/40" alt="${member.fullName}"/>
+          <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button type="button" class="btn-theme-toggle p-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-white/10 shrink-0" title="Switch Dark / Light Theme">
+              <span class="material-symbols-outlined text-base leading-none theme-toggle-icon text-amber-400">light_mode</span>
+            </button>
+            <a href="#/settings" class="flex items-center gap-1 p-1 pr-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/10 transition-colors shrink-0" title="Edit Profile Photo & Settings">
+              ${avatarThumbHtml}
+              <span class="material-symbols-outlined text-xs text-slate-400">settings</span>
+            </a>
+            <button type="button" id="btn-portal-logout" class="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-rose-400 border border-white/10 shrink-0" title="Sign Out">
+              <span class="material-symbols-outlined text-base leading-none">logout</span>
+            </button>
           </div>
         </div>
 
-        <!-- Scrollable Tab Content Container -->
-        <div class="flex-1 p-5 overflow-y-auto">
+        <!-- Middle Viewport Area -->
+        <div class="flex-1 min-h-0 w-full min-w-0 flex flex-col overflow-hidden">
 
           <!-- TAB 1: HOME TAB -->
-          <div id="portal-tab-home" class="portal-tab-content space-y-5 animate-fadeIn">
+          <div id="portal-tab-home" class="portal-tab-content w-full min-w-0 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 ${_portalActiveTab === 'home' ? '' : 'hidden'} animate-fadeIn">
+            ${isLive && !auth.isEmailVerified() && currentUser.email ? `
+              <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-[11px] text-amber-200 min-w-0">
+                <div class="min-w-0 flex-1">
+                  <span class="font-bold text-amber-300">Email unverified:</span>
+                  <span class="truncate block text-amber-200/80">${escapeHtml(currentUser.email)}</span>
+                </div>
+                <button type="button" id="btn-resend-member-verify-home" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold whitespace-nowrap shrink-0">
+                  Verify Now
+                </button>
+              </div>
+            ` : ''}
+
+            ${subStatus === 'frozen' ? `
+              <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-start gap-2.5 text-xs text-sky-200">
+                <span class="material-symbols-outlined text-sky-400 text-lg shrink-0 mt-0.5">ac_unit</span>
+                <div class="min-w-0">
+                  <div class="font-bold text-sky-300">Membership Paused (Frozen)</div>
+                  <div class="text-[11px] text-sky-200/80 mt-0.5 break-words">
+                    Paused until <strong>${escapeHtml(sub.frozenUntil || 'desk resume')}</strong>${sub.freezeReason ? ` • ${escapeHtml(sub.freezeReason)}` : ''}. Your expiry date has been extended fairly.
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
             <!-- Digital Access Pass Preview Card -->
-            <div class="p-5 rounded-2xl relative overflow-hidden shadow-xl border border-white/10" style="background: linear-gradient(135deg, #171f33 0%, #0f172a 100%);">
+            <div class="member-pass-hero-card p-4 sm:p-5 rounded-2xl relative overflow-hidden shadow-xl border border-white/10">
               <div class="absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl pointer-events-none" style="background: ${primaryColor}25;"></div>
-              
-              <div class="flex items-start justify-between mb-4">
-                <div>
+
+              <div class="flex items-start justify-between gap-2 mb-3.5">
+                <div class="min-w-0 flex-1">
                   <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400">Digital Access Pass</span>
-                  <h2 class="text-xl font-black text-white mt-0.5">${member.fullName}</h2>
-                  <div class="text-xs font-mono text-slate-400">Member ID: <strong class="text-slate-200">${member.memberId}</strong></div>
+                  <h2 class="text-lg sm:text-xl font-black text-white mt-0.5 truncate">${escapeHtml(member.fullName)}</h2>
+                  <div class="text-xs font-mono text-slate-400">ID: <strong class="text-slate-200">${escapeHtml(member.memberId)}</strong></div>
                 </div>
-                ${statusBadge}
+                ${darkStatusBadge}
               </div>
 
-              <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5 flex items-center justify-between mb-4">
+              <div class="p-3 rounded-xl bg-slate-950/75 border border-white/5 space-y-2.5 mb-3.5">
+                <div class="flex items-center justify-between gap-2 min-w-0">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-white truncate">${sub ? escapeHtml(sub.planName) : 'No Active Plan'}</div>
+                    <div class="text-[10px] text-slate-400 truncate">
+                      ${sub ? `${sub.startDate ? `${escapeHtml(sub.startDate)} → ` : 'Valid until '}${escapeHtml(sub.endDate || 'N/A')}` : 'Select a membership plan at the desk'}
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold whitespace-nowrap shrink-0 ${subStatus === 'frozen' ? 'text-sky-300 bg-sky-500/15 border border-sky-500/30' : subStatus === 'expired' ? 'text-rose-400 bg-rose-500/10 border border-rose-500/20' : subStatus === 'expiring_soon' ? 'text-amber-300 bg-amber-500/10 border border-amber-500/20' : 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'}">
+                    ${!sub ? 'NO PLAN' : subStatus === 'frozen' ? 'FROZEN' : subStatus === 'expired' ? 'EXPIRED' : `${sub.daysRemaining} Days Left`}
+                  </span>
+                </div>
+                <!-- Dynamic Plan Validity Bar -->
                 <div>
-                  <div class="text-xs font-bold text-white">${sub ? sub.planName : 'No Active Plan'}</div>
-                  <div class="text-[10px] text-slate-400">Valid until: ${sub ? sub.endDate : 'N/A'}</div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-500" style="width: ${progress.pct}%; background: ${subStatus === 'frozen' ? '#38bdf8' : subStatus === 'expired' ? '#fb7185' : subStatus === 'expiring_soon' ? '#fbbf24' : primaryColor};"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[9px] text-slate-400 mt-1">
+                    <span>Validity Progress</span>
+                    <span class="font-mono">${escapeHtml(progress.label)}</span>
+                  </div>
                 </div>
-                <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold ${subStatus === 'expired' ? 'text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'}">
-                  ${sub ? sub.daysRemaining + ' Days Left' : '—'}
-                </span>
               </div>
 
-              <!-- Quick Barcode inside Card -->
-              <div class="bg-white p-3 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors" id="btn-home-open-pass">
-                <div class="w-full h-8 flex items-center justify-between px-1 overflow-hidden gap-[2px]">
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[3px] h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[3px] h-full bg-slate-950"></div>
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
-                </div>
-                <span class="text-[9px] font-mono font-bold text-slate-800 mt-1 flex items-center gap-1">
-                  <span class="material-symbols-outlined text-xs">qr_code_scanner</span>
-                  Tap for Full-Screen Gate Pass
+              <button type="button" id="btn-home-open-pass" class="w-full py-2.5 px-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-xs font-extrabold flex items-center justify-between transition-colors shadow">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base">qr_code_2</span>
+                  <span>Open Scannable Gate QR Pass</span>
                 </span>
-              </div>
+                <span class="material-symbols-outlined text-base">arrow_forward</span>
+              </button>
             </div>
 
             <!-- Quick Action Grid -->
-            <div class="grid grid-cols-3 gap-2.5">
-              <button id="btn-quick-workouts" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-cyan-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" id="btn-quick-workouts" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-cyan-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
                 <span class="material-symbols-outlined text-xl text-cyan-400">fitness_center</span>
                 <span class="text-xs font-bold text-white">${memberAttendance.length}</span>
-                <span class="text-[10px] text-slate-400">Workouts</span>
+                <span class="text-[10px] text-slate-400">Fitness</span>
               </button>
-              <button id="btn-quick-invoices" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-emerald-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
+              <button type="button" id="btn-quick-invoices" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-emerald-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
                 <span class="material-symbols-outlined text-xl text-emerald-400">receipt</span>
-                <span class="text-xs font-bold text-white">${payments.length}</span>
+                <span class="text-xs font-bold text-white">${validPayments.length}</span>
                 <span class="text-[10px] text-slate-400">Invoices</span>
               </button>
-              <button id="btn-quick-renew" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-amber-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
+              <button type="button" id="btn-quick-messages" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-cyan-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95 relative">
+                ${unreadReplies > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
+                <span class="material-symbols-outlined text-xl text-cyan-300">forum</span>
+                <span class="text-xs font-bold text-white">${chatMessages.length}</span>
+                <span class="text-[10px] text-slate-400">Support</span>
+              </button>
+              <button type="button" id="btn-quick-renew" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-amber-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
                 <span class="material-symbols-outlined text-xl text-amber-400">autorenew</span>
                 <span class="text-xs font-bold text-white">Renew</span>
-                <span class="text-[10px] text-slate-400">Membership</span>
+                <span class="text-[10px] text-slate-400">Plans</span>
               </button>
             </div>
 
             <!-- Dues Warning (if any) -->
             ${member.totalOutstandingBalance > 0 ? `
-              <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-amber-300">
-                <span class="material-symbols-outlined text-amber-400 text-xl shrink-0 mt-0.5">warning</span>
-                <div>
-                  <div class="font-bold text-xs">Pending Fee Balance: ₹${(member.totalOutstandingBalance/100).toLocaleString('en-IN')}</div>
-                  <div class="text-[11px] text-amber-300/80 mt-0.5">Please settle your remaining balance with front-desk staff.</div>
+              <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-amber-300">
+                <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                  <span class="material-symbols-outlined text-amber-400 text-xl shrink-0 mt-0.5">warning</span>
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs">Pending Balance: ${formatRupees(member.totalOutstandingBalance)}</div>
+                    <div class="text-[11px] text-amber-200/80 mt-0.5">Settle via Gym UPI QR or at the front desk.</div>
+                  </div>
                 </div>
+                <button type="button" id="btn-home-pay-dues" class="px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-[11px] whitespace-nowrap shrink-0">
+                  Pay Info
+                </button>
               </div>
             ` : ''}
 
-            <!-- Facility Notices -->
-            <div class="space-y-2">
-              <div class="text-[10px] uppercase font-bold tracking-wider text-slate-500 px-1">Gym Notices & Timings</div>
-              <div class="p-3 rounded-xl bg-slate-900 border border-white/5 flex items-start gap-2.5 text-xs text-slate-300">
-                <span class="material-symbols-outlined text-emerald-400 text-lg shrink-0 mt-0.5">schedule</span>
-                <div>
-                  <strong class="text-white block font-semibold">Morning & Evening Slots</strong>
-                  <span>Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM</span>
+            <!-- Live Gym Owner Announcements -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between px-1 gap-2">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-500">Gym Notices &amp; Updates</span>
+                <span class="text-[10px] font-semibold whitespace-nowrap ${announcements.length > 0 ? 'text-emerald-400' : 'text-slate-500'}">
+                  ${announcements.length} Active Notice${announcements.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+
+              ${announcements.length === 0 ? `
+                <div class="p-4 rounded-2xl bg-slate-900/70 border border-white/5 flex items-start gap-3 text-slate-400">
+                  <span class="material-symbols-outlined text-slate-500 text-xl shrink-0 mt-0.5">campaign</span>
+                  <div class="text-[11px] leading-relaxed">
+                    <strong class="text-slate-200 block mb-0.5">No Active Club Announcements</strong>
+                    Holiday schedules, batch updates, and member broadcasts published by ${escapeHtml(gym.gymName)} appear here live.
+                  </div>
+                </div>
+              ` : announcements.map(ann => `
+                <div class="p-3.5 rounded-2xl border ${priorityStyles[ann.priority] || priorityStyles.info} space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      ${ann.pinned ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500/20 text-emerald-400 whitespace-nowrap">PINNED</span>` : ''}
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-800 text-slate-300 uppercase whitespace-nowrap">${escapeHtml(ann.category)}</span>
+                      ${ann.priority === 'urgent' ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-500/20 text-rose-400 whitespace-nowrap">URGENT</span>` : ''}
+                    </div>
+                    <span class="text-[10px] text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(ann.createdAt)}</span>
+                  </div>
+                  <div class="text-xs font-bold text-white break-words">${escapeHtml(ann.title)}</div>
+                  <p class="text-[11px] text-slate-300 leading-relaxed whitespace-pre-line break-words">${escapeHtml(ann.message)}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Live Club Info & Desk Contact -->
+            <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-500">Club Timings &amp; Desk Contact</span>
+                <span class="material-symbols-outlined text-base text-emerald-400">storefront</span>
+              </div>
+
+              <div class="flex items-start gap-2.5 text-slate-300">
+                <span class="material-symbols-outlined text-emerald-400 text-base shrink-0 mt-0.5">schedule</span>
+                <div class="min-w-0">
+                  <div class="font-semibold text-white">Operating Hours</div>
+                  <div class="text-[11px] break-words ${gymOperatingHours ? 'text-slate-300' : 'text-slate-500 italic'}">
+                    ${escapeHtml(gymOperatingHours || 'Not published yet — contact front desk for current timings')}
+                  </div>
                 </div>
               </div>
-              <div class="p-3 rounded-xl bg-slate-900 border border-white/5 flex items-start gap-2.5 text-xs text-slate-300">
-                <span class="material-symbols-outlined text-cyan-400 text-lg shrink-0 mt-0.5">verified_user</span>
-                <div>
-                  <strong class="text-white block font-semibold">Turnstile Gate Rule</strong>
-                  <span>Always tap your digital QR badge at the front desk before workout entry.</span>
+
+              ${gymAddressText ? `
+                <div class="flex items-start gap-2.5 text-slate-300">
+                  <span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">location_on</span>
+                  <div class="text-[11px] leading-relaxed break-words">${escapeHtml(gymAddressText)}</div>
+                </div>
+              ` : ''}
+
+              ${(gym.phone || gym.email) ? `
+                <div class="flex items-center gap-2 flex-wrap pt-1">
+                  ${gym.phone ? `
+                    <a href="tel:${escapeHtml(gym.phone)}" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-[11px] font-semibold text-white hover:border-cyan-500/40 inline-flex items-center gap-1">
+                      <span class="material-symbols-outlined text-sm text-cyan-400">call</span>
+                      <span>${escapeHtml(gym.phone)}</span>
+                    </a>
+                    <a href="${buildWhatsAppLink(gym.phone, `Hi ${gym.gymName}, I am ${member.fullName} (${member.memberId}):`)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 inline-flex items-center gap-1">
+                      <span class="material-symbols-outlined text-sm">chat</span>
+                      <span>WhatsApp</span>
+                    </a>
+                  ` : ''}
+                  ${gym.email ? `
+                    <a href="mailto:${escapeHtml(gym.email)}" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-white inline-flex items-center gap-1 min-w-0 max-w-full">
+                      <span class="material-symbols-outlined text-sm text-slate-400 shrink-0">mail</span>
+                      <span class="truncate">${escapeHtml(gym.email)}</span>
+                    </a>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Member Profile & Body Summary Snapshot -->
+            <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-500">My Profile &amp; Fitness Snapshot</span>
+                <a href="#/settings" class="text-[11px] font-bold text-emerald-400 hover:underline whitespace-nowrap">Edit Profile →</a>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 text-[11px]">
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 min-w-0">
+                  <div class="text-slate-500">Member Since</div>
+                  <div class="font-semibold text-white mt-0.5">${escapeHtml(member.joiningDate || '—')}</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 min-w-0">
+                  <div class="text-slate-500">Latest BMI</div>
+                  <div class="font-semibold text-white mt-0.5">${latestAsm ? `${latestAsm.bmi} (${bmiMeta.label})` : 'Not logged'}</div>
                 </div>
               </div>
+              ${(member.trainerName || member.goal) ? `
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Coach / Goal:</span>
+                  <span class="font-semibold text-cyan-400 text-right break-words">${escapeHtml([member.trainerName, member.goal].filter(Boolean).join(' • '))}</span>
+                </div>
+              ` : ''}
+              ${member.emergencyContact?.name ? `
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] flex items-center justify-between gap-2">
+                  <span class="text-slate-400 shrink-0">Emergency:</span>
+                  <span class="font-semibold text-white text-right break-words">${escapeHtml(member.emergencyContact.name)}${member.emergencyContact.phone ? ` (${escapeHtml(member.emergencyContact.phone)})` : ''}</span>
+                </div>
+              ` : ''}
+              ${member.notes ? `
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] text-slate-300">
+                  <span class="text-slate-500 block mb-0.5">Desk / Coach Note</span>
+                  <span class="break-words">${escapeHtml(member.notes)}</span>
+                </div>
+              ` : ''}
             </div>
           </div>
 
-          <!-- TAB 2: PASS TAB (FULL SCREEN QR & BARCODE) -->
-          <div id="portal-tab-pass" class="portal-tab-content space-y-5 hidden animate-fadeIn">
+          <!-- TAB 2: PASS TAB (FULL SCREEN TURNSTILE QR) -->
+          <div id="portal-tab-pass" class="portal-tab-content w-full min-w-0 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 ${_portalActiveTab === 'pass' ? '' : 'hidden'} animate-fadeIn">
             <div class="text-center">
-              <h2 class="text-lg font-black text-white">Turnstile Digital Gate Pass</h2>
-              <p class="text-xs text-slate-400">Hold QR code against optical scanner at the entrance</p>
+              <h2 class="text-base sm:text-lg font-black text-white">Turnstile Digital Gate Pass</h2>
+              <p class="text-xs text-slate-400">Show this QR code to the optical scanner at the gym entrance</p>
             </div>
 
-            <div class="bg-white rounded-3xl p-6 shadow-2xl flex flex-col items-center justify-center text-slate-950">
-              <div class="w-full flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                <div class="text-left">
-                  <div class="text-xs font-black uppercase tracking-wider text-slate-900">${gym.gymName}</div>
-                  <div class="text-[10px] text-slate-500">OFFICIAL ATHLETE PASS</div>
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col items-center justify-center text-slate-950">
+              <div class="w-full flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2 min-w-0">
+                <div class="flex items-center gap-2 text-left min-w-0 flex-1">
+                  ${isWL && branding.logoUrl ? `<img src="${escapeHtml(branding.logoUrl)}" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-200" alt="" />` : ''}
+                  <div class="min-w-0">
+                    <div class="text-xs font-black uppercase tracking-wide text-slate-900 leading-tight break-words">${escapeHtml(gym.gymName)}</div>
+                    <div class="text-[10px] text-slate-500 truncate">${escapeHtml(isWL ? (branding.subText || 'OFFICIAL MEMBER PASS') : 'OFFICIAL ATHLETE PASS')}</div>
+                  </div>
                 </div>
-                ${statusBadge}
+                ${lightStatusBadge}
               </div>
 
-              <!-- High Contrast QR Code -->
+              <!-- High Contrast Scannable QR Code -->
               <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-4">
-                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=MEM-${member.memberId}" alt="Pass QR" class="w-48 h-48 object-contain"/>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=MEM-${encodeURIComponent(member.memberId)}" alt="Pass QR" class="w-44 h-44 sm:w-48 sm:h-48 object-contain"/>
               </div>
 
               <div class="text-center mb-4">
-                <div class="text-xl font-black text-slate-950">${member.fullName}</div>
-                <div class="font-mono text-xs font-bold text-emerald-700">MEMBER ID: ${member.memberId}</div>
-                <div class="text-[11px] text-slate-500 mt-1">${sub ? sub.planName : 'Standard Membership'} • Expires: ${sub ? sub.endDate : 'N/A'}</div>
-              </div>
-
-              <!-- High Density Barcode -->
-              <div class="w-full pt-3 border-t border-slate-200 flex flex-col items-center">
-                <div class="w-full h-10 flex items-center justify-between px-2 overflow-hidden gap-[2px]">
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[3px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-2.5 h-full bg-slate-950"></div>
-                  <div class="w-[1px] h-full bg-slate-950"></div>
-                  <div class="w-1 h-full bg-slate-950"></div>
-                  <div class="w-[3px] h-full bg-slate-950"></div>
-                  <div class="w-1.5 h-full bg-slate-950"></div>
-                  <div class="w-[2px] h-full bg-slate-950"></div>
-                  <div class="w-2 h-full bg-slate-950"></div>
+                <div class="text-xl font-black text-slate-950">${escapeHtml(member.fullName)}</div>
+                <div class="font-mono text-xs font-bold text-emerald-700 mt-0.5">MEMBER ID: ${escapeHtml(member.memberId)}</div>
+                <div class="text-[11px] text-slate-500 mt-1">
+                  ${sub ? `${escapeHtml(sub.planName)} • Valid until ${escapeHtml(sub.endDate || 'N/A')}` : 'No Active Plan Assigned'}
                 </div>
-                <span class="text-[10px] font-mono font-bold tracking-widest text-slate-800 mt-1">${member.memberId}-PASS</span>
               </div>
-            </div>
 
-            <div class="p-3 rounded-xl bg-slate-900 border border-white/5 text-center text-xs text-slate-400">
-              Pass generated live • Turnstile Gate #01 Compatible
+              <!-- Gate Verification & Policy Strip -->
+              <div class="w-full pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-[10px]">
+                <div class="p-2.5 rounded-xl bg-slate-100 text-left min-w-0">
+                  <span class="text-slate-500 block uppercase font-bold">Gate Token</span>
+                  <span class="font-mono font-extrabold text-slate-900 break-all">MEM-${escapeHtml(member.memberId)}</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-100 text-left min-w-0">
+                  <span class="text-slate-500 block uppercase font-bold">Entry Rule</span>
+                  <span class="font-bold text-slate-900">${gym.settings?.allowMultipleDailyCheckIns ? 'Multi Check-In' : '1 Check-In / Day'}</span>
+                </div>
+              </div>
+              <div class="w-full mt-2 px-3 py-2 rounded-xl bg-slate-100 text-[10px] flex items-center justify-between gap-2 text-slate-600">
+                <span class="shrink-0">Last Check-In:</span>
+                <span class="font-mono font-bold text-slate-900 text-right">
+                  ${memberAttendance[0] ? `${escapeHtml(memberAttendance[0].dateString)} • ${escapeHtml(memberAttendance[0].checkInTime)}` : 'No check-ins logged yet'}
+                </span>
+              </div>
             </div>
           </div>
 
-          <!-- TAB 3: WORKOUT HISTORY TAB -->
-          <div id="portal-tab-history" class="portal-tab-content space-y-4 hidden animate-fadeIn">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-base font-bold text-white">Attendance & Workout History</h2>
-                <p class="text-xs text-slate-400">Logged check-ins at gym entry gate</p>
-              </div>
-              <span class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                ${memberAttendance.length} Total Visits
-              </span>
+          <!-- TAB 3: FITNESS, ATTENDANCE & BODY PROGRESS TAB -->
+          <div id="portal-tab-history" class="portal-tab-content w-full min-w-0 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 ${_portalActiveTab === 'history' ? '' : 'hidden'} animate-fadeIn">
+            <div class="flex items-center justify-between gap-2 p-1 rounded-xl bg-slate-900 border border-white/10 text-xs">
+              <button type="button" class="btn-fitness-subtab flex-1 py-2 rounded-lg font-bold transition-all ${_portalFitnessSubTab === 'attendance' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'}" data-sub="attendance">
+                Check-Ins &amp; Plans
+              </button>
+              <button type="button" class="btn-fitness-subtab flex-1 py-2 rounded-lg font-bold transition-all ${_portalFitnessSubTab === 'fitness' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'}" data-sub="fitness">
+                Routine &amp; Body BMI
+              </button>
             </div>
 
-            <div class="space-y-2">
-              ${memberAttendance.length === 0 ? `
-                <div class="p-8 text-center bg-slate-900 rounded-2xl border border-white/5 text-slate-500 text-xs">
-                  <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">fitness_center</span>
-                  No workouts logged yet. Check in at the front desk terminal!
+            <!-- SUBTAB 3A: ATTENDANCE & SUBSCRIPTION HISTORY -->
+            <div id="fitness-panel-attendance" class="${_portalFitnessSubTab === 'attendance' ? '' : 'hidden'} space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <h2 class="text-base font-bold text-white">Attendance &amp; Workout History</h2>
+                  <p class="text-xs text-slate-400">Logged check-ins at gym entry gate</p>
                 </div>
-              ` : memberAttendance.map(att => `
-                <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 flex items-center justify-between hover:border-white/10 transition-colors">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                      <span class="material-symbols-outlined text-lg">check_circle</span>
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 whitespace-nowrap shrink-0">
+                  ${memberAttendance.length} Total Visits
+                </span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div class="p-3 rounded-2xl bg-slate-900 border border-white/5 text-center">
+                  <div class="text-base font-black text-cyan-400">${thisMonthVisits}</div>
+                  <div class="text-[10px] text-slate-400">This Month</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-900 border border-white/5 text-center">
+                  <div class="text-base font-black text-white">${memberAttendance.length}</div>
+                  <div class="text-[10px] text-slate-400">All-Time Visits</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-900 border border-white/5 text-center min-w-0">
+                  <div class="text-xs font-bold text-emerald-400 truncate mt-1">${memberAttendance[0] ? escapeHtml(memberAttendance[0].dateString) : '—'}</div>
+                  <div class="text-[10px] text-slate-400 mt-0.5">Last Visit</div>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                ${memberAttendance.length === 0 ? `
+                  <div class="p-8 text-center bg-slate-900 rounded-2xl border border-white/5 text-slate-500 text-xs">
+                    <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">fitness_center</span>
+                    No workouts logged yet. Check in at the front desk terminal!
+                  </div>
+                ` : memberAttendance.map(att => `
+                  <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 flex items-center justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                      <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-lg">check_circle</span>
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs font-bold text-white">${escapeHtml(att.dateString)}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${escapeHtml(att.method || 'Gate Terminal')} • ${escapeHtml(att.recordedBy || 'Front Desk')}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div class="text-xs font-bold text-white">${att.dateString}</div>
-                      <div class="text-[10px] text-slate-400">${att.method || 'Gate Terminal'} • Recorded by ${att.recordedBy || 'Front Desk'}</div>
+                    <span class="font-mono text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 whitespace-nowrap shrink-0">
+                      ${escapeHtml(att.checkInTime)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${subHistory.length > 0 ? `
+                <div class="pt-2 space-y-2">
+                  <div class="text-[10px] uppercase font-bold tracking-wider text-slate-500 px-1">Past Membership History</div>
+                  ${subHistory.map(h => `
+                    <div class="p-3 rounded-2xl bg-slate-900/70 border border-white/5 flex items-center justify-between gap-2 text-xs min-w-0">
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-slate-200 truncate">${escapeHtml(h.planName || 'Plan')}</div>
+                        <div class="text-[10px] text-slate-500">${escapeHtml(h.startDate || '—')} → ${escapeHtml(h.endDate || '—')}</div>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-400 uppercase whitespace-nowrap shrink-0">${escapeHtml(h.status || 'completed')}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- SUBTAB 3B: ASSIGNED ROUTINE & BODY METRICS / BMI -->
+            <div id="fitness-panel-fitness" class="${_portalFitnessSubTab === 'fitness' ? '' : 'hidden'} space-y-4">
+              <!-- Trainer & Program Card -->
+              <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-3 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-white flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-cyan-400">exercise</span>
+                    Coach Routine &amp; Nutrition
+                  </span>
+                  ${member.trainerName ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-400 whitespace-nowrap">Coach: ${escapeHtml(member.trainerName)}</span>` : ''}
+                </div>
+                ${(member.workoutPlan || member.dietPlan) ? `
+                  ${member.workoutPlan ? `
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5">
+                      <div class="text-[10px] uppercase font-bold text-emerald-400 mb-1">Weekly Workout Split</div>
+                      <div class="text-[11px] text-slate-200 whitespace-pre-line break-words leading-relaxed">${escapeHtml(member.workoutPlan)}</div>
+                    </div>
+                  ` : ''}
+                  ${member.dietPlan ? `
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5">
+                      <div class="text-[10px] uppercase font-bold text-amber-400 mb-1">Nutrition &amp; Diet Guidance</div>
+                      <div class="text-[11px] text-slate-200 whitespace-pre-line break-words leading-relaxed">${escapeHtml(member.dietPlan)}</div>
+                    </div>
+                  ` : ''}
+                ` : `
+                  <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] text-slate-400">
+                    Your coach hasn't attached a custom workout or diet plan yet. Request one via Direct Messages!
+                  </div>
+                `}
+              </div>
+
+              <!-- Body Metrics & BMI Summary -->
+              <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-3 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-white flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-emerald-400">monitor_weight</span>
+                    Body Metrics &amp; BMI Tracker
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${bmiMeta.cls} whitespace-nowrap">${latestAsm ? `BMI ${latestAsm.bmi} • ${bmiMeta.label}` : 'No Logs'}</span>
+                </div>
+
+                ${latestAsm ? `
+                  <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5">
+                      <div class="text-sm font-black text-white font-mono">${latestAsm.weightKg} kg</div>
+                      <div class="text-[10px] text-slate-400">Weight</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5">
+                      <div class="text-sm font-black text-cyan-400 font-mono">${latestAsm.heightCm} cm</div>
+                      <div class="text-[10px] text-slate-400">Height</div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5">
+                      <div class="text-sm font-black text-emerald-400 font-mono">${latestAsm.bodyFatPct != null ? `${latestAsm.bodyFatPct}%` : '—'}</div>
+                      <div class="text-[10px] text-slate-400">Body Fat</div>
                     </div>
                   </div>
-                  <span class="font-mono text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20">
-                    ${att.checkInTime}
-                  </span>
-                </div>
-              `).join('')}
+                ` : ''}
+
+                <!-- Log New Weight / Check-in Form -->
+                <form id="form-member-log-bmi" class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">+ Log Today's Weight &amp; BMI</div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <input type="number" step="0.1" min="15" max="350" id="portal-bmi-weight" required placeholder="Wt (kg)" value="${latestAsm?.weightKg || ''}" class="px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white text-xs font-mono" />
+                    <input type="number" step="0.5" min="80" max="260" id="portal-bmi-height" required placeholder="Ht (cm)" value="${latestAsm?.heightCm || ''}" class="px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white text-xs font-mono" />
+                    <input type="number" step="0.1" min="2" max="70" id="portal-bmi-fat" placeholder="Fat %" class="px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white text-xs font-mono" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-lg text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors">
+                    Save Check-In Measurement
+                  </button>
+                </form>
+
+                ${assessments.length > 0 ? `
+                  <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    ${assessments.slice(0, 6).map(a => `
+                      <div class="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 flex items-center justify-between gap-2 text-[11px]">
+                        <div class="min-w-0">
+                          <span class="font-mono font-bold text-white">${a.recordedDate}</span>
+                          ${a.notes ? `<span class="text-slate-400 block truncate">${escapeHtml(a.notes)}</span>` : ''}
+                        </div>
+                        <div class="text-right font-mono shrink-0">
+                          <span class="text-emerald-400 font-bold">${a.weightKg} kg</span>
+                          <span class="text-slate-400 block text-[10px]">BMI ${a.bmi}</span>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
             </div>
           </div>
 
-          <!-- TAB 4: INVOICES TAB -->
-          <div id="portal-tab-invoices" class="portal-tab-content space-y-4 hidden animate-fadeIn">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-base font-bold text-white">Payment Receipts & Invoices</h2>
-                <p class="text-xs text-slate-400">Official tax invoices for your membership fees</p>
+          <!-- TAB 4: INVOICES TAB (Zero horizontal overflow at 360px!) -->
+          <div id="portal-tab-invoices" class="portal-tab-content w-full min-w-0 flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4 ${_portalActiveTab === 'invoices' ? '' : 'hidden'} animate-fadeIn">
+            <div class="flex items-start justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1">
+                <h2 class="text-base font-bold text-white leading-snug">Payment Receipts &amp; Invoices</h2>
+                <p class="text-xs text-slate-400 break-words">Official payment receipts from ${escapeHtml(gym.gymName)}</p>
               </div>
-              <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                ${payments.length} Receipts
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap shrink-0">
+                ${validPayments.length} Receipt${validPayments.length !== 1 ? 's' : ''}
               </span>
             </div>
 
-            <div class="space-y-2.5">
-              ${payments.length === 0 ? `
+            <!-- Financial Summary Strip -->
+            <div class="grid grid-cols-2 gap-2.5 min-w-0">
+              <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 min-w-0">
+                <div class="text-[10px] uppercase font-bold text-slate-400">Total Paid</div>
+                <div class="text-base font-black text-emerald-400 font-mono mt-0.5 truncate">${formatRupees(totalPaidPaise)}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-900 border ${member.totalOutstandingBalance > 0 ? 'border-amber-500/30' : 'border-white/5'} min-w-0">
+                <div class="text-[10px] uppercase font-bold text-slate-400">Pending Dues</div>
+                <div class="flex items-center justify-between gap-1 mt-0.5">
+                  <span class="text-base font-black font-mono ${member.totalOutstandingBalance > 0 ? 'text-amber-400' : 'text-slate-300'}">${formatRupees(member.totalOutstandingBalance || 0)}</span>
+                  ${member.totalOutstandingBalance > 0 ? `<button type="button" id="btn-invoice-pay-dues" class="text-[10px] font-bold text-amber-300 underline whitespace-nowrap shrink-0">Pay UPI</button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 min-w-0">
+              ${allMemberPayments.length === 0 ? `
                 <div class="p-8 text-center bg-slate-900 rounded-2xl border border-white/5 text-slate-500 text-xs">
                   <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">receipt_long</span>
-                  No payment receipts on record.
+                  No payment receipts on record yet.
                 </div>
-              ` : payments.map(p => `
-                <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 flex items-center justify-between hover:border-emerald-500/20 transition-colors">
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-xs font-bold text-emerald-400">${p.receiptNo}</span>
-                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">${p.method}</span>
+              ` : allMemberPayments.map(p => {
+                const isVoid = p.status === 'void';
+                const noteLine = [p.planName, p.notes, p.reference ? `Ref: ${p.reference}` : ''].filter(Boolean).join(' • ');
+                return `
+                  <div class="p-3.5 sm:p-4 rounded-2xl bg-slate-900 border ${isVoid ? 'border-rose-500/20 opacity-65' : 'border-white/5 hover:border-emerald-500/20'} flex items-center justify-between gap-2.5 min-w-0 transition-colors">
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-mono text-xs font-bold ${isVoid ? 'text-rose-400 line-through' : 'text-emerald-400'} break-all">${escapeHtml(p.receiptNo)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold whitespace-nowrap">${escapeHtml(p.method)}</span>
+                        ${isVoid ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-bold">VOIDED</span>` : ''}
+                      </div>
+                      <div class="text-xs font-semibold text-white mt-1">₹${(Number(p.amount || 0) / 100).toLocaleString('en-IN')} ${isVoid ? 'Voided' : 'Paid'}</div>
+                      ${noteLine ? `<div class="text-[10px] text-slate-300 break-words leading-snug mt-0.5">${escapeHtml(noteLine)}</div>` : ''}
+                      <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(p.paidAt)}</div>
                     </div>
-                    <div class="text-xs font-semibold text-white mt-1">₹${(p.amount / 100).toLocaleString('en-IN')} Paid</div>
-                    <div class="text-[10px] text-slate-400 mt-0.5">${p.paidAt}</div>
+                    <button type="button" class="btn-view-receipt-modal px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors flex items-center gap-1 whitespace-nowrap shrink-0"
+                      data-receipt="${escapeHtml(p.receiptNo)}"
+                      data-amount="${Number(p.amount || 0)}"
+                      data-date="${escapeHtml(p.paidAt || '')}"
+                      data-mode="${escapeHtml(p.method || '')}"
+                      data-note="${escapeHtml(noteLine)}"
+                      data-void="${isVoid ? '1' : '0'}">
+                      <span class="material-symbols-outlined text-sm">visibility</span>
+                      <span>View</span>
+                    </button>
                   </div>
-                  <button class="btn-view-receipt-modal px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors flex items-center gap-1" data-receipt="${p.receiptNo}" data-amount="${p.amount}" data-date="${p.paidAt}" data-mode="${p.method}">
-                    <span class="material-symbols-outlined text-sm">visibility</span>
-                    View
-                  </button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
+          </div>
+
+          <!-- TAB 5: DIRECT MESSAGES WITH GYM DESK / OWNER -->
+          <div id="portal-tab-messages" class="portal-tab-content w-full min-w-0 flex-1 min-h-0 p-4 sm:p-5 gap-3 overflow-hidden ${_portalActiveTab === 'messages' ? 'flex flex-col' : 'hidden'} animate-fadeIn">
+            <div class="shrink-0 flex items-center justify-between gap-2 flex-wrap">
+              <div class="min-w-0">
+                <h2 class="text-base font-bold text-white">Direct Chat with Gym Desk</h2>
+                <p class="text-[11px] text-slate-400">Personal support, renewals &amp; coaching questions</p>
+              </div>
+              ${gym.phone ? `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <a href="tel:${escapeHtml(gym.phone)}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 flex items-center gap-1 whitespace-nowrap">
+                    <span class="material-symbols-outlined text-sm text-cyan-400">call</span> Call
+                  </a>
+                  <a href="${buildWhatsAppLink(gym.phone, `Hi ${gym.gymName}, I am ${member.fullName} (${member.memberId}):`)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap">
+                    <span class="material-symbols-outlined text-sm">chat</span> WhatsApp
+                  </a>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="shrink-0 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button type="button" class="btn-chat-quick-prompt px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 whitespace-nowrap" data-msg="Hi, I would like to renew my membership plan. Please help confirm the payment.">
+                Plan Renewal
+              </button>
+              <button type="button" class="btn-chat-quick-prompt px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 whitespace-nowrap" data-msg="Hi, please share an updated workout and diet plan for my goal.">
+                Workout &amp; Diet
+              </button>
+              <button type="button" class="btn-chat-quick-prompt px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 whitespace-nowrap" data-msg="Hi, I need to pause / freeze my membership temporarily.">
+                Freeze Request
+              </button>
+            </div>
+
+            <div id="portal-chat-scroll" class="flex-1 min-h-0 overflow-y-auto space-y-2.5 p-3 rounded-2xl bg-slate-900/70 border border-white/5">
+              ${chatMessages.length === 0 ? `
+                <div class="h-full flex flex-col items-center justify-center py-8 text-center text-slate-500 text-xs px-4">
+                  <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">forum</span>
+                  Need help with renewal, freeze, workout routine, or coaching? Tap a quick prompt or send a message directly to ${escapeHtml(gym.gymName)}!
+                </div>
+              ` : chatMessages.map(msg => {
+                const isMine = msg.senderRole === 'member';
+                return `
+                  <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${isMine ? 'bg-emerald-500/15 border border-emerald-500/30 text-white rounded-br-sm' : 'bg-slate-800 border border-white/10 text-slate-100 rounded-bl-sm'}">
+                      <div class="flex items-center justify-between gap-3 text-[10px] mb-1">
+                        <span class="font-bold truncate ${isMine ? 'text-emerald-300' : 'text-cyan-400'}">${isMine ? 'You' : escapeHtml(msg.senderName)}</span>
+                        <span class="text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(msg.createdAt)}</span>
+                      </div>
+                      <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.body)}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <form id="form-portal-send-msg" class="shrink-0 flex items-center gap-2 pt-1 min-w-0">
+              <input type="hidden" id="portal-chat-member-id" value="${escapeHtml(member.memberId)}" />
+              <input type="text" id="portal-chat-input" required maxlength="1500" placeholder="Write to ${escapeHtml(gym.gymName)}..." class="flex-1 min-w-0 px-3.5 py-2.5 bg-slate-900 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500" />
+              <button type="submit" id="btn-portal-send-msg" class="px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-950 flex items-center gap-1 transition-all shrink-0" style="background:${primaryColor};">
+                <span class="material-symbols-outlined text-base">send</span>
+              </button>
+            </form>
           </div>
 
         </div>
 
         <!-- Sticky Bottom Tab Navigation Bar -->
-        <div class="p-2 border-t border-white/5 bg-slate-900/90 backdrop-blur-md flex items-center justify-around text-xs">
-          <button class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-emerald-400 font-bold transition-all" data-tab="home">
+        <div class="shrink-0 w-full min-w-0 p-2 border-t border-white/5 bg-slate-900/95 backdrop-blur-md grid grid-cols-5 text-xs">
+          <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'home' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="home">
             <span class="material-symbols-outlined text-xl">home</span>
             <span class="text-[10px]">Home</span>
           </button>
-          <button class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-slate-400 font-medium hover:text-white transition-all" data-tab="pass">
+          <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'pass' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="pass">
             <span class="material-symbols-outlined text-xl">qr_code_2</span>
-            <span class="text-[10px]">Gate Pass</span>
+            <span class="text-[10px]">Pass</span>
           </button>
-          <button class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-slate-400 font-medium hover:text-white transition-all" data-tab="history">
-            <span class="material-symbols-outlined text-xl">calendar_month</span>
-            <span class="text-[10px]">History</span>
+          <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'history' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="history">
+            <span class="material-symbols-outlined text-xl">fitness_center</span>
+            <span class="text-[10px]">Fitness</span>
           </button>
-          <button class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-slate-400 font-medium hover:text-white transition-all" data-tab="invoices">
+          <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'invoices' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="invoices">
             <span class="material-symbols-outlined text-xl">receipt_long</span>
             <span class="text-[10px]">Invoices</span>
+          </button>
+          <button type="button" class="btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl ${_portalActiveTab === 'messages' ? 'text-emerald-400 font-bold' : 'text-slate-400 font-medium hover:text-white'} transition-all relative" data-tab="messages">
+            ${unreadReplies > 0 ? `<span class="absolute top-1 right-3 px-1 min-w-[14px] rounded-full text-[9px] font-black bg-rose-500 text-white">${unreadReplies}</span>` : ''}
+            <span class="material-symbols-outlined text-xl">forum</span>
+            <span class="text-[10px]">Messages</span>
           </button>
         </div>
 
       </div>
     </div>
 
-    <!-- Renewal Info Modal -->
+    <!-- Renewal & UPI Payment Info Modal -->
     <div id="modal-portal-renew" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
           <div>
-            <h3 class="text-base font-bold text-white">Renew Membership Plan</h3>
-            <p class="text-xs text-slate-400">Available plans at ${gym.gymName}</p>
+            <h3 class="text-base font-bold text-white">Renew Plan &amp; UPI Payment</h3>
+            <p class="text-xs text-slate-400">Available plans at ${escapeHtml(gym.gymName)}</p>
           </div>
-          <button class="btn-close-portal-modal p-2 rounded-xl text-slate-400 hover:text-white">
+          <button type="button" class="btn-close-portal-modal p-2 rounded-xl text-slate-400 hover:text-white">
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
 
-        <div class="space-y-2.5 mb-5 max-h-64 overflow-y-auto">
-          ${plans.map(p => `
-            <div class="p-3 rounded-2xl bg-slate-950 border border-white/5 flex items-center justify-between">
-              <div>
-                <div class="text-xs font-bold text-white">${p.name}</div>
-                <div class="text-[10px] text-slate-400">${p.durationValue} ${p.durationUnit} full access</div>
-              </div>
-              <span class="font-mono font-bold text-xs text-emerald-400">₹${(p.price/100).toLocaleString('en-IN')}</span>
+        <div class="space-y-2 mb-4 max-h-52 overflow-y-auto pr-1">
+          ${plans.length === 0 ? `
+            <div class="p-4 rounded-2xl bg-slate-950 border border-white/5 text-center text-xs text-slate-500">
+              No active plans listed yet. Message front desk for tariff details.
             </div>
-          `).join('')}
+          ` : plans.map(p => {
+            const hasMrp = p.compareAtPrice && p.compareAtPrice > p.price;
+            return `
+            <div class="p-3 rounded-2xl bg-slate-950 border border-white/5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                  ${p.offerBadge ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold">${escapeHtml(p.offerBadge)}</span>` : ''}
+                </div>
+                <div class="text-[10px] text-slate-400">
+                  ${p.durationValue} ${escapeHtml(p.durationUnit)} •
+                  ${hasMrp ? `<span class="line-through text-slate-500 mr-1">${formatRupees(p.compareAtPrice)}</span>` : ''}
+                  <strong class="text-emerald-400">${formatRupees(p.price)}</strong>
+                </div>
+              </div>
+              <button type="button" class="btn-request-plan-chat px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0"
+                data-plan-name="${escapeHtml(p.name)}"
+                data-plan-price="${formatRupees(p.price)}">
+                Request →
+              </button>
+            </div>
+          `; }).join('')}
         </div>
 
-        <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-slate-300 mb-5">
-          <strong class="text-emerald-400 block mb-1">How to Complete Renewal:</strong>
-          Visit the front desk terminal to make payment via UPI QR scan, cash, or card, and receive your official GST tax receipt.
-        </div>
+        ${portalPromos.length > 0 ? `
+          <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 mb-4 space-y-2">
+            <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
+              <span class="material-symbols-outlined text-xs">local_offer</span>
+              <span>Available Promo Codes (Mention at Renewal)</span>
+            </div>
+            <div class="space-y-1.5">
+              ${portalPromos.map(pr => {
+                const desc = pr.discountType === 'percent'
+                  ? `${pr.discountValue}% off${pr.maxDiscount > 0 ? ` (up to ${formatRupees(pr.maxDiscount)})` : ''}`
+                  : `${formatRupees(pr.discountValue)} off`;
+                return `
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0">
+                      <span class="font-mono font-bold text-amber-300 bg-slate-950 px-1.5 py-0.5 rounded border border-amber-500/30">${escapeHtml(pr.code)}</span>
+                      <span class="text-slate-300 ml-1.5">${escapeHtml(pr.title || desc)}</span>
+                    </div>
+                    <button type="button" class="btn-portal-use-promo px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/30 shrink-0" data-code="${escapeHtml(pr.code)}" data-desc="${escapeHtml(desc)}">
+                      Copy
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
 
-        <button class="btn-close-portal-modal w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
-          Got It
+        ${upiQrUrl ? `
+          <div class="p-4 rounded-2xl bg-white text-slate-900 flex flex-col items-center text-center mb-4">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Scan with GPay / PhonePe / Paytm</div>
+            <img src="${upiQrUrl}" alt="Gym UPI QR" class="w-36 h-36 object-contain rounded-xl border border-slate-200 mb-2" />
+            <div class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">${escapeHtml(upiId)}</div>
+            ${member.totalOutstandingBalance > 0 ? `<div class="text-[11px] font-semibold text-amber-700 mt-1.5">Pending Due Pre-filled: ${formatRupees(member.totalOutstandingBalance)}</div>` : ''}
+          </div>
+        ` : `
+          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-slate-300 mb-4">
+            <strong class="text-emerald-400 block mb-1">How to Complete Renewal:</strong>
+            Tap <strong>Request →</strong> beside a plan to message ${escapeHtml(gym.gymName)} directly, or settle at the front desk terminal to receive your instant receipt.
+          </div>
+        `}
+
+        <button type="button" class="btn-close-portal-modal w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
+          Close
         </button>
       </div>
     </div>
 
     <!-- Single Invoice Viewer Modal -->
     <div id="modal-portal-single-receipt" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div class="bg-white text-slate-900 rounded-3xl w-full max-w-sm p-6 shadow-2xl">
-        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-          <div>
-            <div class="text-xs font-black uppercase text-slate-900">${gym.gymName}</div>
-            <div class="text-[10px] text-slate-500">PAYMENT RECEIPT</div>
+      <div id="printable-receipt-area" class="bg-white text-slate-900 rounded-3xl w-full max-w-sm p-6 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4 gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            ${isWL && branding.logoUrl ? `<img src="${escapeHtml(branding.logoUrl)}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0" alt="" />` : ''}
+            <div class="min-w-0">
+              <div class="text-xs font-black uppercase text-slate-900 truncate">${escapeHtml(branding.receiptHeader || gym.gymName)}</div>
+              <div class="text-[10px] text-slate-500">${branding.gstin ? `GSTIN: ${escapeHtml(branding.gstin)}` : 'OFFICIAL PAYMENT RECEIPT'}</div>
+            </div>
           </div>
-          <button class="btn-close-portal-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-800">
+          <button type="button" class="btn-close-portal-modal no-print p-1.5 rounded-lg text-slate-400 hover:text-slate-800">
             <span class="material-symbols-outlined text-base">close</span>
           </button>
         </div>
 
         <div class="space-y-3 text-xs mb-5">
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span class="text-slate-500">Receipt No:</span>
             <span class="font-mono font-bold text-slate-900" id="receipt-modal-no"></span>
           </div>
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span class="text-slate-500">Date:</span>
-            <span class="text-slate-800" id="receipt-modal-date"></span>
+            <span class="text-slate-800 text-right" id="receipt-modal-date"></span>
           </div>
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span class="text-slate-500">Member:</span>
-            <span class="font-semibold text-slate-900">${member.fullName} (${member.memberId})</span>
+            <span class="font-semibold text-slate-900 text-right">${escapeHtml(member.fullName)} (${escapeHtml(member.memberId)})</span>
           </div>
-          <div class="flex justify-between">
+          <div class="flex justify-between gap-2">
             <span class="text-slate-500">Payment Mode:</span>
             <span class="font-semibold text-slate-800" id="receipt-modal-mode"></span>
+          </div>
+          <div id="receipt-modal-note-row" class="hidden justify-between gap-2">
+            <span class="text-slate-500">Details:</span>
+            <span class="text-slate-700 text-right max-w-[60%] break-words" id="receipt-modal-note"></span>
+          </div>
+          <div id="receipt-modal-void-banner" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-center text-[11px]">
+            THIS RECEIPT WAS VOIDED BY FRONT DESK
           </div>
           <div class="pt-3 border-t border-slate-200 flex justify-between text-sm font-extrabold text-slate-950">
             <span>Amount Paid:</span>
@@ -394,11 +960,13 @@ export function renderMemberPortal() {
           </div>
         </div>
 
-        <button onclick="window.print()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors flex items-center justify-center gap-1.5 mb-2">
+        ${gym.settings?.invoiceFooter ? `<div class="text-[10px] text-center text-slate-500 italic mb-3">${escapeHtml(gym.settings.invoiceFooter)}</div>` : ''}
+
+        <button type="button" onclick="window.print()" class="no-print w-full py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors flex items-center justify-center gap-1.5 mb-2">
           <span class="material-symbols-outlined text-sm">print</span>
           Print Receipt
         </button>
-        <button class="btn-close-portal-modal w-full py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+        <button type="button" class="btn-close-portal-modal no-print w-full py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
           Close
         </button>
       </div>
@@ -407,44 +975,194 @@ export function renderMemberPortal() {
 }
 
 export function initMemberPortalEvents() {
-  // Tab switching logic (clean & robust, no toast spam)
+  const sendVerifyHandler = async () => {
+    try {
+      await auth.resendVerificationEmail();
+      showToast('Verification email resent! Please check your inbox/spam folder.', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+  document.getElementById('btn-resend-member-verify')?.addEventListener('click', sendVerifyHandler);
+  document.getElementById('btn-resend-member-verify-home')?.addEventListener('click', sendVerifyHandler);
+
+  document.getElementById('btn-portal-open-sidebar')?.addEventListener('click', () => {
+    document.getElementById('btn-toggle-mobile-sidebar')?.click();
+  });
+
+  const handlePortalLogout = async () => {
+    await auth.logout();
+    showToast('Signed out.', 'info');
+    window.location.hash = '#/login';
+  };
+  document.getElementById('btn-portal-logout')?.addEventListener('click', handlePortalLogout);
+  document.getElementById('btn-portal-signout-unlinked')?.addEventListener('click', handlePortalLogout);
+
+  document.getElementById('btn-refresh-member-link')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const updated = await auth.refreshMemberLink();
+      if (updated && updated.memberId) {
+        showToast('Gym pass linked successfully!', 'success');
+        window.fitpulseRefreshView?.();
+      } else {
+        showToast('No matching member record found yet. Verify your phone/email with front desk.', 'warning');
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Tab switching logic
   const tabs = document.querySelectorAll('.btn-portal-tab');
   const tabContents = document.querySelectorAll('.portal-tab-content');
+  const memberIdForRead = document.getElementById('portal-chat-member-id')?.value;
 
   function switchTab(targetTabId) {
+    _portalActiveTab = targetTabId;
     tabContents.forEach(c => {
-      if (c.id === `portal-tab-${targetTabId}`) {
-        c.classList.remove('hidden');
-      } else {
-        c.classList.add('hidden');
+      const isShow = c.id === `portal-tab-${targetTabId}`;
+      c.classList.toggle('hidden', !isShow);
+      if (c.id === 'portal-tab-messages') {
+        c.classList.toggle('flex', isShow);
+        c.classList.toggle('flex-col', isShow);
       }
     });
 
     tabs.forEach(t => {
       const isCurrent = t.getAttribute('data-tab') === targetTabId;
       t.className = isCurrent
-        ? 'btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-emerald-400 font-bold transition-all'
-        : 'btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-4 rounded-xl text-slate-400 font-medium hover:text-white transition-all';
+        ? 'btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl text-emerald-400 font-bold transition-all relative'
+        : 'btn-portal-tab flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl text-slate-400 font-medium hover:text-white transition-all relative';
     });
+
+    if (targetTabId === 'messages' && memberIdForRead) {
+      store.markConversationRead(memberIdForRead, 'member');
+      const chatScroll = document.getElementById('portal-chat-scroll');
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
   }
 
   tabs.forEach(t => {
-    t.addEventListener('click', () => {
-      switchTab(t.getAttribute('data-tab'));
+    t.addEventListener('click', () => switchTab(t.getAttribute('data-tab')));
+  });
+
+  // Fitness / Attendance Subtabs
+  document.querySelectorAll('.btn-fitness-subtab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      _portalFitnessSubTab = btn.dataset.sub || 'attendance';
+      window.fitpulseRefreshView?.();
     });
   });
+
+  // Member logs own Weight / BMI Check-In
+  document.getElementById('form-member-log-bmi')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const member = auth.getLinkedMember();
+    if (!member) return;
+    const submitBtn = e.currentTarget?.querySelector('button[type="submit"]');
+    const origText = submitBtn?.textContent;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+    try {
+      const rec = await store.addAssessment({
+        memberId: member.memberId,
+        weightKg: document.getElementById('portal-bmi-weight').value,
+        heightCm: document.getElementById('portal-bmi-height').value,
+        bodyFatPct: document.getElementById('portal-bmi-fat').value,
+        notes: 'Self check-in via Member Portal'
+      });
+      showToast(`Measurement saved! BMI: ${rec.bmi}`, 'success');
+      _portalActiveTab = 'history';
+      _portalFitnessSubTab = 'fitness';
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+    }
+  });
+
+  if (_portalActiveTab === 'messages') {
+    const chatScroll = document.getElementById('portal-chat-scroll');
+    if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+  }
 
   // Quick Action Buttons
   document.getElementById('btn-home-open-pass')?.addEventListener('click', () => switchTab('pass'));
   document.getElementById('btn-quick-workouts')?.addEventListener('click', () => switchTab('history'));
   document.getElementById('btn-quick-invoices')?.addEventListener('click', () => switchTab('invoices'));
+  document.getElementById('btn-quick-messages')?.addEventListener('click', () => switchTab('messages'));
 
-  // Modals
+  document.querySelectorAll('.btn-chat-quick-prompt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById('portal-chat-input');
+      if (!input) return;
+      input.value = btn.getAttribute('data-msg') || '';
+      input.focus();
+    });
+  });
+
+  document.getElementById('form-portal-send-msg')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const memberId = document.getElementById('portal-chat-member-id')?.value;
+    const input = document.getElementById('portal-chat-input');
+    const sendBtn = document.getElementById('btn-portal-send-msg');
+    const body = input?.value?.trim();
+    if (!memberId || !body) return;
+    if (sendBtn) sendBtn.disabled = true;
+    try {
+      await store.sendMessage({ memberId, body });
+      if (input) input.value = '';
+      _portalActiveTab = 'messages';
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not send message.', 'error');
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  });
+
   const renewModal = document.getElementById('modal-portal-renew');
   const receiptModal = document.getElementById('modal-portal-single-receipt');
 
-  document.getElementById('btn-quick-renew')?.addEventListener('click', () => {
-    renewModal?.classList.remove('hidden');
+  const openRenewModal = () => renewModal?.classList.remove('hidden');
+  document.getElementById('btn-quick-renew')?.addEventListener('click', openRenewModal);
+  document.getElementById('btn-home-pay-dues')?.addEventListener('click', openRenewModal);
+  document.getElementById('btn-invoice-pay-dues')?.addEventListener('click', openRenewModal);
+
+  document.querySelectorAll('.btn-portal-use-promo').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.getAttribute('data-code') || '';
+      try {
+        await navigator.clipboard.writeText(code);
+      } catch (_) {}
+      showToast(`Promo code ${code} copied! Mention it at reception or tap Request → on any plan.`, 'success', 4000);
+    });
+  });
+
+  document.querySelectorAll('.btn-request-plan-chat').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const memberId = document.getElementById('portal-chat-member-id')?.value;
+      const planName = btn.getAttribute('data-plan-name') || 'Membership Plan';
+      const planPrice = btn.getAttribute('data-plan-price') || '';
+      if (!memberId) return;
+      btn.disabled = true;
+      try {
+        await store.sendMessage({
+          memberId,
+          body: `Hi desk, I would like to renew / activate ${planName} (${planPrice}). Please let me know once processed.`
+        });
+        renewModal?.classList.add('hidden');
+        _portalActiveTab = 'messages';
+        showToast(`Renewal request for ${planName} sent to gym desk!`, 'success');
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message || 'Could not send request.', 'error');
+        btn.disabled = false;
+      }
+    });
   });
 
   document.querySelectorAll('.btn-view-receipt-modal').forEach(btn => {
@@ -453,11 +1171,22 @@ export function initMemberPortalEvents() {
       const amountPaise = parseInt(btn.getAttribute('data-amount'), 10) || 0;
       const date = btn.getAttribute('data-date');
       const mode = btn.getAttribute('data-mode');
+      const note = btn.getAttribute('data-note') || '';
+      const isVoid = btn.getAttribute('data-void') === '1';
 
       document.getElementById('receipt-modal-no').textContent = receiptNo;
       document.getElementById('receipt-modal-date').textContent = date;
       document.getElementById('receipt-modal-mode').textContent = mode;
       document.getElementById('receipt-modal-amount').textContent = `₹${(amountPaise / 100).toLocaleString('en-IN')}.00`;
+
+      const noteRow = document.getElementById('receipt-modal-note-row');
+      const noteEl = document.getElementById('receipt-modal-note');
+      if (noteRow && noteEl) {
+        noteEl.textContent = note;
+        noteRow.classList.toggle('hidden', !note);
+        noteRow.classList.toggle('flex', Boolean(note));
+      }
+      document.getElementById('receipt-modal-void-banner')?.classList.toggle('hidden', !isVoid);
 
       receiptModal?.classList.remove('hidden');
     });

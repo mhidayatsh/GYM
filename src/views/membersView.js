@@ -1,15 +1,22 @@
+import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
+import { isAtMemberLimit, SUBSCRIPTION_TIERS } from '../config/features.js';
+import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, buildWhatsAppLink, getAvatarFallbackDataUrl } from '../utils/media.js';
 
 export function renderMembers() {
   const gym = store.getActiveGym();
   const members = store.getMembers();
   const isReceptionist = auth.isReceptionist();
   const isOwner = auth.isOwner();
-  const plans = store.data.plans.filter(p => p.gymId === gym.gymId);
+  const plans = store.data.plans.filter(p => p.gymId === gym.gymId && p.active !== false);
+  const atLimit = isAtMemberLimit(gym, members.length);
+  const tierInfo = SUBSCRIPTION_TIERS[gym.subscriptionTier?.tier || 'standard'] || {};
+  const defaultPaidRupees = plans[0] ? Math.round(plans[0].price / 100) : 2500;
 
   const countActive = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'active').length;
   const countExpiring = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'expiring_soon').length;
+  const countFrozen = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'frozen').length;
   const countExpired = members.filter(m => !m.currentSubscription || m.currentSubscription.status === 'expired').length;
 
   return `
@@ -19,14 +26,30 @@ export function renderMembers() {
         <div>
           <h1 class="text-xl font-bold text-white tracking-tight">Members Directory</h1>
           <p class="text-xs text-slate-400">
-            Total <strong class="text-white">${members.length}</strong> registered members in ${gym.gymName}
+            Total <strong class="text-white">${members.length}</strong>${tierInfo.maxMembers > 0 ? ` / ${tierInfo.maxMembers}` : ''} registered members in ${escapeHtml(gym.gymName)}
           </p>
         </div>
 
-        <button id="btn-open-add-member-modal" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
-          <span class="material-symbols-outlined text-lg">person_add</span>
-          <span>Enroll New Member</span>
-        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+          ${isOwner && members.length > 0 ? `
+            <button id="btn-export-members-dir-csv" type="button" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-all">
+              <span class="material-symbols-outlined text-base text-emerald-400">download</span>
+              <span>CSV</span>
+            </button>
+          ` : ''}
+          ${!isReceptionist ? `
+            ${isLiveFirebaseConfigured() && members.length > 0 ? `
+              <button id="btn-bulk-member-logins" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-all">
+                <span class="material-symbols-outlined text-base">key</span>
+                <span>Temp Passwords</span>
+              </button>
+            ` : ''}
+            <button id="btn-open-add-member-modal" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 ${atLimit ? 'bg-amber-500 hover:bg-amber-400' : 'bg-emerald-500 hover:bg-emerald-400'} shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
+              <span class="material-symbols-outlined text-lg">${atLimit ? 'lock' : 'person_add'}</span>
+              <span>${atLimit ? 'Member Limit Reached' : 'Enroll New Member'}</span>
+            </button>
+          ` : ''}
+        </div>
       </div>
 
       <!-- Search & Filters -->
@@ -50,6 +73,9 @@ export function renderMembers() {
           </button>
           <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="expiring_soon">
             Expiring (${countExpiring})
+          </button>
+          <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="frozen">
+            Frozen (${countFrozen})
           </button>
           <button class="btn-member-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition-colors" data-filter="expired">
             Expired (${countExpired})
@@ -76,32 +102,34 @@ export function renderMembers() {
               ${members.map(m => {
                 const subStatus = m.currentSubscription ? m.currentSubscription.status : 'no_plan';
                 return `
-                <tr class="hover:bg-slate-800/40 transition-colors member-row" data-name="${m.fullName.toLowerCase()}" data-phone="${m.phone}" data-id="${m.memberId.toLowerCase()}" data-status="${subStatus}">
+                <tr class="hover:bg-slate-800/40 transition-colors member-row" data-name="${escapeHtml(m.fullName.toLowerCase())}" data-phone="${escapeHtml(m.phone)}" data-id="${escapeHtml(m.memberId.toLowerCase())}" data-status="${escapeHtml(subStatus)}">
                   <td class="py-3.5 px-4">
                     <div class="flex items-center gap-3">
-                      <img src="${m.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80'}" class="w-9 h-9 rounded-full object-cover border border-white/10" alt="${m.fullName}"/>
+                      <img src="${escapeHtml(m.photoUrl || getAvatarFallbackDataUrl(m.fullName, gym.branding?.primaryColor))}" class="w-9 h-9 rounded-full object-cover border border-white/10" alt="${escapeHtml(m.fullName)}"/>
                       <div>
-                        <div class="font-bold text-white">${m.fullName}</div>
-                        <div class="text-[11px] text-slate-400 whitespace-nowrap">Joined ${m.joiningDate}</div>
+                        <div class="font-bold text-white">${escapeHtml(m.fullName)}</div>
+                        <div class="text-[11px] text-slate-400 whitespace-nowrap">Joined ${escapeHtml(m.joiningDate)}</div>
                       </div>
                     </div>
                   </td>
-                  <td class="py-3.5 px-4 font-mono text-xs text-emerald-400 font-bold whitespace-nowrap">${m.memberId}</td>
-                  <td class="py-3.5 px-4 text-xs text-slate-300 font-mono whitespace-nowrap">${m.phone}</td>
+                  <td class="py-3.5 px-4 font-mono text-xs text-emerald-400 font-bold whitespace-nowrap">${escapeHtml(m.memberId)}</td>
+                  <td class="py-3.5 px-4 text-xs text-slate-300 font-mono whitespace-nowrap">${escapeHtml(m.phone)}</td>
                   <td class="py-3.5 px-4 text-xs font-semibold text-white">
-                    ${m.currentSubscription ? m.currentSubscription.planName : 'No Active Plan'}
+                    ${m.currentSubscription ? escapeHtml(m.currentSubscription.planName) : 'No Active Plan'}
                   </td>
                   <td class="py-3.5 px-4">
                     ${!m.currentSubscription ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-400">NO PLAN</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>
+                    ` : m.currentSubscription.status === 'frozen' ? `
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>
                     ` : m.currentSubscription.status === 'expired' ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">EXPIRED 🔴</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">EXPIRED 🔴</span>
                     ` : m.currentSubscription.status === 'expiring_soon' ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">
                         ${m.currentSubscription.daysRemaining}d LEFT ⚠️
                       </span>
                     ` : `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
                         ACTIVE 🟢
                       </span>
                     `}
@@ -114,10 +142,13 @@ export function renderMembers() {
                       <button type="button" class="btn-view-member-profile p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-white transition-colors" data-id="${m.memberId}" title="View Athlete Profile & History">
                         <span class="material-symbols-outlined text-sm">badge</span>
                       </button>
-                      <a href="#/billing" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" title="Collect Fee">
+                      <a href="#/communications?tab=messages&member=${encodeURIComponent(m.memberId)}" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-white transition-colors" title="Direct Message Member">
+                        <span class="material-symbols-outlined text-sm">forum</span>
+                      </a>
+                      <a href="#/billing?member=${encodeURIComponent(m.memberId)}" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors" title="Collect Fee">
                         <span class="material-symbols-outlined text-sm">payment</span>
                       </a>
-                      <a href="#/checkin" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition-colors" title="Check In">
+                      <a href="#/checkin?member=${encodeURIComponent(m.memberId)}" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 transition-colors" title="Check In">
                         <span class="material-symbols-outlined text-sm">how_to_reg</span>
                       </a>
                     </div>
@@ -176,9 +207,9 @@ export function renderMembers() {
             </div>
           </div>
 
-          <!-- Active Plan Details -->
-          <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-950 to-slate-900 border border-white/10 mb-5">
-            <div class="flex items-center justify-between mb-2">
+          <!-- Active Plan Details + Freeze Control -->
+          <div class="p-4 rounded-2xl bg-slate-950/80 border border-white/10 mb-5 space-y-3">
+            <div class="flex items-center justify-between">
               <span class="text-xs uppercase tracking-wider font-bold text-slate-400">Current Subscription</span>
               <span id="profile-modal-plan-status" class="text-xs font-bold font-mono"></span>
             </div>
@@ -192,6 +223,45 @@ export function renderMembers() {
                 <div id="profile-modal-plan-fee" class="text-base font-mono font-black text-emerald-400"></div>
               </div>
             </div>
+
+            ${isOwner ? `
+              <div id="profile-modal-freeze-wrap" class="pt-3 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div id="profile-freeze-inputs" class="flex items-center gap-2 flex-wrap flex-1">
+                  <input type="number" id="input-freeze-days" min="1" max="180" value="14" class="w-16 px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono text-xs" title="Freeze days" />
+                  <input type="text" id="input-freeze-reason" maxlength="150" placeholder="Reason (e.g. Travel / Medical)" class="flex-1 min-w-[140px] px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white text-xs" />
+                  <button type="button" id="btn-freeze-membership" class="px-3 py-1.5 rounded-lg font-bold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 whitespace-nowrap">
+                    ❄ Freeze Plan
+                  </button>
+                </div>
+                <button type="button" id="btn-resume-membership" class="hidden px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
+                  ▶ Resume Membership
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- Coach Routine & Body Metrics (BMI) Tracker -->
+          <div class="p-4 rounded-2xl bg-slate-950/60 border border-white/10 mb-5 space-y-3 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-white flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-cyan-400">monitor_weight</span>
+                <span>Fitness, Trainer &amp; Body Metrics</span>
+              </span>
+              <span id="profile-modal-bmi-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400"></span>
+            </div>
+            <div id="profile-modal-coach-meta" class="text-[11px] text-slate-400"></div>
+
+            <form id="form-staff-add-assessment" class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center pt-1">
+              <input type="hidden" id="asm-member-id" />
+              <input type="number" step="0.1" min="15" max="350" id="asm-weight" required placeholder="Weight kg" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
+              <input type="number" step="0.5" min="80" max="260" id="asm-height" required placeholder="Height cm" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
+              <input type="number" step="0.1" min="2" max="70" id="asm-fat" placeholder="Body Fat %" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono" />
+              <input type="text" id="asm-notes" maxlength="200" placeholder="Note (e.g. Week 4)" class="px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white" />
+              <button type="submit" class="px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
+                + Log BMI
+              </button>
+            </form>
+            <div id="profile-modal-asm-list" class="space-y-1 max-h-28 overflow-y-auto pr-1 text-[11px]"></div>
           </div>
 
           <!-- Recent Attendance History & Payments Split -->
@@ -225,18 +295,151 @@ export function renderMembers() {
             </div>
           </div>
 
+          ${isOwner && isLiveFirebaseConfigured() ? `
+            <!-- Member Portal Login & Password Card -->
+            <div class="p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/20 mb-4 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base text-cyan-400">vpn_key</span>
+                  <span class="font-bold text-white">Member App Login &amp; Password Setup</span>
+                </div>
+                <span class="text-[10px] text-slate-400">User ID = Email / Mobile</span>
+              </div>
+              <form onsubmit="return false;" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="email" id="portal-setup-email" autocomplete="email" placeholder="Member email for portal login" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
+                <input type="password" id="portal-setup-password" minlength="6" autocomplete="new-password" placeholder="Initial password (min 6, optional)" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
+              </form>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-create-member-portal-login" class="px-3 py-1.5 rounded-xl font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors">
+                  Create / Invite Portal Login
+                </button>
+                <button type="button" id="btn-send-member-reset-email" class="px-3 py-1.5 rounded-xl font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors">
+                  Send Set/Reset Password Email
+                </button>
+                <button type="button" id="btn-copy-member-login-info" class="px-3 py-1.5 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+                  Copy Login Instructions
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
           <!-- Footer Actions -->
-          <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-3">
+          <div class="pt-3 border-t border-white/5 flex items-center justify-between gap-3 flex-wrap">
             <span id="profile-modal-notes" class="text-[11px] text-slate-500 italic truncate max-w-xs"></span>
-            <div class="flex items-center gap-2">
-              <a href="#/billing" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+            <div class="flex items-center gap-2 flex-wrap">
+              ${isOwner ? `
+                <button type="button" id="btn-open-edit-member" class="px-3 py-2 rounded-xl text-xs font-bold bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 transition-colors">
+                  Edit Details
+                </button>
+                <button type="button" id="btn-profile-toggle-status" class="px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors">
+                  Deactivate
+                </button>
+              ` : ''}
+              <a id="btn-profile-message-link" href="#/communications?tab=messages" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">forum</span> Message
+              </a>
+              <a id="btn-profile-whatsapp-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">chat</span> WhatsApp
+              </a>
+              <a id="btn-profile-billing-link" href="#/billing" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
                 Collect Fee / Renew
               </a>
-              <a href="#/checkin" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-md shadow-emerald-500/20">
+              <a id="btn-profile-checkin-link" href="#/checkin" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-md shadow-emerald-500/20">
                 Check In Gate
               </a>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Edit Member Modal -->
+      <div id="modal-edit-member" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-white/10 rounded-2xl p-6 max-w-lg w-full shadow-2xl animate-scaleUp max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-cyan-400">edit</span>
+              <span>Edit Member Profile</span>
+            </h3>
+            <button type="button" id="btn-close-edit-member" class="text-slate-400 hover:text-white">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <form id="form-edit-member" class="flex flex-col gap-3.5 text-xs">
+            <input type="hidden" id="edit-member-id" />
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
+              <img id="edit-member-photo-preview" src="" class="w-12 h-12 rounded-xl object-cover border border-white/10 bg-slate-800 shrink-0" alt="" />
+              <div class="flex-1 space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold cursor-pointer">
+                    Upload Photo
+                    <input type="file" id="edit-member-photo-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                  </label>
+                  <button type="button" id="btn-clear-edit-member-photo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300">Clear</button>
+                </div>
+                <input type="text" id="edit-member-photo-url" placeholder="Or paste https://... photo URL" class="w-full px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Full Name *</label>
+                <input type="text" id="edit-member-name" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Phone *</label>
+                <input type="tel" id="edit-member-phone" required class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Email</label>
+                <input type="email" id="edit-member-email" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Gender</label>
+                <select id="edit-member-gender" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Emergency Contact Name</label>
+                <input type="text" id="edit-member-em-name" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Emergency Phone</label>
+                <input type="tel" id="edit-member-em-phone" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Assigned Trainer / Coach</label>
+                <input type="text" id="edit-member-trainer" maxlength="100" placeholder="e.g. Coach Arjun" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Primary Fitness Goal</label>
+                <input type="text" id="edit-member-goal" maxlength="150" placeholder="e.g. Fat Loss / Strength" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Assigned Workout Routine (Visible to Member)</label>
+              <textarea id="edit-member-workout" rows="2" maxlength="2000" placeholder="Mon: Push | Tue: Pull | Thu: Legs..." class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white"></textarea>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Nutrition &amp; Diet Guidance (Visible to Member)</label>
+              <textarea id="edit-member-diet" rows="2" maxlength="2000" placeholder="2,200 kcal • 150g protein..." class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white"></textarea>
+            </div>
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Internal Front-Desk Notes</label>
+              <input type="text" id="edit-member-notes" maxlength="500" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white" />
+            </div>
+            <div class="pt-3 border-t border-white/5 flex justify-end gap-2">
+              <button type="button" id="btn-cancel-edit-member" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">Cancel</button>
+              <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">Save Changes</button>
+            </div>
+          </form>
         </div>
       </div>
 
@@ -277,24 +480,73 @@ export function renderMembers() {
             <div>
               <label class="block text-slate-300 font-semibold mb-1">Select Membership Plan *</label>
               <select id="new-member-plan" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
-                ${plans.map(p => `
-                  <option value="${p.planId}" data-price="${p.price}" data-months="${p.durationValue}">
-                    ${p.name} — ₹${(p.price/100).toLocaleString('en-IN')} (${p.durationValue} ${p.durationUnit})
+                ${plans.length > 0 ? plans.map(p => `
+                  <option value="${escapeHtml(p.planId)}" data-price="${p.price}" data-months="${p.durationValue}" data-unit="${escapeHtml(p.durationUnit || 'months')}">
+                    ${escapeHtml(p.name)} — ₹${(p.price/100).toLocaleString('en-IN')} (${p.durationValue} ${escapeHtml(p.durationUnit)})
                   </option>
-                `).join('')}
+                `).join('') : '<option value="" data-price="250000" data-months="1" data-unit="months">Monthly Standard — ₹2,500 (1 month)</option>'}
               </select>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Promo Code &amp; Discount (Optional)</span>
+                <span id="new-member-net-badge" class="text-[11px] font-mono font-bold text-emerald-400">Net Payable: ₹${defaultPaidRupees.toLocaleString('en-IN')}</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div class="sm:col-span-7 flex items-center gap-1.5">
+                  <input type="text" id="new-member-promo" maxlength="24" placeholder="Promo code (optional)" class="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
+                  <button type="button" id="btn-apply-member-promo" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 font-bold shrink-0">Apply</button>
+                </div>
+                <div class="sm:col-span-5">
+                  <input type="number" id="new-member-discount" min="0" step="50" value="0" ${store.getMaxManualDiscountPercent() === 0 ? 'disabled title="Manual discount restricted by gym owner"' : ''} placeholder="Extra Disc ₹" class="w-full px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500 disabled:opacity-50" title="Extra manual discount (₹)" />
+                </div>
+              </div>
+              <div id="new-member-promo-status" class="text-[10px] text-slate-400">
+                ${store.getMaxManualDiscountPercent() < 100 ? `Desk manual discount cap: ${store.getMaxManualDiscountPercent()}%` : 'Enter a promo code or spot discount (₹)'}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
               <div>
-                <label class="block text-slate-300 font-semibold mb-1">Initial Fee Paid (₹)</label>
-                <input type="number" id="new-member-paid" value="2500" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+                <label class="block text-slate-300 font-semibold mb-1">Initial Paid (₹)</label>
+                <input type="number" id="new-member-paid" value="${defaultPaidRupees}" min="0" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"/>
+              </div>
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Payment Mode</label>
+                <select id="new-member-pay-mode" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+                  <option value="UPI">UPI</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank</option>
+                </select>
               </div>
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Emergency Contact</label>
                 <input type="text" id="new-member-emergency" placeholder="Name & Phone" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
               </div>
             </div>
+
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-950/70 border border-white/5">
+              <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold cursor-pointer shrink-0">
+                Upload Photo
+                <input type="file" id="new-member-photo-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              </label>
+              <input type="text" id="new-member-photo-url" placeholder="Optional member photo URL (or upload left)" class="flex-1 px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-[11px] text-white font-mono" />
+            </div>
+
+            ${isLiveFirebaseConfigured() ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/5">
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Member Email <span class="text-slate-500">(optional login)</span></label>
+                  <input type="email" id="new-member-email" placeholder="member@email.com" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Portal Password <span class="text-slate-500">(optional, min 6)</span></label>
+                  <input type="password" id="new-member-password" minlength="6" autocomplete="new-password" placeholder="For email portal login" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                </div>
+              </div>
+            ` : ''}
 
             <div class="pt-3 border-t border-white/5 flex items-center justify-end gap-3 mt-2">
               <button type="button" id="btn-cancel-modal" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors">
@@ -305,6 +557,69 @@ export function renderMembers() {
               </button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Member Credentials Share Modal -->
+      <div id="modal-member-credentials" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 max-w-md w-full shadow-2xl animate-scaleUp space-y-4 text-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-white/5">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-emerald-400 text-xl">verified_user</span>
+              <h3 class="text-base font-bold text-white">Member Login Ready</h3>
+            </div>
+            <button type="button" id="btn-close-cred-modal" class="text-slate-400 hover:text-white">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <p class="text-slate-300 leading-relaxed">Share these login details with <strong id="cred-member-name" class="text-white"></strong> so they can sign in under <strong>Member Access &rarr; Email / Password / Google</strong>:</p>
+          <pre id="cred-slip-text" class="p-3.5 rounded-xl bg-slate-950 border border-white/10 text-emerald-300 font-mono text-[11px] whitespace-pre-wrap leading-relaxed select-all"></pre>
+          <div class="flex items-center gap-2 pt-2">
+            <button type="button" id="btn-copy-cred-slip" class="flex-1 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">Copy Details</button>
+            <a id="btn-wa-cred-slip" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 rounded-xl font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-center">Send on WhatsApp</a>
+          </div>
+          <button type="button" id="btn-done-cred-modal" class="w-full py-2 rounded-xl font-semibold bg-slate-950 text-slate-400 border border-white/5 hover:text-white">Done</button>
+        </div>
+      </div>
+
+      <!-- Bulk Member Temp Logins Modal -->
+      <div id="modal-bulk-member-temp" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl p-6 max-w-xl w-full shadow-2xl animate-scaleUp space-y-4 text-xs max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between pb-3 border-b border-white/5">
+            <div>
+              <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <span class="material-symbols-outlined text-cyan-400">key</span>
+                <span>Issue Temporary Member Passwords</span>
+              </h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">Creates Firebase portal logins for existing members in ${escapeHtml(gym.gymName)} with valid emails</p>
+            </div>
+            <button type="button" id="btn-close-bulk-mem-modal" class="text-slate-400 hover:text-white">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <form id="form-bulk-mem-temp" class="space-y-3">
+            <div>
+              <label class="block text-slate-300 font-semibold mb-1">Temporary Password for Existing Members (min 6 chars)</label>
+              <input type="text" id="input-bulk-mem-pwd" required minlength="6" value="Member@1234" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-cyan-300 font-mono" />
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="submit" id="btn-run-bulk-mem-temp" class="px-5 py-2.5 rounded-xl font-bold bg-cyan-400 hover:bg-cyan-300 text-slate-950">Create Logins</button>
+              <button type="button" id="btn-copy-bulk-mem-temp" class="hidden px-4 py-2.5 rounded-xl font-bold bg-slate-800 text-white border border-white/10">Copy All</button>
+            </div>
+          </form>
+          <div id="bulk-mem-results-wrap" class="hidden overflow-x-auto max-h-56 overflow-y-auto rounded-xl border border-white/10">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-slate-950 text-slate-400 uppercase">
+                <tr>
+                  <th class="py-2 px-3">Member</th>
+                  <th class="py-2 px-3">Email (User ID)</th>
+                  <th class="py-2 px-3">Password</th>
+                  <th class="py-2 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-mem-results-body" class="divide-y divide-white/5 bg-slate-950/40"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -325,11 +640,22 @@ export function initMembersEvents() {
   const profileModal = document.getElementById('modal-member-profile');
   const btnCloseProfile = document.getElementById('btn-close-profile-modal');
 
+  let _enrollAppliedPromo = '';
+  let _syncEnrollFn = null;
+
   const openModal = () => {
     if (isReceptionist) {
       showToast('Only Gym Owners can register new members.', 'warning');
       return;
     }
+    const gym = store.getActiveGym();
+    if (isAtMemberLimit(gym, store.getMembers().length)) {
+      showToast('Member limit reached for your subscription tier. Upgrade your plan to enroll more members.', 'warning');
+      return;
+    }
+    _enrollAppliedPromo = '';
+    form?.reset();
+    if (_syncEnrollFn) _syncEnrollFn(true);
     modal?.classList.remove('hidden');
   };
   const closeModal = () => modal?.classList.add('hidden');
@@ -366,7 +692,7 @@ export function initMembersEvents() {
       const planFee = document.getElementById('profile-modal-plan-fee');
       const notes = document.getElementById('profile-modal-notes');
 
-      if (photo) photo.src = member.photoUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
+      if (photo) photo.src = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, store.getActiveGym()?.branding?.primaryColor);
       if (name) name.textContent = member.fullName;
       if (idEl) idEl.textContent = member.memberId;
       if (joined) joined.textContent = member.joiningDate;
@@ -382,7 +708,16 @@ export function initMembersEvents() {
         if (planDates) planDates.textContent = `Valid from ${sub.startDate} to ${sub.endDate} (${sub.daysRemaining} days left)`;
         if (planFee) planFee.textContent = `₹${((sub.fee || 250000) / 100).toLocaleString('en-IN')}`;
 
-        if (sub.status === 'expired') {
+        if (sub.status === 'frozen') {
+          if (badge) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30';
+            badge.textContent = 'FROZEN ❄';
+          }
+          if (planStatus) {
+            planStatus.className = 'text-xs font-bold text-sky-300';
+            planStatus.textContent = `FROZEN until ${sub.frozenUntil || 'Resume'}`;
+          }
+        } else if (sub.status === 'expired') {
           if (badge) {
             badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
             badge.textContent = 'EXPIRED 🔴';
@@ -420,6 +755,57 @@ export function initMembersEvents() {
         }
       }
 
+      // Freeze / Resume visibility
+      const freezeInputs = document.getElementById('profile-freeze-inputs');
+      const freezeBtn = document.getElementById('btn-freeze-membership');
+      const resumeBtn = document.getElementById('btn-resume-membership');
+      if (freezeBtn) freezeBtn.dataset.memberId = member.memberId;
+      if (resumeBtn) resumeBtn.dataset.memberId = member.memberId;
+      if (sub && sub.status === 'frozen') {
+        freezeInputs?.classList.add('hidden');
+        resumeBtn?.classList.remove('hidden');
+      } else if (sub && sub.status !== 'expired') {
+        freezeInputs?.classList.remove('hidden');
+        resumeBtn?.classList.add('hidden');
+      } else {
+        freezeInputs?.classList.add('hidden');
+        resumeBtn?.classList.add('hidden');
+      }
+
+      // Coach & Body Metrics / BMI assessments
+      const asmMemberInput = document.getElementById('asm-member-id');
+      const bmiBadge = document.getElementById('profile-modal-bmi-badge');
+      const coachMeta = document.getElementById('profile-modal-coach-meta');
+      const asmList = document.getElementById('profile-modal-asm-list');
+      const assessments = store.getAssessments(member.memberId);
+      const latestAsm = assessments[0] || null;
+      if (asmMemberInput) asmMemberInput.value = member.memberId;
+      if (bmiBadge) {
+        bmiBadge.textContent = latestAsm ? `Latest BMI: ${latestAsm.bmi} (${latestAsm.weightKg} kg)` : 'No BMI logs yet';
+      }
+      if (coachMeta) {
+        coachMeta.textContent = [
+          member.trainerName ? `Trainer: ${member.trainerName}` : 'No trainer assigned',
+          member.goal ? `Goal: ${member.goal}` : '',
+          member.workoutPlan ? 'Workout Plan Set' : '',
+          member.dietPlan ? 'Diet Plan Set' : ''
+        ].filter(Boolean).join(' • ');
+      }
+      if (document.getElementById('asm-weight')) document.getElementById('asm-weight').value = latestAsm?.weightKg || '';
+      if (document.getElementById('asm-height')) document.getElementById('asm-height').value = latestAsm?.heightCm || '';
+      if (asmList) {
+        asmList.innerHTML = assessments.length === 0
+          ? `<div class="text-slate-500 py-1">Log first body assessment above to track weight &amp; BMI trends.</div>`
+          : assessments.slice(0, 5).map(a => `
+            <div class="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-900 border border-white/5">
+              <span class="font-mono text-white font-semibold">${escapeHtml(a.recordedDate)}</span>
+              <span class="font-mono text-emerald-400">${a.weightKg} kg / ${a.heightCm} cm</span>
+              <span class="font-mono text-cyan-400 font-bold">BMI ${a.bmi}</span>
+              <span class="text-slate-400 truncate max-w-[110px]">${escapeHtml(a.notes || '')}</span>
+            </div>
+          `).join('');
+      }
+
       // Recent Attendance
       const attendance = store.getAttendanceHistory(member.memberId).slice(0, 5);
       const attList = document.getElementById('profile-modal-att-list');
@@ -431,16 +817,16 @@ export function initMembersEvents() {
         } else {
           attList.innerHTML = attendance.map(a => `
             <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 border border-white/5">
-              <span class="font-mono text-emerald-400 font-semibold">${a.checkInTime}</span>
-              <span class="text-slate-400 text-[11px]">${a.dateString}</span>
-              <span class="text-[10px] text-slate-500">${a.method}</span>
+              <span class="font-mono text-emerald-400 font-semibold">${escapeHtml(a.checkInTime)}</span>
+              <span class="text-slate-400 text-[11px]">${escapeHtml(a.dateString)}</span>
+              <span class="text-[10px] text-slate-500">${escapeHtml(a.method)}</span>
             </div>
           `).join('');
         }
       }
 
       // Recent Payments
-      const payments = store.getPayments(member.memberId).slice(0, 5);
+      const payments = store.getPayments(member.memberId, null, { includeVoided: true }).slice(0, 5);
       const payList = document.getElementById('profile-modal-pay-list');
       const payCount = document.getElementById('profile-modal-pay-count');
       if (payCount) payCount.textContent = `${payments.length} receipts`;
@@ -450,16 +836,526 @@ export function initMembersEvents() {
         } else {
           payList.innerHTML = payments.map(p => `
             <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-900 border border-white/5">
-              <span class="font-mono text-xs font-bold text-white">₹${(p.amount / 100).toLocaleString('en-IN')}</span>
-              <span class="text-slate-400 text-[11px]">${p.method}</span>
-              <span class="text-[10px] text-emerald-400 font-mono">${p.receiptNo}</span>
+              <span class="font-mono text-xs font-bold ${p.status === 'void' ? 'text-rose-400 line-through' : 'text-white'}">₹${(p.amount / 100).toLocaleString('en-IN')}</span>
+              <span class="text-slate-400 text-[11px]">${escapeHtml(p.method)}${p.status === 'void' ? ' (Void)' : ''}</span>
+              <span class="text-[10px] text-emerald-400 font-mono">${escapeHtml(p.receiptNo)}</span>
             </div>
           `).join('');
         }
       }
 
+      // Toggle Deactivate / Reactivate button state in modal footer
+      const encodedMemberId = encodeURIComponent(member.memberId);
+      const btnMsgLink = document.getElementById('btn-profile-message-link');
+      if (btnMsgLink) btnMsgLink.href = `#/communications?tab=messages&member=${encodedMemberId}`;
+      const btnBillingLink = document.getElementById('btn-profile-billing-link');
+      if (btnBillingLink) btnBillingLink.href = `#/billing?member=${encodedMemberId}`;
+      const btnCheckinLink = document.getElementById('btn-profile-checkin-link');
+      if (btnCheckinLink) btnCheckinLink.href = `#/checkin?member=${encodedMemberId}`;
+      const btnWaLink = document.getElementById('btn-profile-whatsapp-link');
+      if (btnWaLink) {
+        const wa = buildWhatsAppLink(member.phone, `Hi ${member.fullName}, message from ${store.getActiveGym().gymName}:`);
+        btnWaLink.href = wa || '#';
+        btnWaLink.classList.toggle('hidden', !wa);
+      }
+      const btnOpenEdit = document.getElementById('btn-open-edit-member');
+      if (btnOpenEdit) btnOpenEdit.dataset.memberId = member.memberId;
+
+      const btnToggleStatus = document.getElementById('btn-profile-toggle-status');
+      if (btnToggleStatus) {
+        btnToggleStatus.dataset.memberId = member.memberId;
+        btnToggleStatus.dataset.status = member.status || 'active';
+        if (member.status === 'inactive') {
+          btnToggleStatus.textContent = 'Reactivate Member';
+          btnToggleStatus.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-colors';
+        } else {
+          btnToggleStatus.textContent = 'Deactivate Member';
+          btnToggleStatus.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors';
+        }
+      }
+
+      const setupEmailEl = document.getElementById('portal-setup-email');
+      const setupPwdEl = document.getElementById('portal-setup-password');
+      const btnCreateLogin = document.getElementById('btn-create-member-portal-login');
+      const btnResetLogin = document.getElementById('btn-send-member-reset-email');
+      const btnCopyInfo = document.getElementById('btn-copy-member-login-info');
+      if (setupEmailEl) setupEmailEl.value = member.email || '';
+      if (setupPwdEl) setupPwdEl.value = '';
+      if (btnCreateLogin) btnCreateLogin.dataset.memberId = member.memberId;
+      if (btnResetLogin) btnResetLogin.dataset.memberId = member.memberId;
+      if (btnCopyInfo) btnCopyInfo.dataset.memberId = member.memberId;
+
       profileModal?.classList.remove('hidden');
     });
+  });
+
+  // Credentials Share Modal & Existing Member Portal Login Actions
+  const credModal = document.getElementById('modal-member-credentials');
+  const openCredentialsModal = ({ member, email, password, mode }) => {
+    const gym = store.getActiveGym();
+    const loginUrl = `${window.location.origin}/#/login`;
+    const slip = [
+      `${gym.gymName} — Member Portal Login`,
+      `Member Name: ${member.fullName}`,
+      `Member ID: ${member.memberId}`,
+      `Portal Link: ${loginUrl}`,
+      `Login Email: ${email}`,
+      password
+        ? `Password: ${password} (Click "Forgot / Set Password" anytime to change)`
+        : mode === 'invited'
+        ? `How to Sign In: Tap "Member Access → Continue with Google" using ${email}`
+        : `Password: Set via password-reset link sent to your email`,
+      member.phone ? `Registered Phone: ${member.phone}` : ''
+    ].filter(Boolean).join('\n');
+
+    document.getElementById('cred-member-name').textContent = member.fullName;
+    document.getElementById('cred-slip-text').textContent = slip;
+    const waLink = document.getElementById('btn-wa-cred-slip');
+    if (waLink) {
+      const wa = buildWhatsAppLink(member.phone, slip);
+      waLink.href = wa || '#';
+      waLink.classList.toggle('hidden', !wa);
+    }
+    credModal?.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-copy-cred-slip')?.addEventListener('click', async () => {
+    const txt = document.getElementById('cred-slip-text')?.textContent || '';
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast('Member login slip copied to clipboard!', 'success');
+    } catch (_) {
+      showToast('Copy the highlighted text manually.', 'info');
+    }
+  });
+
+  const closeCredAndRefresh = () => {
+    credModal?.classList.add('hidden');
+    window.fitpulseRefreshView?.();
+  };
+  document.getElementById('btn-close-cred-modal')?.addEventListener('click', closeCredAndRefresh);
+  document.getElementById('btn-done-cred-modal')?.addEventListener('click', closeCredAndRefresh);
+
+  // Bulk Member Temporary Passwords Modal
+  const bulkMemModal = document.getElementById('modal-bulk-member-temp');
+  let _lastBulkMemCopy = '';
+  document.getElementById('btn-bulk-member-logins')?.addEventListener('click', () => {
+    bulkMemModal?.classList.remove('hidden');
+  });
+  document.getElementById('btn-close-bulk-mem-modal')?.addEventListener('click', () => {
+    bulkMemModal?.classList.add('hidden');
+  });
+  bulkMemModal?.addEventListener('click', (e) => {
+    if (e.target === bulkMemModal) bulkMemModal.classList.add('hidden');
+  });
+  document.getElementById('form-bulk-mem-temp')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = document.getElementById('input-bulk-mem-pwd')?.value?.trim() || 'Member@1234';
+    const btn = document.getElementById('btn-run-bulk-mem-temp');
+    const copyBtn = document.getElementById('btn-copy-bulk-mem-temp');
+    const wrap = document.getElementById('bulk-mem-results-wrap');
+    const tbody = document.getElementById('bulk-mem-results-body');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+    }
+    try {
+      const results = await auth.provisionBulkTempAccounts({
+        gyms: [],
+        members: store.getMembers(),
+        memberPassword: pwd,
+        fetchAllMembers: false
+      });
+      if (tbody) {
+        tbody.innerHTML = results.map(r => `
+          <tr>
+            <td class="py-2 px-3 text-white font-semibold">${escapeHtml(r.name)} <span class="text-slate-500 font-mono text-[10px]">(${escapeHtml(r.memberId)})</span></td>
+            <td class="py-2 px-3 font-mono text-slate-200">${escapeHtml(r.email)}</td>
+            <td class="py-2 px-3 font-mono text-amber-300 font-bold">${escapeHtml(r.tempPassword)}</td>
+            <td class="py-2 px-3 font-semibold ${r.status === 'Created' || r.status === 'Demo Ready' ? 'text-emerald-400' : 'text-slate-400'}">${escapeHtml(r.status)}</td>
+          </tr>
+        `).join('');
+      }
+      _lastBulkMemCopy = results.map(r => `${r.name} (${r.memberId}) | Email: ${r.email} | Password: ${r.tempPassword} | ${r.status}`).join('\n');
+      wrap?.classList.remove('hidden');
+      copyBtn?.classList.remove('hidden');
+      const created = results.filter(r => r.status === 'Created' || r.status === 'Demo Ready').length;
+      showToast(`Processed ${results.length} members (${created} created)!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Create Logins';
+      }
+    }
+  });
+  document.getElementById('btn-copy-bulk-mem-temp')?.addEventListener('click', async () => {
+    if (!_lastBulkMemCopy) return;
+    try {
+      await navigator.clipboard.writeText(_lastBulkMemCopy);
+      showToast('Member temporary logins copied!', 'success');
+    } catch (_) {}
+  });
+
+  document.getElementById('btn-create-member-portal-login')?.addEventListener('click', async (e) => {
+    const mId = e.currentTarget.dataset.memberId;
+    const member = store.getMembers().find(m => m.memberId === mId);
+    if (!member) return;
+    const email = document.getElementById('portal-setup-email')?.value?.trim() || member.email || '';
+    const password = document.getElementById('portal-setup-password')?.value || '';
+    if (!email || !email.includes('@')) {
+      showToast('Enter a valid email address for the member first.', 'warning');
+      return;
+    }
+    if (password && password.length < 6) {
+      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
+      return;
+    }
+    try {
+      if (email !== member.email) {
+        await store.updateMember(member.memberId, { email });
+      }
+      const res = await auth.provisionAccount({
+        fullName: member.fullName,
+        email,
+        password,
+        phone: member.phone,
+        role: ROLES.MEMBER,
+        gymId: member.gymId,
+        memberId: member.memberId
+      });
+      closeProfile();
+      openCredentialsModal({ member: { ...member, email }, email, password, mode: res.mode });
+      showToast(res.mode === 'created' ? 'Member password login created!' : 'Google login invite created!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-send-member-reset-email')?.addEventListener('click', async (e) => {
+    const mId = e.currentTarget.dataset.memberId;
+    const member = store.getMembers().find(m => m.memberId === mId);
+    const email = document.getElementById('portal-setup-email')?.value?.trim() || member?.email || '';
+    if (!email || !email.includes('@')) {
+      showToast('Member needs a valid email address before sending a password setup/reset link.', 'warning');
+      return;
+    }
+    try {
+      await auth.sendPasswordReset(email);
+      showToast(`Password setup/reset email sent to ${email}!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btn-copy-member-login-info')?.addEventListener('click', (e) => {
+    const mId = e.currentTarget.dataset.memberId;
+    const member = store.getMembers().find(m => m.memberId === mId);
+    if (!member) return;
+    const email = document.getElementById('portal-setup-email')?.value?.trim() || member.email || '(Ask front desk to add email)';
+    closeProfile();
+    openCredentialsModal({ member, email, password: '', mode: 'existing' });
+  });
+
+  // Enroll Photo Upload helper
+  document.getElementById('new-member-photo-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, { maxSize: 180, quality: 0.78 });
+      const urlInput = document.getElementById('new-member-photo-url');
+      if (urlInput) urlInput.value = dataUrl;
+      showToast('Member photo compressed & attached!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  // Edit Member Modal wiring
+  const editModal = document.getElementById('modal-edit-member');
+  const closeEditModal = () => editModal?.classList.add('hidden');
+  document.getElementById('btn-close-edit-member')?.addEventListener('click', closeEditModal);
+  document.getElementById('btn-cancel-edit-member')?.addEventListener('click', closeEditModal);
+  editModal?.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
+
+  document.getElementById('btn-open-edit-member')?.addEventListener('click', (e) => {
+    const mId = e.currentTarget.dataset.memberId;
+    const member = store.getMembers().find(m => m.memberId === mId);
+    if (!member) return;
+    document.getElementById('edit-member-id').value = member.memberId;
+    document.getElementById('edit-member-name').value = member.fullName || '';
+    document.getElementById('edit-member-phone').value = member.phone || '';
+    document.getElementById('edit-member-email').value = member.email || '';
+    document.getElementById('edit-member-gender').value = member.gender || 'male';
+    document.getElementById('edit-member-photo-url').value = member.photoUrl || '';
+    document.getElementById('edit-member-photo-preview').src = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, store.getActiveGym()?.branding?.primaryColor);
+    document.getElementById('edit-member-em-name').value = member.emergencyContact?.name || '';
+    document.getElementById('edit-member-em-phone').value = member.emergencyContact?.phone || '';
+    document.getElementById('edit-member-trainer').value = member.trainerName || '';
+    document.getElementById('edit-member-goal').value = member.goal || '';
+    document.getElementById('edit-member-workout').value = member.workoutPlan || '';
+    document.getElementById('edit-member-diet').value = member.dietPlan || '';
+    document.getElementById('edit-member-notes').value = member.notes || '';
+    closeProfile();
+    editModal?.classList.remove('hidden');
+  });
+
+  document.getElementById('btn-export-members-dir-csv')?.addEventListener('click', () => {
+    store.exportMembersCSV();
+    showToast('Members Directory exported to CSV!', 'success');
+  });
+
+  document.getElementById('btn-freeze-membership')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const mId = btn.dataset.memberId;
+    if (!mId) return;
+    const days = parseInt(document.getElementById('input-freeze-days')?.value || '14', 10) || 14;
+    const reason = document.getElementById('input-freeze-reason')?.value?.trim() || 'Requested pause';
+    btn.disabled = true;
+    try {
+      await store.freezeSubscription(mId, { days, reason });
+      showToast(`Membership frozen for ${days} days! Expiry extended fairly.`, 'info');
+      closeProfile();
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-resume-membership')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const mId = btn.dataset.memberId;
+    if (!mId) return;
+    btn.disabled = true;
+    try {
+      await store.resumeSubscription(mId);
+      showToast('Membership resumed & active!', 'success');
+      closeProfile();
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('form-staff-add-assessment')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = e.currentTarget?.querySelector('button[type="submit"]');
+    const mId = document.getElementById('asm-member-id')?.value;
+    if (!mId) return;
+    const origText = submitBtn?.textContent;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+    try {
+      const rec = await store.addAssessment({
+        memberId: mId,
+        weightKg: document.getElementById('asm-weight').value,
+        heightCm: document.getElementById('asm-height').value,
+        bodyFatPct: document.getElementById('asm-fat').value,
+        notes: document.getElementById('asm-notes').value.trim()
+      });
+      showToast(`Body check-in saved (BMI ${rec.bmi})!`, 'success');
+      closeProfile();
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+    }
+  });
+
+  document.getElementById('edit-member-photo-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, { maxSize: 180, quality: 0.78 });
+      document.getElementById('edit-member-photo-url').value = dataUrl;
+      document.getElementById('edit-member-photo-preview').src = dataUrl;
+      showToast('Updated photo ready to save!', 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  document.getElementById('edit-member-photo-url')?.addEventListener('input', (e) => {
+    const v = e.target.value.trim();
+    const n = document.getElementById('edit-member-name')?.value || 'FP';
+    document.getElementById('edit-member-photo-preview').src = v || getAvatarFallbackDataUrl(n, store.getActiveGym()?.branding?.primaryColor);
+  });
+
+  document.getElementById('btn-clear-edit-member-photo')?.addEventListener('click', () => {
+    const n = document.getElementById('edit-member-name')?.value || 'FP';
+    document.getElementById('edit-member-photo-url').value = '';
+    document.getElementById('edit-member-photo-preview').src = getAvatarFallbackDataUrl(n, store.getActiveGym()?.branding?.primaryColor);
+  });
+
+  document.getElementById('form-edit-member')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = e.currentTarget?.querySelector('button[type="submit"]');
+    const memberId = document.getElementById('edit-member-id')?.value;
+    const fullName = document.getElementById('edit-member-name')?.value?.trim();
+    const phone = document.getElementById('edit-member-phone')?.value?.trim();
+    const email = document.getElementById('edit-member-email')?.value?.trim() || '';
+    const gender = document.getElementById('edit-member-gender')?.value || 'male';
+    const photoUrl = document.getElementById('edit-member-photo-url')?.value?.trim() || '';
+    const emName = document.getElementById('edit-member-em-name')?.value?.trim() || '';
+    const emPhone = document.getElementById('edit-member-em-phone')?.value?.trim() || '';
+    const trainerName = document.getElementById('edit-member-trainer')?.value?.trim() || '';
+    const goal = document.getElementById('edit-member-goal')?.value?.trim() || '';
+    const workoutPlan = document.getElementById('edit-member-workout')?.value?.trim() || '';
+    const dietPlan = document.getElementById('edit-member-diet')?.value?.trim() || '';
+    const notes = document.getElementById('edit-member-notes')?.value?.trim() || '';
+
+    if (!isValidImageReference(photoUrl)) {
+      showToast('Member photo must be an uploaded JPG/PNG/WebP image or https:// URL.', 'warning');
+      return;
+    }
+
+    const origText = submitBtn?.textContent;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+
+    try {
+      await store.updateMember(memberId, {
+        fullName,
+        phone,
+        email,
+        gender,
+        photoUrl,
+        trainerName,
+        goal,
+        workoutPlan,
+        dietPlan,
+        notes,
+        emergencyContact: { name: emName, phone: emPhone, relation: 'Contact' }
+      });
+      showToast(`Member profile updated for ${fullName}!`, 'success');
+      closeEditModal();
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not update member profile.', 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+    }
+  });
+
+  document.getElementById('btn-profile-toggle-status')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const mId = btn.dataset.memberId;
+    const curStatus = btn.dataset.status;
+    if (!mId) return;
+    try {
+      if (curStatus === 'inactive') {
+        await store.reactivateMember(mId);
+        showToast(`Member ${mId} reactivated.`, 'success');
+      } else {
+        const ok = await window.showConfirmModal?.({
+          title: 'Deactivate Member',
+          message: `Deactivate ${mId}? Their gate check-in will be blocked until reactivated.`,
+          confirmLabel: 'Deactivate',
+          dangerous: true
+        });
+        if (!ok) return;
+        await store.deactivateMember(mId, 'Deactivated by Gym Owner');
+        showToast(`Member ${mId} deactivated.`, 'warning');
+      }
+      closeProfile();
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not change member status.', 'error');
+    }
+  });
+
+  // Sync Initial Fee Paid & Discount/Promo summary on New Member Enrollment modal
+  const newMemberPlanEl = document.getElementById('new-member-plan');
+  const newMemberPromoInput = document.getElementById('new-member-promo');
+  const newMemberDiscInput = document.getElementById('new-member-discount');
+  const newMemberPaidEl = document.getElementById('new-member-paid');
+  const newMemberNetBadge = document.getElementById('new-member-net-badge');
+  const newMemberPromoStatus = document.getElementById('new-member-promo-status');
+
+  const syncEnrollFeePreview = (updatePaidInput = true) => {
+    const opt = newMemberPlanEl?.selectedOptions?.[0];
+    const planId = newMemberPlanEl?.value || '';
+    const planPricePaise = opt ? (parseInt(opt.getAttribute('data-price'), 10) || 0) : 0;
+    let promoDiscPaise = 0;
+
+    if (_enrollAppliedPromo) {
+      const check = store.evaluatePromoCode({ code: _enrollAppliedPromo, planId, amountPaise: planPricePaise });
+      if (check.valid) {
+        promoDiscPaise = check.discountPaise;
+        if (newMemberPromoStatus) {
+          newMemberPromoStatus.className = 'text-[10px] text-emerald-400 font-semibold';
+          newMemberPromoStatus.textContent = `✓ ${check.promo.code} applied (-₹${Math.round(promoDiscPaise / 100).toLocaleString('en-IN')})`;
+        }
+      } else {
+        if (newMemberPromoStatus) {
+          newMemberPromoStatus.className = 'text-[10px] text-rose-400 font-semibold';
+          newMemberPromoStatus.textContent = check.reason;
+        }
+      }
+    }
+
+    const manualDiscRupees = Math.max(0, parseFloat(newMemberDiscInput?.value || '0') || 0);
+    const maxPct = store.getMaxManualDiscountPercent();
+    const maxManualRupees = maxPct >= 100 ? Math.round(planPricePaise / 100) : Math.floor((planPricePaise * maxPct) / 10000);
+    const manualDiscPaise = Math.round(manualDiscRupees * 100);
+    const effectiveManualPaise = Math.min(planPricePaise, manualDiscPaise);
+    const totalDiscPaise = Math.min(planPricePaise, promoDiscPaise + effectiveManualPaise);
+    const netPaise = Math.max(0, planPricePaise - totalDiscPaise);
+
+    if (!_enrollAppliedPromo && newMemberPromoStatus) {
+      if (maxPct < 100 && manualDiscRupees > maxManualRupees) {
+        newMemberPromoStatus.className = 'text-[10px] text-rose-400 font-semibold';
+        newMemberPromoStatus.textContent = `Manual cap is ${maxPct}% (₹${maxManualRupees.toLocaleString('en-IN')}). Use a promo code for higher offers.`;
+      } else {
+        newMemberPromoStatus.className = 'text-[10px] text-slate-400';
+        newMemberPromoStatus.textContent = maxPct < 100 ? `Desk manual discount cap: ${maxPct}% (₹${maxManualRupees.toLocaleString('en-IN')})` : 'Enter a promo code or spot discount (₹)';
+      }
+    }
+
+    if (newMemberNetBadge) {
+      newMemberNetBadge.textContent = `Net Payable: ₹${Math.round(netPaise / 100).toLocaleString('en-IN')}${totalDiscPaise > 0 ? ` (Saved ₹${Math.round(totalDiscPaise / 100).toLocaleString('en-IN')})` : ''}`;
+    }
+    if (updatePaidInput && newMemberPaidEl) {
+      newMemberPaidEl.value = Math.round(netPaise / 100);
+    }
+  };
+
+  _syncEnrollFn = syncEnrollFeePreview;
+  newMemberPlanEl?.addEventListener('change', () => syncEnrollFeePreview(true));
+  newMemberDiscInput?.addEventListener('input', () => syncEnrollFeePreview(true));
+  document.getElementById('btn-apply-member-promo')?.addEventListener('click', () => {
+    const code = (newMemberPromoInput?.value || '').trim().toUpperCase();
+    if (!code) {
+      _enrollAppliedPromo = '';
+      syncEnrollFeePreview(true);
+      return;
+    }
+    const opt = newMemberPlanEl?.selectedOptions?.[0];
+    const planPricePaise = opt ? (parseInt(opt.getAttribute('data-price'), 10) || 0) : 0;
+    const check = store.evaluatePromoCode({ code, planId: newMemberPlanEl?.value || '', amountPaise: planPricePaise });
+    if (!check.valid) {
+      _enrollAppliedPromo = '';
+      if (newMemberPromoStatus) {
+        newMemberPromoStatus.className = 'text-[10px] text-rose-400 font-semibold';
+        newMemberPromoStatus.textContent = check.reason;
+      }
+      syncEnrollFeePreview(false);
+      return;
+    }
+    _enrollAppliedPromo = check.promo.code;
+    if (newMemberPromoInput) newMemberPromoInput.value = check.promo.code;
+    syncEnrollFeePreview(true);
+    showToast(`Promo ${check.promo.code} applied (-₹${Math.round(check.discountPaise / 100).toLocaleString('en-IN')})!`, 'success');
+  });
+  newMemberPromoInput?.addEventListener('input', () => {
+    if (!newMemberPromoInput.value.trim() && _enrollAppliedPromo) {
+      _enrollAppliedPromo = '';
+      syncEnrollFeePreview(true);
+    }
   });
 
   // ─── Live Search ───────────────────────────────────────────────
@@ -527,50 +1423,118 @@ export function initMembersEvents() {
 
   // ─── Form Submit ───────────────────────────────────────────────
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const fullName = document.getElementById('new-member-name')?.value;
-      const phone = document.getElementById('new-member-phone')?.value;
+      const fullName = document.getElementById('new-member-name')?.value?.trim();
+      const phone = document.getElementById('new-member-phone')?.value?.trim();
       const gender = document.getElementById('new-member-gender')?.value;
+      const photoUrl = document.getElementById('new-member-photo-url')?.value?.trim() || '';
+      const email = document.getElementById('new-member-email')?.value?.trim() || '';
+      if (!isValidImageReference(photoUrl)) {
+        showToast('Member photo must be an uploaded JPG/PNG/WebP image or https:// URL.', 'warning');
+        return;
+      }
+      const portalPassword = document.getElementById('new-member-password')?.value || '';
       const planSelect = document.getElementById('new-member-plan');
       const paidAmountRupees = parseFloat(document.getElementById('new-member-paid')?.value) || 0;
       const emergency = document.getElementById('new-member-emergency')?.value || '';
 
+      if (portalPassword && portalPassword.length < 6) {
+        showToast('Portal password must be at least 6 characters (or leave blank).', 'warning');
+        return;
+      }
+
       const planOpt = planSelect?.selectedOptions[0];
+      const planId = planSelect?.value || null;
       const planName = planOpt ? planOpt.text.split('—')[0].trim() : 'Monthly Standard';
-      const planMonths = planOpt ? parseInt(planOpt.getAttribute('data-months'), 10) : 1;
+      const planVal = planOpt ? parseInt(planOpt.getAttribute('data-months'), 10) : 1;
+      const planUnit = planOpt?.getAttribute('data-unit') || 'months';
       const planPricePaise = planOpt ? parseInt(planOpt.getAttribute('data-price'), 10) : 250000;
+      const promoCodeInput = (_enrollAppliedPromo || newMemberPromoInput?.value?.trim() || '').toUpperCase();
+      const manualDiscRupees = Math.max(0, parseFloat(newMemberDiscInput?.value || '0') || 0);
+      const manualDiscountPaise = Math.round(manualDiscRupees * 100);
+      const paymentMethod = document.getElementById('new-member-pay-mode')?.value || 'UPI';
 
-      // Calculate end date
-      const endD = new Date();
-      endD.setMonth(endD.getMonth() + planMonths);
-      const endDateStr = endD.toISOString().split('T')[0];
+      const gym = store.getActiveGym();
+      if (isAtMemberLimit(gym, store.getMembers().length)) {
+        showToast('Member limit reached for your plan. Cannot enroll additional members.', 'error');
+        return;
+      }
 
-      const balancePaise = Math.max(0, planPricePaise - Math.round(paidAmountRupees * 100));
+      const startStr = new Date().toISOString().split('T')[0];
+      const endDateStr = store.calculateEndDateByUnit(startStr, planVal, planUnit);
+      const daysRemaining = Math.max(0, Math.ceil((new Date(endDateStr) - new Date(startStr)) / (1000 * 60 * 60 * 24)));
+      const paidPaise = Math.max(0, Math.round(paidAmountRupees * 100));
 
-      const newMember = store.addMember({
-        fullName,
-        phone,
-        gender,
-        currentSubscription: {
-          subscriptionId: 'sub_' + Date.now(),
-          planName,
-          startDate: new Date().toISOString().split('T')[0],
-          endDate: endDateStr,
-          status: 'active',
-          daysRemaining: planMonths * 30
-        },
-        totalOutstandingBalance: balancePaise,
-        emergencyContact: {
-          name: emergency,
-          phone: '',
-          relation: 'Contact'
+      const submitBtn = form?.querySelector('button[type="submit"]');
+      const origText = submitBtn?.textContent;
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Enrolling...'; }
+
+      let newMember;
+      try {
+        newMember = await store.addMember({
+          fullName,
+          phone,
+          email,
+          gender,
+          photoUrl,
+          currentSubscription: {
+            subscriptionId: 'sub_' + Date.now(),
+            planId,
+            planName,
+            startDate: startStr,
+            endDate: endDateStr,
+            fee: planPricePaise,
+            status: 'active',
+            daysRemaining
+          },
+          listFeePaise: planPricePaise,
+          totalFeePaise: planPricePaise,
+          promoCode: promoCodeInput,
+          manualDiscountPaise,
+          initialPaidPaise: paidPaise,
+          initialPaymentMethod: paymentMethod,
+          emergencyContact: {
+            name: emergency,
+            phone: '',
+            relation: 'Contact'
+          }
+        });
+      } catch (err) {
+        showToast(err.message || 'Could not enroll member.', 'error');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+        return;
+      }
+
+      let portalNote = '';
+      let provisionedMode = null;
+      if (isLiveFirebaseConfigured() && email) {
+        try {
+          const res = await auth.provisionAccount({
+            fullName,
+            email,
+            password: portalPassword,
+            phone,
+            role: ROLES.MEMBER,
+            gymId: newMember.gymId,
+            memberId: newMember.memberId
+          });
+          provisionedMode = res.mode;
+          portalNote = res.mode === 'created'
+            ? ' Portal login created!'
+            : ' Google invite created!';
+        } catch (err) {
+          showToast(`Member saved, but portal login setup failed: ${err.message}`, 'warning');
         }
-      });
+      }
 
-      showToast(`Member Registered! ${newMember.fullName} (${newMember.memberId}) enrolled in ${planName}`, 'success');
+      showToast(`Member Registered! ${newMember.fullName} (${newMember.memberId}) enrolled in ${planName}.${portalNote}`, 'success');
       closeModal();
-      window.location.hash = '#/members';
+      if (provisionedMode) {
+        openCredentialsModal({ member: newMember, email, password: portalPassword, mode: provisionedMode });
+      } else {
+        window.fitpulseRefreshView?.();
+      }
     });
   }
 }

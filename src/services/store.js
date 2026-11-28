@@ -1,7 +1,80 @@
 // Reactive Multi-Tenant Store & Business Logic Engine
-// Handles LocalStorage persistence + Seed data + Full CRUD + Financial Math + CSV Exports
+// Supports Live Firebase Firestore sync + LocalStorage fallback in Demo Mode
+
+import { firebaseAuth, db, isLiveFirebaseConfigured } from '../config/firebase.js';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  onSnapshot
+} from 'firebase/firestore';
+import { normalizePhoneE164, normalizeEmail } from '../utils/phone.js';
+import { sanitizeCsvCell } from '../utils/media.js';
 
 const STORAGE_KEY = 'FITPULSE_GYM_SAAS_STORE_V1';
+
+const GUEST_USER = {
+  uid: '',
+  fullName: 'Guest User',
+  email: '',
+  role: 'guest',
+  gymId: '',
+  phone: ''
+};
+
+const EMPTY_GYM_FALLBACK = {
+  gymId: '',
+  gymName: 'FitPulse Workspace',
+  legalEntity: 'FitPulse Cloud',
+  slug: 'workspace',
+  ownerUid: '',
+  phone: '',
+  email: '',
+  address: { street: '', city: 'Not configured', state: '', pincode: '', country: 'India' },
+  subscriptionTier: {
+    tier: 'trial',
+    pricePaid: 0,
+    status: 'trial',
+    expiresAt: null,
+    billingCycle: 'monthly',
+    startedAt: null,
+    trialEndsAt: null,
+    featureOverrides: {},
+    suspendedReason: null
+  },
+  branding: {
+    isWhiteLabelActive: false,
+    logoText: 'FITPULSE',
+    subText: 'Cloud SaaS',
+    logoUrl: '',
+    primaryColor: '#10b981',
+    secondaryColor: '#06b6d4',
+    receiptHeader: 'FitPulse Fitness',
+    gstin: '',
+    memberIdPrefix: 'FP-',
+    receiptPrefix: 'FP-REC-',
+    customDomain: ''
+  },
+  settings: {
+    currency: 'INR',
+    currencySymbol: '₹',
+    timezone: 'Asia/Kolkata',
+    expiringAlertDays: 7,
+    allowMultipleDailyCheckIns: false,
+    allowExpiredCheckInOverride: false,
+    upiId: '',
+    operatingHours: 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM',
+    taxRatePercent: 0,
+    staffMaxDiscountPercent: 15,
+    invoiceFooter: 'Thank you for training with us!'
+  }
+};
 
 const defaultSeedData = {
   activeGymId: 'gym_ironforge',
@@ -467,21 +540,225 @@ const defaultSeedData = {
       timestamp: '2026-11-18 06:00 AM',
       details: 'Terminal #01 initialized with active White-Label Pro tier'
     }
+  ],
+  announcements: [
+    {
+      annId: 'ann_01',
+      gymId: 'gym_ironforge',
+      title: '24/7 Weekend Access for VIP Pass Holders',
+      message: 'All Annual VIP Athlete members now have extended weekend open-gym hours from 05:30 AM to 11:30 PM. Keep your QR gate pass ready at reception.',
+      category: 'Schedule',
+      priority: 'important',
+      audience: 'all',
+      pinned: true,
+      active: true,
+      expiresAt: '',
+      createdBy: 'Rahul Sharma',
+      createdAt: '2026-11-18 08:00 AM',
+      createdAtMs: 1795000000000
+    },
+    {
+      annId: 'ann_02',
+      gymId: 'gym_ironforge',
+      title: 'Winter Transformation Challenge Registrations Open',
+      message: 'Enroll at the front desk or reply in Direct Messages to book your complimentary InBody assessment before Dec 5.',
+      category: 'Offer',
+      priority: 'info',
+      audience: 'all',
+      pinned: false,
+      active: true,
+      expiresAt: '',
+      createdBy: 'Rahul Sharma',
+      createdAt: '2026-11-20 06:30 PM',
+      createdAtMs: 1795100000000
+    }
+  ],
+  messages: [
+    {
+      msgId: 'msg_01',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      senderUid: 'user_rahul_01',
+      senderName: 'Rahul Sharma',
+      senderRole: 'gym_owner',
+      body: 'Hi Vikram! Hope your strength block is going well. Let us know anytime you need a locker or coach check-in.',
+      createdAt: '2026-11-20 09:30 AM',
+      createdAtMs: 1795050000000,
+      readByStaff: true,
+      readByMember: true
+    },
+    {
+      msgId: 'msg_02',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      senderUid: 'user_mem_IFF-00214',
+      senderName: 'Vikram Malhotra',
+      senderRole: 'member',
+      body: 'Thanks coach! Will drop by at 6 PM today.',
+      createdAt: '2026-11-20 10:15 AM',
+      createdAtMs: 1795053000000,
+      readByStaff: false,
+      readByMember: true
+    }
+  ],
+  leads: [
+    {
+      leadId: 'lead_01',
+      gymId: 'gym_ironforge',
+      fullName: 'Rohan Kulkarni',
+      phone: '+91 98220 44110',
+      email: 'rohan.k@example.com',
+      goal: 'Strength & Muscle Gain',
+      source: 'Walk-In',
+      status: 'trial',
+      followUpDate: '2026-11-28',
+      trialDate: '2026-11-27',
+      notes: 'Interested in Quarterly Pro Athlete plan after 1-day trial.',
+      assignedTo: 'Rahul Sharma',
+      createdBy: 'Rahul Sharma',
+      createdAt: '2026-11-26 05:15 PM',
+      createdAtMs: 1795600000000,
+      convertedMemberId: null
+    },
+    {
+      leadId: 'lead_02',
+      gymId: 'gym_ironforge',
+      fullName: 'Ananya Nair',
+      phone: '+91 98111 77220',
+      email: '',
+      goal: 'Fat Loss & Conditioning',
+      source: 'Instagram',
+      status: 'new',
+      followUpDate: '2026-11-28',
+      trialDate: '',
+      notes: 'Requested evening batch timings & PT availability.',
+      assignedTo: 'Rahul Sharma',
+      createdBy: 'Rahul Sharma',
+      createdAt: '2026-11-27 10:30 AM',
+      createdAtMs: 1795650000000,
+      convertedMemberId: null
+    }
+  ],
+  assessments: [
+    {
+      assessmentId: 'asm_01',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      recordedDate: '2026-11-20',
+      weightKg: 76.5,
+      heightCm: 177,
+      bmi: 24.4,
+      bodyFatPct: 16.2,
+      chestCm: 102,
+      waistCm: 81,
+      armCm: 38,
+      notes: 'Baseline strength block assessment — target lean 78kg.',
+      recordedBy: 'Rahul Sharma',
+      createdAtMs: 1795100000000
+    }
+  ],
+  promos: [
+    {
+      promoId: 'promo_welcome10',
+      gymId: 'gym_ironforge',
+      code: 'WELCOME10',
+      title: '10% Off All Memberships (Max ₹1,500)',
+      discountType: 'percent',
+      discountValue: 10,
+      maxDiscount: 150000,
+      minOrderAmount: 200000,
+      planId: '',
+      validFrom: '2026-01-01',
+      validUntil: '2027-12-31',
+      maxUses: 100,
+      usedCount: 4,
+      showOnPortal: true,
+      active: true,
+      createdBy: 'Rahul Sharma',
+      createdAtMs: 1795100000000
+    },
+    {
+      promoId: 'promo_vip1000',
+      gymId: 'gym_ironforge',
+      code: 'ANNUAL1000',
+      title: 'Flat ₹1,000 Off Annual VIP Athlete',
+      discountType: 'flat',
+      discountValue: 100000,
+      maxDiscount: 0,
+      minOrderAmount: 1000000,
+      planId: 'plan_12m',
+      validFrom: '',
+      validUntil: '',
+      maxUses: 0,
+      usedCount: 1,
+      showOnPortal: false,
+      active: true,
+      createdBy: 'Rahul Sharma',
+      createdAtMs: 1795100000001
+    }
   ]
 };
 
 class StoreService {
   constructor() {
     this.listeners = new Set();
-    this.data = this.load();
+    this._unsubscribers = [];
+    this._gymScopedUnsubs = [];
+    this.staffDirectory = [];
+    this.pendingInvites = [];
+    this.platformAdmins = [];
+    this.platformInvites = [];
+    this.liveHydrated = false;
+    this.data = isLiveFirebaseConfigured() ? this._createEmptyState() : this.load();
     this.recalculateAllMemberStatuses();
   }
 
+  _createEmptyState() {
+    return {
+      activeGymId: '',
+      currentUser: { ...GUEST_USER },
+      gyms: {},
+      plans: [],
+      members: [],
+      attendance: [],
+      payments: [],
+      expenses: [],
+      auditLogs: [],
+      announcements: [],
+      messages: [],
+      leads: [],
+      assessments: [],
+      promos: []
+    };
+  }
+
   load() {
+    if (isLiveFirebaseConfigured()) {
+      return this._createEmptyState();
+    }
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        if (!Array.isArray(parsed.announcements)) {
+          parsed.announcements = JSON.parse(JSON.stringify(defaultSeedData.announcements));
+        }
+        if (!Array.isArray(parsed.messages)) {
+          parsed.messages = JSON.parse(JSON.stringify(defaultSeedData.messages));
+        }
+        if (!Array.isArray(parsed.leads)) {
+          parsed.leads = JSON.parse(JSON.stringify(defaultSeedData.leads));
+        }
+        if (!Array.isArray(parsed.assessments)) {
+          parsed.assessments = JSON.parse(JSON.stringify(defaultSeedData.assessments));
+        }
+        if (!Array.isArray(parsed.promos)) {
+          parsed.promos = JSON.parse(JSON.stringify(defaultSeedData.promos));
+        }
+        return parsed;
       }
     } catch (e) {
       console.warn('Could not load from localStorage, using seed data', e);
@@ -490,10 +767,12 @@ class StoreService {
   }
 
   save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-    } catch (e) {
-      console.error('Failed to save to localStorage', e);
+    if (!isLiveFirebaseConfigured()) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+      } catch (e) {
+        console.error('Failed to save to localStorage', e);
+      }
     }
     this.notify();
   }
@@ -509,16 +788,978 @@ class StoreService {
     }
   }
 
-  // Active Gym Tenant
-  getActiveGym() {
-    return this.data.gyms[this.data.activeGymId] || this.data.gyms['gym_ironforge'];
+  setCurrentUser(user) {
+    this.data.currentUser = user || { ...GUEST_USER };
+    if (isLiveFirebaseConfigured() && user && user.role !== 'super_admin' && user.gymId && user.gymId !== 'platform') {
+      this.data.activeGymId = user.gymId;
+    }
+    this.notify();
   }
 
-  switchGym(gymId) {
+  _makeId(prefix, gymId = '') {
+    const cleanGym = String(gymId || '').replace(/[^a-z0-9]/gi, '').slice(-6);
+    const rand = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID().slice(0, 6)
+      : Math.random().toString(36).slice(2, 8);
+    return `${prefix}_${cleanGym ? `${cleanGym}_` : ''}${Date.now().toString(36)}_${rand}`;
+  }
+
+  _sanitizeForFirestore(value) {
+    if (value === undefined) return null;
+    if (value === null || typeof value !== 'object') return value;
+    if (Array.isArray(value)) {
+      return value.filter((item) => item !== undefined).map((item) => this._sanitizeForFirestore(item));
+    }
+    const clean = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        clean[k] = this._sanitizeForFirestore(v);
+      }
+    }
+    return clean;
+  }
+
+  _formatFirestoreError(err, fallback = 'Database rejected the save request.') {
+    const code = err?.code || '';
+    if (code === 'permission-denied') {
+      const detail = err?.diagSummary ? ` Reason: ${err.diagSummary}.` : '';
+      return `Permission denied by Firestore security rules.${detail} Check DevTools Console ([Firestore Diagnostic]) if needed.`;
+    }
+    if (code === 'unavailable' || code === 'deadline-exceeded') {
+      return 'Network/Firestore temporarily unavailable. Please retry.';
+    }
+    if (code === 'invalid-argument') {
+      return 'Uploaded asset or field exceeded Firestore limits. Please use a smaller image or shorter text.';
+    }
+    return err?.message || fallback;
+  }
+
+  _normalizeGymAddress(addr = {}) {
+    return {
+      street: String(addr?.street || '').trim().slice(0, 200),
+      city: String(addr?.city || '').trim().slice(0, 80),
+      state: String(addr?.state || '').trim().slice(0, 80),
+      pincode: String(addr?.pincode || '').trim().slice(0, 20),
+      country: String(addr?.country || 'India').trim().slice(0, 80) || 'India'
+    };
+  }
+
+  _normalizeGymBranding(b = {}, gym = {}) {
+    const validHex = (val, def) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : def);
+    const out = {
+      isWhiteLabelActive: Boolean(b?.isWhiteLabelActive),
+      logoText: String(b?.logoText ?? gym?.gymName ?? 'FP').trim().slice(0, 40),
+      subText: String(b?.subText ?? 'Fitness Center').trim().slice(0, 60),
+      logoUrl: String(b?.logoUrl ?? '').trim(),
+      primaryColor: validHex(b?.primaryColor, '#10b981'),
+      secondaryColor: validHex(b?.secondaryColor, '#06b6d4'),
+      receiptHeader: String(b?.receiptHeader ?? gym?.gymName ?? 'Gym Tax Invoice').trim().slice(0, 150),
+      gstin: String(b?.gstin ?? '').trim().slice(0, 30),
+      memberIdPrefix: String(b?.memberIdPrefix ?? 'FP-').trim().slice(0, 20) || 'FP-',
+      receiptPrefix: String(b?.receiptPrefix ?? 'FP-REC-').trim().slice(0, 30) || 'FP-REC-',
+      customDomain: String(b?.customDomain ?? '').trim().slice(0, 120)
+    };
+    if (b?.upiId !== undefined) {
+      out.upiId = String(b.upiId || '').trim().slice(0, 100);
+    }
+    return out;
+  }
+
+  _normalizeGymSettings(s = {}) {
+    const alertDays = parseInt(s?.expiringAlertDays, 10);
+    const taxRate = Number(s?.taxRatePercent ?? 0);
+    const maxDiscPct = parseInt(s?.staffMaxDiscountPercent, 10);
+    return {
+      currency: String(s?.currency || 'INR').trim().slice(0, 10) || 'INR',
+      currencySymbol: String(s?.currencySymbol || '₹').trim().slice(0, 5) || '₹',
+      timezone: String(s?.timezone || 'Asia/Kolkata').trim().slice(0, 60) || 'Asia/Kolkata',
+      expiringAlertDays: Number.isFinite(alertDays) ? Math.max(0, Math.min(90, alertDays)) : 7,
+      allowMultipleDailyCheckIns: Boolean(s?.allowMultipleDailyCheckIns),
+      allowExpiredCheckInOverride: Boolean(s?.allowExpiredCheckInOverride),
+      upiId: String(s?.upiId ?? '').trim().slice(0, 100),
+      operatingHours: String(s?.operatingHours ?? 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM').trim().slice(0, 120),
+      taxRatePercent: Number.isFinite(taxRate) ? Math.max(0, Math.min(50, taxRate)) : 0,
+      staffMaxDiscountPercent: Number.isFinite(maxDiscPct) ? Math.max(0, Math.min(100, maxDiscPct)) : 15,
+      invoiceFooter: String(s?.invoiceFooter ?? 'Thank you for training with us!').trim().slice(0, 300)
+    };
+  }
+
+  _normalizeSubscriptionMap(sub, gymId = '') {
+    if (!sub || typeof sub !== 'object') return null;
+    const todayStr = new Date().toISOString().split('T')[0];
+    const startDate = this.parseDateYMD(sub.startDate) || todayStr;
+    const endDate = this.parseDateYMD(sub.endDate) || startDate;
+    const validStatus = ['active', 'expiring_soon', 'expired', 'frozen'].includes(sub.status)
+      ? sub.status
+      : 'active';
+    const fee = Math.max(0, Math.min(100000000, Math.round(Number(sub.fee || 0))));
+    const discount = Math.max(0, Math.min(100000000, Math.round(Number(sub.discount || 0))));
+    const daysRemaining = Math.max(0, Math.min(36500, Math.round(Number(sub.daysRemaining || 0))));
+    const promoCode = sub.promoCode ? this._normalizePromoCodeStr(sub.promoCode) : '';
+    const out = {
+      subscriptionId: String(sub.subscriptionId || this._makeId('sub', gymId)).slice(0, 64),
+      planId: sub.planId ? String(sub.planId).slice(0, 64) : null,
+      planName: String(sub.planName || 'Membership Plan').trim().slice(0, 100) || 'Membership Plan',
+      startDate,
+      endDate,
+      fee,
+      discount,
+      status: validStatus,
+      daysRemaining
+    };
+    if (promoCode) out.promoCode = promoCode;
+    if (sub.frozenAt !== undefined && sub.frozenAt !== null) out.frozenAt = String(sub.frozenAt).slice(0, 30);
+    if (sub.frozenUntil !== undefined && sub.frozenUntil !== null) out.frozenUntil = String(sub.frozenUntil).slice(0, 30);
+    if (sub.freezeDays !== undefined && sub.freezeDays !== null) {
+      out.freezeDays = Math.max(0, Math.min(365, Math.round(Number(sub.freezeDays || 0))));
+    }
+    if (sub.freezeReason !== undefined && sub.freezeReason !== null) {
+      out.freezeReason = String(sub.freezeReason).slice(0, 200);
+    }
+    return out;
+  }
+
+  _normalizePromoCodeStr(raw = '') {
+    return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+  }
+
+  _normalizeMemberForWrite(member, fallbackGymId = '') {
+    const gymId = String(member?.gymId || fallbackGymId || this.data.activeGymId || '').trim().slice(0, 64);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const rawPhone = String(member?.phone || '').trim().slice(0, 25);
+    let phoneE164 = String(member?.phoneE164 ?? normalizePhoneE164(rawPhone)).trim();
+    if (phoneE164 && (phoneE164.length < 8 || phoneE164.length > 20)) phoneE164 = '';
+    const emailRaw = String(member?.email || '').trim().slice(0, 120);
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    const validEmail = emailRaw && emailRegex.test(emailRaw) ? emailRaw : '';
+    const emailNormalized = validEmail ? validEmail.toLowerCase() : '';
+    const dob = member?.dateOfBirth ? (this.parseDateYMD(member.dateOfBirth) || '') : '';
+    const rawJoin = String(member?.joiningDate || '').trim();
+    const joiningDate = /^\d{4}-\d{2}-\d{2}$/.test(rawJoin)
+      ? rawJoin
+      : (this.parseDateYMD(rawJoin) || todayStr);
+    const gender = ['male', 'female', 'other'].includes(member?.gender) ? member.gender : 'male';
+    const status = ['active', 'inactive'].includes(member?.status) ? member.status : 'active';
+    const ec = member?.emergencyContact && typeof member.emergencyContact === 'object'
+      ? {
+          name: String(member.emergencyContact.name || '').trim().slice(0, 100),
+          phone: String(member.emergencyContact.phone || '').trim().slice(0, 25),
+          relation: String(member.emergencyContact.relation || 'Contact').trim().slice(0, 50) || 'Contact'
+        }
+      : { name: '', phone: '', relation: 'Contact' };
+    const history = Array.isArray(member?.subscriptionHistory)
+      ? member.subscriptionHistory.slice(0, 99).map((h) => this._normalizeSubscriptionMap(h, gymId)).filter(Boolean)
+      : [];
+
+    return {
+      memberId: String(member.memberId).trim().slice(0, 64),
+      gymId,
+      fullName: String(member.fullName || 'Member').trim().slice(0, 100) || 'Member',
+      phone: rawPhone || '0000000000',
+      phoneE164,
+      email: validEmail,
+      emailNormalized,
+      photoUrl: String(member?.photoUrl || '').trim(),
+      gender,
+      dateOfBirth: dob,
+      joiningDate,
+      status,
+      currentSubscription: this._normalizeSubscriptionMap(member?.currentSubscription, gymId),
+      subscriptionHistory: history,
+      totalOutstandingBalance: Math.max(0, Math.min(100000000, Math.round(Number(member?.totalOutstandingBalance || 0)))),
+      emergencyContact: ec,
+      notes: String(member?.notes || '').slice(0, 500),
+      trainerName: String(member?.trainerName || '').slice(0, 100),
+      goal: String(member?.goal || '').slice(0, 150),
+      workoutPlan: String(member?.workoutPlan || '').slice(0, 2000),
+      dietPlan: String(member?.dietPlan || '').slice(0, 2000)
+    };
+  }
+
+  _summarizeForDiag(val, depth = 0) {
+    if (val === null || val === undefined) return val;
+    if (typeof val === 'string') {
+      return val.length > 140 ? `${val.slice(0, 60)}... [len=${val.length}]` : val;
+    }
+    if (typeof val !== 'object') return val;
+    if (typeof val.toDate === 'function') {
+      try { return `Timestamp(${val.toDate().toISOString()})`; } catch (_) { return 'Timestamp(...)'; }
+    }
+    if (depth >= 3) return Array.isArray(val) ? `[Array(${val.length})]` : '[Object]';
+    if (Array.isArray(val)) {
+      return val.slice(0, 3).map((item) => this._summarizeForDiag(item, depth + 1));
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = this._summarizeForDiag(v, depth + 1);
+    }
+    return out;
+  }
+
+  async _logPermissionDiag(op, collectionName, docId, payload, err) {
+    if (err?.code !== 'permission-denied') return;
+    const reasons = [];
+    const cu = this.data.currentUser || {};
+    const fbUser = firebaseAuth?.currentUser || null;
+    const activeGym = this.getActiveGym();
+    const targetGymId = payload?.gymId || (collectionName === 'gyms' ? docId : '') || activeGym?.gymId || '';
+
+    const safeRead = async (col, id) => {
+      if (!db || !id) return { status: 'skipped' };
+      try {
+        const snap = await getDoc(doc(db, col, id));
+        return snap.exists() ? { status: 'exists', data: snap.data() } : { status: 'missing' };
+      } catch (readErr) {
+        return { status: `read-error:${readErr?.code || readErr?.message || 'unknown'}` };
+      }
+    };
+
+    const [userRes, gymRes, targetRes] = await Promise.all([
+      fbUser?.uid ? safeRead('users', fbUser.uid) : Promise.resolve({ status: 'no-auth-uid' }),
+      targetGymId ? safeRead('gyms', targetGymId) : Promise.resolve({ status: 'no-gym-id' }),
+      docId ? safeRead(collectionName, docId) : Promise.resolve({ status: 'no-doc-id' })
+    ]);
+
+    if (!fbUser) {
+      reasons.push('No signed-in Firebase Auth user (firebaseAuth.currentUser is null)');
+    }
+
+    const userDoc = userRes.data || null;
+    if (userRes.status !== 'exists') {
+      reasons.push(`users/${fbUser?.uid || '?'} ${userRes.status}`);
+    } else {
+      if (userDoc.status && userDoc.status !== 'active') {
+        reasons.push(`users/${fbUser.uid}.status="${userDoc.status}" (expected "active")`);
+      }
+      if (!['super_admin', 'gym_owner', 'receptionist', 'member'].includes(userDoc.role)) {
+        reasons.push(`users/${fbUser.uid}.role="${userDoc.role}" invalid`);
+      } else if (userDoc.role !== 'super_admin') {
+        if (!userDoc.gymId || userDoc.gymId === 'platform') {
+          reasons.push(`users/${fbUser.uid}.gymId="${userDoc.gymId}" missing/platform`);
+        } else if (targetGymId && userDoc.gymId !== targetGymId) {
+          reasons.push(`users/${fbUser.uid}.gymId="${userDoc.gymId}" != target gymId="${targetGymId}"`);
+        }
+        if (collectionName === 'gyms' && userDoc.role !== 'gym_owner') {
+          reasons.push(`gyms update requires gym_owner or super_admin, got role="${userDoc.role}"`);
+        }
+      }
+    }
+
+    const liveGym = gymRes.data || null;
+    if (gymRes.status !== 'exists') {
+      reasons.push(`gyms/${targetGymId || '?'} ${gymRes.status}`);
+    } else if (liveGym?.subscriptionTier?.status === 'suspended' && userDoc?.role !== 'super_admin') {
+      reasons.push(`gyms/${targetGymId}.subscriptionTier.status="suspended"`);
+    }
+
+    const existingDoc = targetRes.data || null;
+    const cleanPayload = this._sanitizeForFirestore(payload || {});
+    const effective = (op === 'updateDoc' && existingDoc)
+      ? { ...existingDoc, ...cleanPayload }
+      : cleanPayload;
+
+    const checkImageRef = (val, label) => {
+      if (val === undefined || val === null || val === '') return;
+      if (typeof val !== 'string') { reasons.push(`${label} not string`); return; }
+      const isHttp = /^https?:\/\/[^<>\"'\s]+$/.test(val);
+      if (isHttp) {
+        if (val.length < 8 || val.length > 1500) reasons.push(`${label} URL length ${val.length} out of [8..1500]`);
+        return;
+      }
+      const validMime = val.startsWith('data:image/png;base64,') || val.startsWith('data:image/jpeg;base64,') || val.startsWith('data:image/webp;base64,');
+      if (!validMime) {
+        reasons.push(`${label} invalid image ref prefix "${val.slice(0, 32)}"`);
+      } else if (val.length > 120000) {
+        reasons.push(`${label} base64 length ${val.length} > 120000`);
+      } else if (/[<>\"']/.test(val)) {
+        reasons.push(`${label} contains forbidden quote/angle chars`);
+      }
+    };
+
+    const isDateOnly = (s) => typeof s === 'string' && s.length === 10 && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const isValidEmail = (s) => typeof s === 'string' && s.length >= 5 && s.length <= 120 && /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(s);
+    const isPlainMap = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+    const checkOptStr = (obj, field, maxLen, minLen = 0, label = field) => {
+      if (!(field in obj) || (minLen === 0 && obj[field] === null)) return;
+      if (typeof obj[field] !== 'string' || obj[field].length < minLen || obj[field].length > maxLen) {
+        reasons.push(`${label} invalid (type=${typeof obj[field]}, len=${typeof obj[field] === 'string' ? obj[field].length : 'na'}, range=${minLen}..${maxLen})`);
+      }
+    };
+
+    if (collectionName === 'members') {
+      const req = ['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance'];
+      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
+      const missing = req.filter((k) => !(k in effective));
+      const extra = Object.keys(effective).filter((k) => !allowed.includes(k));
+      if (missing.length) reasons.push(`members missing keys: ${missing.join(',')}`);
+      if (extra.length) reasons.push(`members disallowed keys: ${extra.join(',')}`);
+      if (typeof effective.memberId !== 'string' || effective.memberId.length < 1 || effective.memberId.length > 64) {
+        reasons.push(`memberId="${effective.memberId}" invalid`);
+      }
+      if (typeof effective.gymId !== 'string' || effective.gymId.length < 1 || effective.gymId.length > 64 || effective.gymId === 'platform') {
+        reasons.push(`gymId="${effective.gymId}" invalid`);
+      }
+      if (docId !== `${effective.gymId}_${effective.memberId}`) {
+        reasons.push(`memberDocId "${docId}" != "${effective.gymId}_${effective.memberId}"`);
+      }
+      if (typeof effective.fullName !== 'string' || effective.fullName.length < 1 || effective.fullName.length > 100) {
+        reasons.push(`fullName invalid (len=${String(effective.fullName || '').length})`);
+      }
+      if (typeof effective.phone !== 'string' || effective.phone.length < 1 || effective.phone.length > 25) {
+        reasons.push(`phone="${effective.phone}" invalid`);
+      }
+      if (effective.phoneE164 !== undefined && effective.phoneE164 !== null) {
+        if (typeof effective.phoneE164 !== 'string' || (effective.phoneE164 !== '' && (effective.phoneE164.length < 8 || effective.phoneE164.length > 25))) {
+          reasons.push(`phoneE164="${effective.phoneE164}" (len=${String(effective.phoneE164).length}) invalid`);
+        }
+      }
+      if (effective.email !== undefined && effective.email !== null && effective.email !== '' && !isValidEmail(effective.email)) {
+        reasons.push(`email="${effective.email}" invalid`);
+      }
+      if (effective.emailNormalized !== undefined && effective.emailNormalized !== null && effective.emailNormalized !== '') {
+        if (typeof effective.emailNormalized !== 'string' || effective.emailNormalized !== effective.emailNormalized.toLowerCase() || !isValidEmail(effective.emailNormalized)) {
+          reasons.push(`emailNormalized="${effective.emailNormalized}" invalid`);
+        }
+      }
+      checkImageRef(effective.photoUrl, 'member.photoUrl');
+      if (effective.gender !== undefined && effective.gender !== null && effective.gender !== '' && !['male', 'female', 'other'].includes(effective.gender)) {
+        reasons.push(`gender="${effective.gender}" invalid`);
+      }
+      if (effective.dateOfBirth !== undefined && effective.dateOfBirth !== null && effective.dateOfBirth !== '' && !isDateOnly(effective.dateOfBirth)) {
+        reasons.push(`dateOfBirth="${effective.dateOfBirth}" invalid`);
+      }
+      if (!isDateOnly(effective.joiningDate)) reasons.push(`joiningDate="${effective.joiningDate}" invalid`);
+      if (!['active', 'inactive'].includes(effective.status)) reasons.push(`status="${effective.status}" invalid`);
+      if (existingDoc) {
+        if (effective.memberId !== existingDoc.memberId) reasons.push(`immutable memberId changed`);
+        if (effective.gymId !== existingDoc.gymId) reasons.push(`immutable gymId changed`);
+        if (isDateOnly(existingDoc.joiningDate) && effective.joiningDate !== existingDoc.joiningDate) {
+          reasons.push(`joiningDate changed "${existingDoc.joiningDate}" -> "${effective.joiningDate}"`);
+        }
+        if (userDoc?.role === 'member') {
+          const diffKeys = Object.keys(cleanPayload).filter((k) => JSON.stringify(cleanPayload[k]) !== JSON.stringify(existingDoc[k]));
+          if (diffKeys.some((k) => k !== 'photoUrl')) reasons.push(`member self-update touched ${diffKeys.join(',')}`);
+        }
+      }
+      if (!Number.isInteger(effective.totalOutstandingBalance) || effective.totalOutstandingBalance < 0 || effective.totalOutstandingBalance > 100000000) {
+        reasons.push(`totalOutstandingBalance=${effective.totalOutstandingBalance} invalid int`);
+      }
+      if (effective.emergencyContact !== undefined && effective.emergencyContact !== null) {
+        if (!isPlainMap(effective.emergencyContact)) {
+          reasons.push('emergencyContact not map');
+        } else {
+          const ecAllowed = ['name', 'phone', 'relation'];
+          const ecExtra = Object.keys(effective.emergencyContact).filter((k) => !ecAllowed.includes(k));
+          if (ecExtra.length) reasons.push(`emergencyContact extra keys: ${ecExtra.join(',')}`);
+          checkOptStr(effective.emergencyContact, 'name', 100, 0, 'emergencyContact.name');
+          checkOptStr(effective.emergencyContact, 'phone', 25, 0, 'emergencyContact.phone');
+          checkOptStr(effective.emergencyContact, 'relation', 50, 0, 'emergencyContact.relation');
+        }
+      }
+      checkOptStr(effective, 'notes', 500, 0, 'member.notes');
+      checkOptStr(effective, 'trainerName', 100, 0, 'member.trainerName');
+      checkOptStr(effective, 'goal', 150, 0, 'member.goal');
+      checkOptStr(effective, 'workoutPlan', 2000, 0, 'member.workoutPlan');
+      checkOptStr(effective, 'dietPlan', 2000, 0, 'member.dietPlan');
+
+      const checkSub = (sub, label) => {
+        if (sub === undefined || sub === null) return;
+        if (!isPlainMap(sub)) { reasons.push(`${label} not map`); return; }
+        const sReq = ['subscriptionId', 'planName', 'startDate', 'endDate', 'fee', 'status', 'daysRemaining'];
+        const sAllowed = ['subscriptionId', 'planId', 'planName', 'startDate', 'endDate', 'fee', 'discount', 'promoCode', 'status', 'daysRemaining', 'frozenAt', 'frozenUntil', 'freezeDays', 'freezeReason'];
+        const sMiss = sReq.filter((k) => !(k in sub));
+        const sExtra = Object.keys(sub).filter((k) => !sAllowed.includes(k));
+        if (sMiss.length) reasons.push(`${label} missing: ${sMiss.join(',')}`);
+        if (sExtra.length) reasons.push(`${label} extra: ${sExtra.join(',')}`);
+        if (typeof sub.subscriptionId !== 'string' || sub.subscriptionId.length < 1 || sub.subscriptionId.length > 64) {
+          reasons.push(`${label}.subscriptionId="${sub.subscriptionId}" invalid`);
+        }
+        checkOptStr(sub, 'planId', 64, 0, `${label}.planId`);
+        if (typeof sub.planName !== 'string' || sub.planName.length < 1 || sub.planName.length > 100) {
+          reasons.push(`${label}.planName="${sub.planName}" invalid`);
+        }
+        if (!isDateOnly(sub.startDate)) reasons.push(`${label}.startDate="${sub.startDate}"`);
+        if (!isDateOnly(sub.endDate)) reasons.push(`${label}.endDate="${sub.endDate}"`);
+        if (!Number.isInteger(sub.fee) || sub.fee < 0 || sub.fee > 100000000) reasons.push(`${label}.fee=${sub.fee} invalid int`);
+        if (sub.discount !== undefined && sub.discount !== null && (!Number.isInteger(sub.discount) || sub.discount < 0 || sub.discount > 100000000)) {
+          reasons.push(`${label}.discount=${sub.discount} invalid int`);
+        }
+        if (!Number.isInteger(sub.daysRemaining) || sub.daysRemaining < 0 || sub.daysRemaining > 36500) {
+          reasons.push(`${label}.daysRemaining=${sub.daysRemaining} invalid int`);
+        }
+        if (!['active', 'expiring_soon', 'expired', 'frozen'].includes(sub.status)) reasons.push(`${label}.status="${sub.status}"`);
+        checkOptStr(sub, 'frozenAt', 30, 0, `${label}.frozenAt`);
+        checkOptStr(sub, 'frozenUntil', 30, 0, `${label}.frozenUntil`);
+        if (sub.freezeDays !== undefined && sub.freezeDays !== null && (!Number.isInteger(sub.freezeDays) || sub.freezeDays < 0 || sub.freezeDays > 365)) {
+          reasons.push(`${label}.freezeDays=${sub.freezeDays} invalid`);
+        }
+        checkOptStr(sub, 'freezeReason', 200, 0, `${label}.freezeReason`);
+      };
+      if (effective.currentSubscription !== undefined && effective.currentSubscription !== null) {
+        checkSub(effective.currentSubscription, 'currentSubscription');
+      }
+      if (effective.subscriptionHistory !== undefined && effective.subscriptionHistory !== null) {
+        if (!Array.isArray(effective.subscriptionHistory) || effective.subscriptionHistory.length > 100) {
+          reasons.push(`subscriptionHistory invalid (len=${Array.isArray(effective.subscriptionHistory) ? effective.subscriptionHistory.length : typeof effective.subscriptionHistory})`);
+        } else if (effective.subscriptionHistory[0] !== undefined) {
+          checkSub(effective.subscriptionHistory[0], 'subscriptionHistory[0]');
+        }
+      }
+    } else if (collectionName === 'gyms') {
+      const gReq = ['gymId', 'gymName', 'ownerUid', 'subscriptionTier'];
+      const gAllowed = ['gymId', 'gymName', 'legalEntity', 'slug', 'ownerUid', 'phone', 'email', 'address', 'subscriptionTier', 'branding', 'settings'];
+      const missing = gReq.filter((k) => !(k in effective));
+      const extra = Object.keys(effective).filter((k) => !gAllowed.includes(k));
+      if (missing.length) reasons.push(`gyms missing keys: ${missing.join(',')}`);
+      if (extra.length) reasons.push(`gyms disallowed keys: ${extra.join(',')}`);
+      if (existingDoc && userDoc?.role !== 'super_admin') {
+        const stableJson = (v) => {
+          if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
+          return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
+        };
+        if (effective.gymId !== existingDoc.gymId) reasons.push('gyms.gymId changed');
+        if (effective.ownerUid !== existingDoc.ownerUid) reasons.push(`gyms.ownerUid changed "${existingDoc.ownerUid}" -> "${effective.ownerUid}"`);
+        if (stableJson(effective.subscriptionTier) !== stableJson(existingDoc.subscriptionTier)) {
+          reasons.push('gyms.subscriptionTier differs from Firestore resource.data');
+        }
+      }
+      if (effective.subscriptionTier) {
+        const stAllowed = ['tier', 'pricePaid', 'status', 'expiresAt', 'billingCycle', 'startedAt', 'trialEndsAt', 'featureOverrides', 'suspendedReason'];
+        const stExtra = Object.keys(effective.subscriptionTier).filter((k) => !stAllowed.includes(k));
+        if (stExtra.length) reasons.push(`gyms.subscriptionTier extra keys: ${stExtra.join(',')}`);
+      }
+      if (effective.branding) {
+        const bAllowed = ['isWhiteLabelActive', 'logoText', 'subText', 'logoUrl', 'primaryColor', 'secondaryColor', 'receiptHeader', 'gstin', 'memberIdPrefix', 'receiptPrefix', 'customDomain', 'upiId'];
+        const bExtra = Object.keys(effective.branding).filter((k) => !bAllowed.includes(k));
+        if (bExtra.length) reasons.push(`gyms.branding extra keys: ${bExtra.join(',')}`);
+      }
+      if (effective.settings) {
+        const gsAllowed = ['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'staffMaxDiscountPercent', 'invoiceFooter'];
+        const gsExtra = Object.keys(effective.settings).filter((k) => !gsAllowed.includes(k));
+        if (gsExtra.length) reasons.push(`gyms.settings extra keys: ${gsExtra.join(',')}`);
+      }
+      if (effective.email && !isValidEmail(effective.email)) reasons.push(`gyms.email="${effective.email}" invalid`);
+      checkImageRef(effective.branding?.logoUrl, 'branding.logoUrl');
+    }
+
+    const stableJsonTop = (v) => {
+      if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
+      return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJsonTop(v[k])}`).join(',')}}`;
+    };
+    const diffSummary = existingDoc
+      ? (() => {
+          const keys = Array.from(new Set([...Object.keys(existingDoc), ...Object.keys(effective)]));
+          const changed = keys.filter((k) => stableJsonTop(existingDoc[k]) !== stableJsonTop(effective[k]));
+          const before = {};
+          const after = {};
+          for (const k of changed) {
+            before[k] = this._summarizeForDiag(existingDoc[k]);
+            after[k] = this._summarizeForDiag(effective[k]);
+          }
+          return { changedKeys: changed, before, after };
+        })()
+      : null;
+
+    const diag = {
+      op,
+      path: `${collectionName}/${docId}`,
+      reasons,
+      userCheck: userDoc ? { uid: userDoc.uid, role: userDoc.role, gymId: userDoc.gymId, status: userDoc.status } : userRes.status,
+      gymCheck: liveGym ? { gymId: liveGym.gymId, ownerUid: liveGym.ownerUid, topKeys: Object.keys(liveGym), subscriptionTier: liveGym.subscriptionTier } : gymRes.status,
+      diffWithExisting: diffSummary,
+      existingMeta: existingDoc ? { exists: true, topKeys: Object.keys(existingDoc), gymId: existingDoc.gymId, memberId: existingDoc.memberId, joiningDate: existingDoc.joiningDate, photoUrl: this._summarizeForDiag(existingDoc.photoUrl) } : targetRes.status,
+      effectivePayload: this._summarizeForDiag(effective),
+      sessionUser: { uid: cu.uid, role: cu.role, gymId: cu.gymId, status: cu.status },
+      authUid: fbUser?.uid || null
+    };
+
+    err.diagReport = diag;
+    err.diagSummary = reasons.length > 0
+      ? reasons.slice(0, 2).join('; ')
+      : `${op} on ${collectionName}/${docId} (userDoc=${userRes.status}, gymDoc=${gymRes.status}, targetDoc=${targetRes.status}, changed=${diffSummary?.changedKeys?.join(',') || 'new'})`;
+
+    console.warn(`[Firestore Diagnostic] ${op} denied on ${collectionName}/${docId}\n${JSON.stringify(diag, null, 2)}`);
+  }
+
+  async _fsSet(collectionName, docId, payload, merge = true, throwOnError = false) {
+    if (!isLiveFirebaseConfigured() || !db || !firebaseAuth?.currentUser) return;
+    try {
+      const clean = this._sanitizeForFirestore(payload);
+      await setDoc(doc(db, collectionName, docId), clean, merge ? { merge: true } : undefined);
+    } catch (err) {
+      console.error(`Firestore sync error (${collectionName}/${docId}):`, err);
+      await this._logPermissionDiag('setDoc', collectionName, docId, payload, err);
+      if (throwOnError) throw err;
+    }
+  }
+
+  async _fsUpdate(collectionName, docId, fields, throwOnError = true) {
+    if (!isLiveFirebaseConfigured() || !db || !firebaseAuth?.currentUser) return;
+    try {
+      const clean = this._sanitizeForFirestore(fields);
+      await updateDoc(doc(db, collectionName, docId), clean);
+    } catch (err) {
+      console.error(`Firestore update error (${collectionName}/${docId}):`, err);
+      await this._logPermissionDiag('updateDoc', collectionName, docId, fields, err);
+      if (throwOnError) throw err;
+    }
+  }
+
+  async _fsDelete(collectionName, docId, throwOnError = false) {
+    if (!isLiveFirebaseConfigured() || !db || !firebaseAuth?.currentUser) return;
+    try {
+      await deleteDoc(doc(db, collectionName, docId));
+    } catch (err) {
+      console.error(`Firestore delete error (${collectionName}/${docId}):`, err);
+      await this._logPermissionDiag('deleteDoc', collectionName, docId, null, err);
+      if (throwOnError) throw err;
+    }
+  }
+
+  cleanupFirestoreSync() {
+    this._unsubscribers.forEach((unsub) => { try { unsub(); } catch (_) {} });
+    this._gymScopedUnsubs.forEach((unsub) => { try { unsub(); } catch (_) {} });
+    this._unsubscribers = [];
+    this._gymScopedUnsubs = [];
+    this.staffDirectory = [];
+    this.pendingInvites = [];
+    this.platformAdmins = [];
+    this.platformInvites = [];
+    this.liveHydrated = false;
+  }
+
+  resetLiveState() {
+    this.cleanupFirestoreSync();
+    this.data = this._createEmptyState();
+    this.notify();
+  }
+
+  _replaceCollectionItems(key, gymId, items, sortFn = null) {
+    const others = (this.data[key] || []).filter((item) => item.gymId !== gymId);
+    const merged = [...items, ...others];
+    if (sortFn) merged.sort(sortFn);
+    this.data[key] = merged;
+  }
+
+  _subscribeGymScopedCollections(gymId, user) {
+    this._gymScopedUnsubs.forEach((unsub) => { try { unsub(); } catch (_) {} });
+    this._gymScopedUnsubs = [];
+
+    if (!isLiveFirebaseConfigured() || !db || !gymId || gymId === 'platform') {
+      this.staffDirectory = [];
+      this.pendingInvites = [];
+      return Promise.resolve();
+    }
+
+    const role = user?.role || 'member';
+    const initialSyncPromises = [];
+
+    const trackInitial = (subscribeFn) => {
+      initialSyncPromises.push(new Promise((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        };
+        subscribeFn(done);
+        // Safety fallback so offline/restricted listeners never stall app boot
+        setTimeout(done, 4000);
+      }));
+    };
+
+    if (role === 'member') {
+      // Plans for member's gym (for renewal modal)
+      const qPlans = query(collection(db, 'plans'), where('gymId', '==', gymId));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(qPlans, (snap) => {
+          this._replaceCollectionItems('plans', gymId, snap.docs.map((d) => d.data()));
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn('Plans listener error:', e.code);
+          done();
+        }));
+      });
+
+      // Announcements for member's gym
+      const qAnn = query(collection(db, 'announcements'), where('gymId', '==', gymId));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(qAnn, (snap) => {
+          const list = snap.docs.map((d) => d.data());
+          list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          this._replaceCollectionItems('announcements', gymId, list);
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn('Announcements listener error:', e.code);
+          done();
+        }));
+      });
+
+      if (user.memberId) {
+        const memberDocId = `${gymId}_${user.memberId}`;
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(doc(db, 'members', memberDocId), (snap) => {
+            const list = snap.exists() ? [snap.data()] : [];
+            this._replaceCollectionItems('members', gymId, list);
+            this.recalculateAllMemberStatuses();
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('Member listener error:', e.code);
+            done();
+          }));
+        });
+
+        const qAtt = query(collection(db, 'attendance'), where('gymId', '==', gymId), where('memberId', '==', user.memberId));
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(qAtt, (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            list.sort((a, b) => String(b.dateString || '').localeCompare(String(a.dateString || '')));
+            this._replaceCollectionItems('attendance', gymId, list);
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('Attendance listener error:', e.code);
+            done();
+          }));
+        });
+
+        const qPay = query(collection(db, 'payments'), where('gymId', '==', gymId), where('memberId', '==', user.memberId));
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(qPay, (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            this._replaceCollectionItems('payments', gymId, list);
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('Payments listener error:', e.code);
+            done();
+          }));
+        });
+
+        const qMsg = query(collection(db, 'messages'), where('gymId', '==', gymId), where('memberId', '==', user.memberId));
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(qMsg, (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            list.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+            this._replaceCollectionItems('messages', gymId, list);
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('Messages listener error:', e.code);
+            done();
+          }));
+        });
+
+        const qAssess = query(collection(db, 'assessments'), where('gymId', '==', gymId), where('memberId', '==', user.memberId));
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(qAssess, (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+            this._replaceCollectionItems('assessments', gymId, list);
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('Assessments listener error:', e.code);
+            done();
+          }));
+        });
+      }
+
+      const qPromos = query(collection(db, 'promos'), where('gymId', '==', gymId), where('showOnPortal', '==', true));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(qPromos, (snap) => {
+          this._replaceCollectionItems('promos', gymId, snap.docs.map((d) => d.data()));
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn('Promos listener error:', e.code);
+          done();
+        }));
+      });
+
+      return Promise.all(initialSyncPromises);
+    }
+
+    // Staff / Gym Owner / Super Admin scoped listeners
+    const scopedCols = [
+      { key: 'plans', col: 'plans' },
+      { key: 'members', col: 'members' },
+      { key: 'attendance', col: 'attendance' },
+      { key: 'payments', col: 'payments' },
+      { key: 'announcements', col: 'announcements' },
+      { key: 'messages', col: 'messages' },
+      { key: 'leads', col: 'leads' },
+      { key: 'assessments', col: 'assessments' },
+      { key: 'promos', col: 'promos' }
+    ];
+
+    if (role === 'gym_owner' || role === 'super_admin') {
+      scopedCols.push({ key: 'expenses', col: 'expenses' });
+      scopedCols.push({ key: 'auditLogs', col: 'auditLogs' });
+    }
+
+    scopedCols.forEach(({ key, col }) => {
+      const q = query(collection(db, col), where('gymId', '==', gymId));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(q, (snap) => {
+          const items = snap.docs.map((d) => d.data());
+          this._replaceCollectionItems(key, gymId, items);
+          if (key === 'members') this.recalculateAllMemberStatuses();
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn(`${col} listener error:`, e.code);
+          done();
+        }));
+      });
+    });
+
+    if (role === 'gym_owner' || role === 'super_admin') {
+      const qUsers = query(collection(db, 'users'), where('gymId', '==', gymId));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(qUsers, (snap) => {
+          this.staffDirectory = snap.docs.map((d) => d.data()).filter((u) => u.role !== 'member');
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn('Users listener error:', e.code);
+          done();
+        }));
+      });
+
+      const qInvites = query(collection(db, 'invites'), where('gymId', '==', gymId));
+      trackInitial((done) => {
+        this._gymScopedUnsubs.push(onSnapshot(qInvites, (snap) => {
+          this.pendingInvites = snap.docs.map((d) => d.data()).filter((i) => !i.used);
+          this.notify();
+          done();
+        }, (e) => {
+          console.warn('Invites listener error:', e.code);
+          done();
+        }));
+      });
+    }
+
+    return Promise.all(initialSyncPromises);
+  }
+
+  async hydrateFromFirestore(user) {
+    if (!isLiveFirebaseConfigured() || !db || !user) return;
+    this.cleanupFirestoreSync();
+    this.data = this._createEmptyState();
+    this.data.currentUser = user;
+
+    if (user.role === 'super_admin') {
+      try {
+        const gymsSnap = await getDocs(collection(db, 'gyms'));
+        const gymsMap = {};
+        gymsSnap.forEach((d) => { gymsMap[d.id] = d.data(); });
+        this.data.gyms = gymsMap;
+        const firstGymId = Object.keys(gymsMap)[0] || '';
+        this.data.activeGymId = firstGymId;
+      } catch (e) {
+        console.warn('Initial super_admin gyms fetch failed:', e.code || e.message);
+      }
+
+      const unsubGyms = onSnapshot(collection(db, 'gyms'), (snap) => {
+        const gymsMap = {};
+        snap.forEach((d) => { gymsMap[d.id] = d.data(); });
+        this.data.gyms = gymsMap;
+        if (!this.data.activeGymId || !gymsMap[this.data.activeGymId]) {
+          const nextId = Object.keys(gymsMap)[0] || '';
+          if (nextId !== this.data.activeGymId) {
+            this.data.activeGymId = nextId;
+            this._subscribeGymScopedCollections(nextId, this.data.currentUser);
+          }
+        }
+        this.notify();
+      }, (e) => console.warn('Gyms listener error:', e.code));
+      this._unsubscribers.push(unsubGyms);
+
+      const unsubAdmins = onSnapshot(query(collection(db, 'users'), where('role', '==', 'super_admin')), (snap) => {
+        this.platformAdmins = snap.docs.map((d) => d.data());
+        this.notify();
+      }, (e) => console.warn('Platform admins listener error:', e.code));
+      this._unsubscribers.push(unsubAdmins);
+
+      const unsubPlatformInvites = onSnapshot(query(collection(db, 'invites'), where('gymId', '==', 'platform')), (snap) => {
+        this.platformInvites = snap.docs.map((d) => d.data()).filter((i) => !i.used);
+        this.notify();
+      }, (e) => console.warn('Platform invites listener error:', e.code));
+      this._unsubscribers.push(unsubPlatformInvites);
+
+      if (this.data.activeGymId) {
+        await this._subscribeGymScopedCollections(this.data.activeGymId, user);
+      }
+      this.liveHydrated = true;
+      this.notify();
+      return;
+    }
+
+    // Tenant-locked users (gym_owner, receptionist, member)
+    const gymId = user.gymId;
+    if (!gymId || gymId === 'platform') {
+      this.liveHydrated = true;
+      this.notify();
+      return;
+    }
+
+    this.data.activeGymId = gymId;
+    try {
+      const gymSnap = await getDoc(doc(db, 'gyms', gymId));
+      if (gymSnap.exists()) {
+        this.data.gyms[gymId] = gymSnap.data();
+      }
+    } catch (e) {
+      console.warn('Initial gym fetch failed:', e.code || e.message);
+    }
+
+    const unsubGym = onSnapshot(doc(db, 'gyms', gymId), (snap) => {
+      if (snap.exists()) {
+        this.data.gyms[gymId] = snap.data();
+        this.notify();
+      }
+    }, (e) => console.warn('Gym doc listener error:', e.code));
+    this._unsubscribers.push(unsubGym);
+
+    await this._subscribeGymScopedCollections(gymId, user);
+    this.liveHydrated = true;
+    this.notify();
+  }
+
+  async seedSampleGymsToFirestore() {
+    if (!isLiveFirebaseConfigured() || !db || !firebaseAuth?.currentUser) return 0;
+    const seed = JSON.parse(JSON.stringify(defaultSeedData));
+    let count = 0;
+    for (const gym of Object.values(seed.gyms)) {
+      await this._fsSet('gyms', gym.gymId, gym, true, true);
+      count++;
+    }
+    for (const plan of seed.plans) {
+      await this._fsSet('plans', plan.planId, plan, true, true);
+    }
+    for (const m of seed.members) {
+      const enriched = {
+        ...m,
+        phoneE164: normalizePhoneE164(m.phone),
+        emailNormalized: normalizeEmail(m.email)
+      };
+      await this._fsSet('members', `${m.gymId}_${m.memberId}`, enriched, true, true);
+    }
+    for (const att of seed.attendance) {
+      await this._fsSet('attendance', att.attendanceId, att, true, true);
+    }
+    for (const pay of seed.payments) {
+      await this._fsSet('payments', pay.paymentId, pay, true, true);
+    }
+    for (const exp of seed.expenses) {
+      await this._fsSet('expenses', exp.expenseId, exp, true, true);
+    }
+    for (const ann of seed.announcements || []) {
+      await this._fsSet('announcements', ann.annId, ann, true, true);
+    }
+    for (const msg of seed.messages || []) {
+      await this._fsSet('messages', msg.msgId, msg, true, true);
+    }
+    for (const lead of seed.leads || []) {
+      await this._fsSet('leads', lead.leadId, lead, true, true);
+    }
+    for (const asm of seed.assessments || []) {
+      await this._fsSet('assessments', asm.assessmentId, asm, true, true);
+    }
+    for (const log of seed.auditLogs) {
+      const existing = await getDoc(doc(db, 'auditLogs', log.logId));
+      if (!existing.exists()) {
+        await this._fsSet('auditLogs', log.logId, log, false, true);
+      }
+    }
+    return count;
+  }
+
+  getGymStaff() {
+    return this.staffDirectory || [];
+  }
+
+  getGymInvites() {
+    return this.pendingInvites || [];
+  }
+
+  getPlatformAdmins() {
+    return this.platformAdmins || [];
+  }
+
+  getPlatformInvites() {
+    return this.platformInvites || [];
+  }
+
+  async seedStarterNoticesForActiveGym() {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) return 0;
+    const starter = [
+      {
+        title: `Welcome to ${gym.gymName}`,
+        message: 'Check in smoothly using your digital QR pass in the Member Portal and check announcements here for holiday schedules or special events.',
+        category: 'General',
+        priority: 'important',
+        audience: 'all',
+        pinned: true
+      },
+      {
+        title: 'Facility Timings & Locker Reminder',
+        message: `${gym.settings?.operatingHours || 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM'}. Carry a clean pair of training shoes and towel on the floor.`,
+        category: 'Schedule',
+        priority: 'info',
+        audience: 'all',
+        pinned: false
+      }
+    ];
+    for (const s of starter) {
+      await this.addAnnouncement(s);
+    }
+    return starter.length;
+  }
+
+  // Active Gym Tenant (strict tenant boundary in Live Mode)
+  getActiveGym() {
+    if (isLiveFirebaseConfigured()) {
+      const target = this.data.gyms[this.data.activeGymId];
+      if (target) return target;
+      if (this.data.currentUser?.role === 'super_admin') {
+        return Object.values(this.data.gyms)[0] || EMPTY_GYM_FALLBACK;
+      }
+      return EMPTY_GYM_FALLBACK;
+    }
+    return (
+      this.data.gyms[this.data.activeGymId] ||
+      this.data.gyms['gym_ironforge'] ||
+      Object.values(this.data.gyms)[0] ||
+      EMPTY_GYM_FALLBACK
+    );
+  }
+
+  async switchGym(gymId) {
     if (this.data.gyms[gymId]) {
       this.data.activeGymId = gymId;
+      if (isLiveFirebaseConfigured() && this.data.currentUser?.role === 'super_admin') {
+        await this._subscribeGymScopedCollections(gymId, this.data.currentUser);
+      }
       this.save();
     }
+  }
+
+  calculateEndDateByUnit(startDateStr, durationValue = 1, durationUnit = 'months') {
+    const val = parseInt(durationValue, 10) || 1;
+    if (durationUnit === 'days') {
+      return this.calculateEndDate(startDateStr, 0, val);
+    }
+    if (durationUnit === 'years') {
+      return this.calculateEndDate(startDateStr, val * 12, 0);
+    }
+    return this.calculateEndDate(startDateStr, val, 0);
   }
 
   // Calendar Arithmetic: Calculates accurate end date handling leap years and month ends (Jan 31 -> Feb 28)
@@ -542,10 +1783,25 @@ class StoreService {
   recalculateAllMemberStatuses() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
     for (const member of this.data.members) {
       const sub = member.currentSubscription;
       if (sub && sub.endDate) {
+        if (sub.status === 'frozen') {
+          if (sub.frozenUntil && sub.frozenUntil > todayStr) {
+            const endFrozen = new Date(sub.endDate);
+            endFrozen.setHours(0, 0, 0, 0);
+            sub.daysRemaining = Math.max(0, Math.ceil((endFrozen - today) / (1000 * 60 * 60 * 24)));
+            continue;
+          }
+          // Auto-resume when freeze window completes
+          sub.frozenAt = '';
+          sub.frozenUntil = '';
+          sub.freezeDays = 0;
+          sub.freezeReason = '';
+        }
+
         const end = new Date(sub.endDate);
         end.setHours(0, 0, 0, 0);
         const diffDays = Math.ceil((end - today) / (1000 * 60 * 60 * 24));
@@ -553,7 +1809,7 @@ class StoreService {
 
         if (diffDays < 0) {
           sub.status = 'expired';
-        } else if (diffDays <= (this.getActiveGym().settings.expiringAlertDays || 7)) {
+        } else if (diffDays <= (this.getActiveGym()?.settings?.expiringAlertDays || 7)) {
           sub.status = 'expiring_soon';
         } else {
           sub.status = 'active';
@@ -568,44 +1824,331 @@ class StoreService {
     return this.data.plans.filter(p => p.gymId === gymId);
   }
 
-  addPlan(plan) {
+  async addPlan(plan) {
     const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const pricePaise = Math.max(0, Math.min(100000000, Math.round(Number(plan.price || 0))));
+    const rawCompare = Math.max(0, Math.min(100000000, Math.round(Number(plan.compareAtPrice || 0))));
+    const compareAtPrice = rawCompare > pricePaise ? rawCompare : 0;
+    const offerBadge = String(plan.offerBadge || '').trim().slice(0, 40);
     const newPlan = {
-      planId: 'plan_' + Date.now(),
+      planId: this._makeId('plan', gym.gymId),
       gymId: gym.gymId,
-      name: plan.name,
-      durationValue: parseInt(plan.durationValue, 10),
-      durationUnit: plan.durationUnit || 'months',
-      price: parseInt(plan.price, 10), // in minor units
-      description: plan.description || '',
+      name: String(plan.name || '').trim().slice(0, 100),
+      durationValue: Math.max(1, Math.min(3650, parseInt(plan.durationValue, 10) || 1)),
+      durationUnit: ['days', 'months', 'years'].includes(plan.durationUnit) ? plan.durationUnit : 'months',
+      price: pricePaise,
+      compareAtPrice,
+      offerBadge,
+      description: String(plan.description || '').trim().slice(0, 300),
       active: true
     };
     this.data.plans.push(newPlan);
-    this.logAudit('PLAN_CREATED', `Added plan: ${newPlan.name} (₹${newPlan.price/100})`);
+    try {
+      await this._fsSet('plans', newPlan.planId, newPlan, false, true);
+    } catch (err) {
+      this.data.plans = this.data.plans.filter(pl => pl.planId !== newPlan.planId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to create plan.'));
+    }
+    this.logAudit('PLAN_CREATED', `Added plan: ${newPlan.name} (₹${newPlan.price / 100})`);
     this.save();
     return newPlan;
   }
 
-  updatePlan(planId, updates) {
+  async updatePlan(planId, updates) {
     const p = this.data.plans.find(pl => pl.planId === planId && pl.gymId === this.data.activeGymId);
-    if (p) {
-      Object.assign(p, updates);
-      this.logAudit('PLAN_UPDATED', `Updated plan: ${p.name}`);
+    if (!p) return null;
+    const prevSnapshot = JSON.parse(JSON.stringify(p));
+    Object.assign(p, updates);
+    p.name = String(p.name || '').trim().slice(0, 100);
+    p.durationValue = Math.max(1, Math.min(3650, parseInt(p.durationValue, 10) || 1));
+    p.durationUnit = ['days', 'months', 'years'].includes(p.durationUnit) ? p.durationUnit : 'months';
+    p.price = Math.max(0, Math.min(100000000, Math.round(Number(p.price || 0))));
+    const rawCompare = Math.max(0, Math.min(100000000, Math.round(Number(p.compareAtPrice || 0))));
+    p.compareAtPrice = rawCompare > p.price ? rawCompare : 0;
+    p.offerBadge = String(p.offerBadge || '').trim().slice(0, 40);
+    p.description = String(p.description || '').trim().slice(0, 300);
+    p.active = Boolean(p.active);
+    const cleanPlan = {
+      planId: p.planId,
+      gymId: p.gymId,
+      name: p.name,
+      durationValue: p.durationValue,
+      durationUnit: p.durationUnit,
+      price: p.price,
+      compareAtPrice: p.compareAtPrice,
+      offerBadge: p.offerBadge,
+      description: p.description,
+      active: p.active
+    };
+    try {
+      await this._fsSet('plans', p.planId, cleanPlan, false, true);
+    } catch (err) {
+      Object.assign(p, prevSnapshot);
       this.save();
-      return p;
+      throw new Error(this._formatFirestoreError(err, 'Failed to update plan.'));
     }
-    return null;
+    this.logAudit('PLAN_UPDATED', `Updated plan: ${p.name}`);
+    this.save();
+    return p;
   }
 
-  archivePlan(planId) {
+  async archivePlan(planId) {
     const p = this.data.plans.find(pl => pl.planId === planId && pl.gymId === this.data.activeGymId);
-    if (p) {
-      p.active = false;
-      this.logAudit('PLAN_ARCHIVED', `Archived plan: ${p.name}`);
+    if (!p) return false;
+    const prevActive = p.active;
+    p.active = false;
+    try {
+      await this._fsUpdate('plans', p.planId, { active: false }, true);
+    } catch (err) {
+      p.active = prevActive;
       this.save();
-      return true;
+      throw new Error(this._formatFirestoreError(err, 'Failed to archive plan.'));
     }
-    return false;
+    this.logAudit('PLAN_ARCHIVED', `Archived plan: ${p.name}`);
+    this.save();
+    return true;
+  }
+
+  // Promo Codes & Discount Governance
+  getMaxManualDiscountPercent() {
+    const role = this.data.currentUser?.role || 'guest';
+    if (role === 'gym_owner' || role === 'super_admin') return 100;
+    const gym = this.getActiveGym();
+    const val = parseInt(gym?.settings?.staffMaxDiscountPercent, 10);
+    return Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 15;
+  }
+
+  _assertManualDiscountAllowed(manualDiscountPaise, basePricePaise) {
+    const disc = Math.max(0, Math.round(Number(manualDiscountPaise || 0)));
+    if (disc <= 0) return 0;
+    const maxPct = this.getMaxManualDiscountPercent();
+    if (maxPct >= 100) return Math.min(Math.max(0, basePricePaise), disc);
+    const maxAllowedPaise = Math.floor((Math.max(0, basePricePaise) * maxPct) / 100);
+    if (disc > maxAllowedPaise) {
+      throw new Error(`Your role is capped at ${maxPct}% manual discount (₹${Math.round(maxAllowedPaise / 100).toLocaleString('en-IN')}). Use an owner-approved Promo Code or ask the Gym Owner.`);
+    }
+    return disc;
+  }
+
+  getPromos({ includeInactive = true, portalOnly = false } = {}) {
+    const gymId = this.data.activeGymId;
+    const todayStr = new Date().toISOString().split('T')[0];
+    let list = (this.data.promos || []).filter(p => p.gymId === gymId);
+    if (!includeInactive) {
+      list = list.filter(p =>
+        p.active !== false &&
+        (!p.validFrom || p.validFrom <= todayStr) &&
+        (!p.validUntil || p.validUntil >= todayStr) &&
+        (!p.maxUses || (p.usedCount || 0) < p.maxUses)
+      );
+    }
+    if (portalOnly) {
+      list = list.filter(p => p.showOnPortal === true);
+    }
+    return [...list].sort((a, b) => (b.active ? 1 : 0) - (a.active ? 1 : 0) || (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  _normalizePromoForWrite(input, fallbackGymId, existing = null) {
+    const code = this._normalizePromoCodeStr(input.code ?? existing?.code);
+    if (!/^[A-Z0-9_-]{2,24}$/.test(code)) {
+      throw new Error('Promo code must be 2–24 characters using A–Z, 0–9, - or _.');
+    }
+    const discountType = input.discountType === 'flat' ? 'flat' : 'percent';
+    const rawVal = Math.round(Number(input.discountValue ?? existing?.discountValue ?? 0));
+    const discountValue = discountType === 'percent'
+      ? Math.max(1, Math.min(100, rawVal))
+      : Math.max(1, Math.min(100000000, rawVal));
+    const maxDiscount = discountType === 'percent'
+      ? Math.max(0, Math.min(100000000, Math.round(Number(input.maxDiscount ?? existing?.maxDiscount ?? 0))))
+      : 0;
+    const minOrderAmount = Math.max(0, Math.min(100000000, Math.round(Number(input.minOrderAmount ?? existing?.minOrderAmount ?? 0))));
+    const validFrom = this.parseDateYMD(input.validFrom ?? existing?.validFrom ?? '') || '';
+    const validUntil = this.parseDateYMD(input.validUntil ?? existing?.validUntil ?? '') || '';
+    if (validFrom && validUntil && validUntil < validFrom) {
+      throw new Error('Promo expiry date cannot be earlier than start date.');
+    }
+    const maxUses = Math.max(0, Math.min(1000000, parseInt(input.maxUses ?? existing?.maxUses ?? 0, 10) || 0));
+    const usedCount = Math.max(0, Math.min(1000000, parseInt(input.usedCount ?? existing?.usedCount ?? 0, 10) || 0));
+    return {
+      promoId: existing?.promoId || input.promoId,
+      gymId: existing?.gymId || fallbackGymId,
+      code,
+      title: String(input.title ?? existing?.title ?? '').trim().slice(0, 80),
+      discountType,
+      discountValue,
+      maxDiscount,
+      minOrderAmount,
+      planId: String(input.planId ?? existing?.planId ?? '').trim().slice(0, 64),
+      validFrom,
+      validUntil,
+      maxUses,
+      usedCount: maxUses > 0 ? Math.min(usedCount, maxUses) : usedCount,
+      showOnPortal: Boolean(input.showOnPortal ?? existing?.showOnPortal ?? true),
+      active: Boolean(input.active ?? existing?.active ?? true),
+      createdBy: String(existing?.createdBy || this.data.currentUser?.fullName || 'Owner').trim().slice(0, 100) || 'Owner',
+      createdAtMs: Number.isFinite(existing?.createdAtMs) ? existing.createdAtMs : Date.now()
+    };
+  }
+
+  async addPromo(promoInput) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const codeCheck = this._normalizePromoCodeStr(promoInput.code);
+    if ((this.data.promos || []).some(p => p.gymId === gym.gymId && this._normalizePromoCodeStr(p.code) === codeCheck)) {
+      throw new Error(`Promo code "${codeCheck}" already exists in this gym.`);
+    }
+    const newPromo = this._normalizePromoForWrite({
+      ...promoInput,
+      promoId: this._makeId('promo', gym.gymId),
+      usedCount: 0,
+      active: true
+    }, gym.gymId);
+
+    if (!this.data.promos) this.data.promos = [];
+    this.data.promos.unshift(newPromo);
+    try {
+      await this._fsSet('promos', newPromo.promoId, newPromo, false, true);
+    } catch (err) {
+      this.data.promos = this.data.promos.filter(p => p.promoId !== newPromo.promoId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to create promo code.'));
+    }
+    this.logAudit('PROMO_CREATED', `Created promo ${newPromo.code} (${newPromo.discountType === 'percent' ? `${newPromo.discountValue}%` : `₹${newPromo.discountValue / 100}`})`);
+    this.save();
+    return newPromo;
+  }
+
+  async updatePromo(promoId, updates) {
+    const p = (this.data.promos || []).find(pr => pr.promoId === promoId && pr.gymId === this.data.activeGymId);
+    if (!p) return null;
+    const nextCode = this._normalizePromoCodeStr(updates.code ?? p.code);
+    if ((this.data.promos || []).some(pr => pr.gymId === p.gymId && pr.promoId !== promoId && this._normalizePromoCodeStr(pr.code) === nextCode)) {
+      throw new Error(`Another promo already uses code "${nextCode}".`);
+    }
+    const prevSnapshot = JSON.parse(JSON.stringify(p));
+    const cleanPromo = this._normalizePromoForWrite(updates, p.gymId, p);
+    Object.assign(p, cleanPromo);
+    try {
+      await this._fsSet('promos', p.promoId, cleanPromo, false, true);
+    } catch (err) {
+      Object.assign(p, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to update promo code.'));
+    }
+    this.logAudit('PROMO_UPDATED', `Updated promo ${p.code}`);
+    this.save();
+    return p;
+  }
+
+  async togglePromoActive(promoId) {
+    const p = (this.data.promos || []).find(pr => pr.promoId === promoId && pr.gymId === this.data.activeGymId);
+    if (!p) return null;
+    return this.updatePromo(promoId, { active: !p.active });
+  }
+
+  async deletePromo(promoId) {
+    const idx = (this.data.promos || []).findIndex(pr => pr.promoId === promoId && pr.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.promos[idx];
+    this.data.promos.splice(idx, 1);
+    try {
+      await this._fsDelete('promos', promoId, true);
+    } catch (err) {
+      this.data.promos.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete promo code.'));
+    }
+    this.logAudit('PROMO_DELETED', `Deleted promo ${removed.code}`);
+    this.save();
+    return true;
+  }
+
+  evaluatePromoCode({ code, planId = '', amountPaise = 0 }) {
+    const normalized = this._normalizePromoCodeStr(code);
+    if (!normalized) return { valid: false, reason: 'Enter a promo code.', discountPaise: 0 };
+    const gymId = this.data.activeGymId;
+    const promo = (this.data.promos || []).find(p => p.gymId === gymId && this._normalizePromoCodeStr(p.code) === normalized);
+    if (!promo) return { valid: false, reason: `Promo code "${normalized}" not found.`, discountPaise: 0 };
+    if (!promo.active) return { valid: false, reason: `Promo "${normalized}" is currently paused.`, discountPaise: 0 };
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (promo.validFrom && todayStr < promo.validFrom) {
+      return { valid: false, reason: `Promo "${normalized}" starts on ${promo.validFrom}.`, discountPaise: 0 };
+    }
+    if (promo.validUntil && todayStr > promo.validUntil) {
+      return { valid: false, reason: `Promo "${normalized}" expired on ${promo.validUntil}.`, discountPaise: 0 };
+    }
+    if (promo.maxUses > 0 && (promo.usedCount || 0) >= promo.maxUses) {
+      return { valid: false, reason: `Promo "${normalized}" usage limit (${promo.maxUses}) reached.`, discountPaise: 0 };
+    }
+    if (promo.planId && promo.planId !== planId) {
+      const reqPlan = (this.data.plans || []).find(pl => pl.planId === promo.planId && pl.gymId === gymId);
+      return { valid: false, reason: `Code "${normalized}" applies only to ${reqPlan ? reqPlan.name : 'a specific plan'}.`, discountPaise: 0 };
+    }
+    const basePaise = Math.max(0, Math.round(Number(amountPaise || 0)));
+    if (promo.minOrderAmount > 0 && basePaise < promo.minOrderAmount) {
+      return {
+        valid: false,
+        reason: `Minimum plan fee of ₹${Math.round(promo.minOrderAmount / 100).toLocaleString('en-IN')} required for "${normalized}".`,
+        discountPaise: 0
+      };
+    }
+    let rawDisc = promo.discountType === 'percent'
+      ? Math.round((basePaise * Number(promo.discountValue || 0)) / 100)
+      : Math.round(Number(promo.discountValue || 0));
+    if (promo.discountType === 'percent' && promo.maxDiscount > 0) {
+      rawDisc = Math.min(rawDisc, promo.maxDiscount);
+    }
+    const discountPaise = Math.max(0, Math.min(basePaise, rawDisc));
+    return {
+      valid: true,
+      promo,
+      discountPaise,
+      finalAmountPaise: Math.max(0, basePaise - discountPaise)
+    };
+  }
+
+  async _consumePromoUsage(promo) {
+    if (!promo || !promo.promoId) return;
+    const livePromo = (this.data.promos || []).find(p => p.promoId === promo.promoId && p.gymId === this.data.activeGymId);
+    if (!livePromo) return;
+    const nextCount = (livePromo.usedCount || 0) + 1;
+    if (livePromo.maxUses > 0 && nextCount > livePromo.maxUses) return;
+    const prevCount = livePromo.usedCount || 0;
+    livePromo.usedCount = nextCount;
+    try {
+      await this._fsUpdate('promos', livePromo.promoId, { usedCount: nextCount }, true);
+    } catch (err) {
+      console.warn('Promo usage counter update skipped:', err.message);
+      livePromo.usedCount = prevCount;
+    }
+    this.save();
+  }
+
+  _resolveCheckoutDiscount({ basePricePaise = 0, planId = '', promoCode = '', manualDiscountPaise = 0 }) {
+    const basePaise = Math.max(0, Math.round(Number(basePricePaise || 0)));
+    let promoDiscountPaise = 0;
+    let appliedPromo = null;
+    let cleanCode = '';
+    const trimmedCode = this._normalizePromoCodeStr(promoCode);
+    if (trimmedCode) {
+      const check = this.evaluatePromoCode({ code: trimmedCode, planId, amountPaise: basePaise });
+      if (!check.valid) throw new Error(check.reason);
+      promoDiscountPaise = check.discountPaise;
+      appliedPromo = check.promo;
+      cleanCode = check.promo.code;
+    }
+    const validatedManual = this._assertManualDiscountAllowed(manualDiscountPaise, basePaise);
+    const totalDiscountPaise = Math.max(0, Math.min(basePaise, promoDiscountPaise + validatedManual));
+    return {
+      totalDiscountPaise,
+      promoDiscountPaise,
+      manualDiscountPaise: validatedManual,
+      cleanCode,
+      appliedPromo,
+      finalPricePaise: Math.max(0, basePaise - totalDiscountPaise)
+    };
   }
 
   // Member Operations
@@ -618,68 +2161,194 @@ class StoreService {
     return this.data.members.find(m => m.memberId === memberId && m.gymId === this.data.activeGymId);
   }
 
-  addMember(memberData) {
+  async addMember(memberData) {
     const gym = this.getActiveGym();
-    const count = this.getMembers().length + 1;
-    const memberId = `${gym.branding.memberIdPrefix}${String(count).padStart(5, '0')}`;
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const rawEmail = String(memberData.email || '').trim();
+    if (rawEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail)) {
+      throw new Error('Please enter a valid member email address or leave email blank.');
+    }
 
-    const newMember = {
-      ...memberData,
+    const existingNums = this.getMembers().map((m) => {
+      const mDigits = String(m.memberId || '').replace(/\D/g, '');
+      return mDigits ? parseInt(mDigits, 10) : 0;
+    });
+    const nextNum = Math.max(0, ...existingNums) + 1;
+    const memberId = `${gym.branding?.memberIdPrefix || 'FP-'}${String(nextNum).padStart(5, '0')}`;
+
+    const initialPaidPaise = Math.max(0, Math.round(Number(memberData.initialPaidPaise || 0)));
+    const listFeePaise = Math.max(0, Math.round(Number(memberData.listFeePaise || memberData.totalFeePaise || memberData.currentSubscription?.fee || 0)));
+    const resolvedDiscount = (memberData.promoCode || Number(memberData.manualDiscountPaise || 0) > 0)
+      ? this._resolveCheckoutDiscount({
+          basePricePaise: listFeePaise,
+          planId: memberData.currentSubscription?.planId || '',
+          promoCode: memberData.promoCode || '',
+          manualDiscountPaise: Number(memberData.manualDiscountPaise || 0)
+        })
+      : {
+          totalDiscountPaise: Math.max(0, Math.min(listFeePaise, Math.round(Number(memberData.currentSubscription?.discount || 0)))),
+          cleanCode: this._normalizePromoCodeStr(memberData.currentSubscription?.promoCode || ''),
+          appliedPromo: null,
+          finalPricePaise: Math.max(0, listFeePaise - Math.max(0, Math.min(listFeePaise, Math.round(Number(memberData.currentSubscription?.discount || 0)))))
+        };
+
+    const totalFeePaise = memberData.currentSubscription
+      ? resolvedDiscount.finalPricePaise
+      : Math.max(0, Math.round(Number(memberData.totalFeePaise || 0)));
+
+    const subPayload = memberData.currentSubscription
+      ? {
+          ...memberData.currentSubscription,
+          fee: totalFeePaise,
+          discount: resolvedDiscount.totalDiscountPaise,
+          ...(resolvedDiscount.cleanCode ? { promoCode: resolvedDiscount.cleanCode } : {})
+        }
+      : null;
+
+    const startingBalance = memberData.initialPaidPaise !== undefined
+      ? Math.max(0, totalFeePaise - initialPaidPaise)
+      : Math.max(0, Math.round(Number(memberData.totalOutstandingBalance || 0)));
+
+    const rawMember = {
+      fullName: memberData.fullName,
+      phone: memberData.phone,
+      email: rawEmail,
+      gender: memberData.gender || 'male',
+      photoUrl: memberData.photoUrl || '',
+      notes: String(memberData.notes || '').slice(0, 500),
+      trainerName: String(memberData.trainerName || '').slice(0, 100),
+      goal: String(memberData.goal || '').slice(0, 150),
+      workoutPlan: String(memberData.workoutPlan || '').slice(0, 2000),
+      dietPlan: String(memberData.dietPlan || '').slice(0, 2000),
       memberId,
       gymId: gym.gymId,
+      phoneE164: normalizePhoneE164(memberData.phone),
+      emailNormalized: normalizeEmail(rawEmail),
       joiningDate: memberData.joiningDate || new Date().toISOString().split('T')[0],
       status: 'active',
+      currentSubscription: subPayload,
       subscriptionHistory: [],
-      totalOutstandingBalance: memberData.totalOutstandingBalance || 0
+      totalOutstandingBalance: startingBalance,
+      emergencyContact: memberData.emergencyContact || { name: '', phone: '', relation: 'Contact' }
     };
 
+    const newMember = this._normalizeMemberForWrite(rawMember, gym.gymId);
     this.data.members.unshift(newMember);
     this.recalculateAllMemberStatuses();
-    this.logAudit('MEMBER_CREATED', `Registered member ${newMember.fullName} (${memberId})`);
-    this.save();
+    const cleanMember = this._normalizeMemberForWrite(newMember, gym.gymId);
+    Object.assign(newMember, cleanMember);
+
+    try {
+      await this._fsSet('members', `${gym.gymId}_${memberId}`, cleanMember, false, true);
+    } catch (err) {
+      this.data.members = this.data.members.filter(m => !(m.memberId === memberId && m.gymId === gym.gymId));
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to enroll member in database.'));
+    }
+
+    const discAuditNote = resolvedDiscount.totalDiscountPaise > 0
+      ? ` (Discount ₹${(resolvedDiscount.totalDiscountPaise / 100).toLocaleString('en-IN')}${resolvedDiscount.cleanCode ? ` via ${resolvedDiscount.cleanCode}` : ''})`
+      : '';
+    this.logAudit('MEMBER_CREATED', `Registered member ${newMember.fullName} (${memberId})${discAuditNote}`);
+
+    if (resolvedDiscount.appliedPromo) {
+      await this._consumePromoUsage(resolvedDiscount.appliedPromo);
+    }
+
+    if (initialPaidPaise > 0) {
+      await this.recordPayment({
+        memberId,
+        amount: initialPaidPaise,
+        method: memberData.initialPaymentMethod || 'Cash',
+        reference: 'ENROLLMENT',
+        notes: `Initial enrollment fee (${newMember.currentSubscription?.planName || 'Membership'})${discAuditNote}`,
+        subscriptionId: newMember.currentSubscription?.subscriptionId || null,
+        promoCode: resolvedDiscount.cleanCode,
+        discountAmount: resolvedDiscount.totalDiscountPaise,
+        adjustDues: false,
+        skipMemberSync: true
+      });
+    } else {
+      this.save();
+    }
+
     return newMember;
   }
 
-  updateMember(memberId, updates) {
+  async updateMember(memberId, updates) {
     const member = this.getMemberById(memberId);
-    if (member) {
-      Object.assign(member, updates);
-      this.logAudit('MEMBER_UPDATED', `Updated member ${member.fullName} (${memberId})`);
-      this.save();
-      return member;
+    if (!member) return null;
+    if (updates.email !== undefined) {
+      const em = String(updates.email || '').trim();
+      if (em && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(em)) {
+        throw new Error('Please enter a valid email address or leave email blank.');
+      }
     }
-    return null;
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
+    Object.assign(member, updates);
+    if (updates.phone !== undefined) member.phoneE164 = normalizePhoneE164(updates.phone);
+    if (updates.email !== undefined) member.emailNormalized = normalizeEmail(updates.email);
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.keys(member).forEach((k) => { if (!(k in prevSnapshot)) delete member[k]; });
+      Object.assign(member, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save member profile.'));
+    }
+    this.logAudit('MEMBER_UPDATED', `Updated member ${member.fullName} (${memberId})`);
+    this.save();
+    return member;
   }
 
-  deactivateMember(memberId, reason = 'Deactivated by staff') {
+  async deactivateMember(memberId, reason = 'Deactivated by staff') {
     const member = this.getMemberById(memberId);
-    if (member) {
-      member.status = 'inactive';
-      this.logAudit('MEMBER_DEACTIVATED', `Deactivated ${member.fullName} (${memberId}): ${reason}`);
+    if (!member) return false;
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
+    member.status = 'inactive';
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.assign(member, prevSnapshot);
       this.save();
-      return true;
+      throw new Error(this._formatFirestoreError(err, 'Failed to deactivate member.'));
     }
-    return false;
+    this.logAudit('MEMBER_DEACTIVATED', `Deactivated ${member.fullName} (${memberId}): ${reason}`);
+    this.save();
+    return true;
   }
 
-  reactivateMember(memberId) {
+  async reactivateMember(memberId) {
     const member = this.getMemberById(memberId);
-    if (member) {
-      member.status = 'active';
-      this.logAudit('MEMBER_REACTIVATED', `Reactivated ${member.fullName} (${memberId})`);
+    if (!member) return false;
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
+    member.status = 'active';
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.assign(member, prevSnapshot);
       this.save();
-      return true;
+      throw new Error(this._formatFirestoreError(err, 'Failed to reactivate member.'));
     }
-    return false;
+    this.logAudit('MEMBER_REACTIVATED', `Reactivated ${member.fullName} (${memberId})`);
+    this.save();
+    return true;
   }
 
   // Subscriptions & Renewal Flow
-  renewSubscription({ memberId, planId, discountPaise = 0, paidPaise = 0, paymentMode = 'UPI', reference = '' }) {
+  async renewSubscription({ memberId, planId, discountPaise = 0, promoCode = '', paidPaise = 0, paymentMode = 'UPI', reference = '', notes = '' }) {
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
-    const plan = this.data.plans.find(p => p.planId === planId);
-    if (!plan) throw new Error('Plan not found');
+    const plan = this.data.plans.find(p => p.planId === planId && p.gymId === member.gymId);
+    if (!plan) throw new Error('Plan not found for this gym');
 
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
     const todayStr = new Date().toISOString().split('T')[0];
     let newStart = todayStr;
 
@@ -693,60 +2362,207 @@ class StoreService {
       }
     }
 
-    const newEnd = this.calculateEndDate(newStart, plan.durationValue, 0);
-    const finalFee = Math.max(0, plan.price - discountPaise);
-    const remainingBalance = Math.max(0, finalFee - paidPaise);
+    const newEnd = this.calculateEndDateByUnit(newStart, plan.durationValue, plan.durationUnit);
+    const planPrice = Math.max(0, Math.round(Number(plan.price || 0)));
+    const resolvedDiscount = this._resolveCheckoutDiscount({
+      basePricePaise: planPrice,
+      planId: plan.planId,
+      promoCode,
+      manualDiscountPaise: discountPaise
+    });
+    const discount = resolvedDiscount.totalDiscountPaise;
+    const paid = Math.max(0, Math.round(Number(paidPaise || 0)));
+    const finalFee = resolvedDiscount.finalPricePaise;
 
-    // Archive previous subscription into member history
+    // Archive previous subscription into member history (normalized so Firestore list validation always passes)
     if (member.currentSubscription) {
-      if (!member.subscriptionHistory) member.subscriptionHistory = [];
-      member.subscriptionHistory.unshift({ ...member.currentSubscription });
+      if (!Array.isArray(member.subscriptionHistory)) member.subscriptionHistory = [];
+      const archived = this._normalizeSubscriptionMap(member.currentSubscription, member.gymId);
+      if (archived) member.subscriptionHistory.unshift(archived);
     }
 
+    const startDt = new Date(newStart);
+    const endDt = new Date(newEnd);
+    const daysRemaining = Math.max(0, Math.round(Math.ceil((endDt - startDt) / (1000 * 60 * 60 * 24))));
+
     // Assign new subscription
+    member.status = 'active';
     member.currentSubscription = {
-      subscriptionId: 'sub_' + Date.now(),
+      subscriptionId: this._makeId('sub', member.gymId),
       planId: plan.planId,
       planName: plan.name,
       startDate: newStart,
       endDate: newEnd,
       fee: finalFee,
-      discount: discountPaise,
+      discount,
+      ...(resolvedDiscount.cleanCode ? { promoCode: resolvedDiscount.cleanCode } : {}),
       status: 'active',
-      daysRemaining: plan.durationValue * 30
+      daysRemaining
     };
 
-    member.totalOutstandingBalance += remainingBalance;
-
-    // Record payment if paid amount > 0
-    let receipt = null;
-    if (paidPaise > 0) {
-      receipt = this.recordPayment({
-        memberId: member.memberId,
-        amount: paidPaise,
-        method: paymentMode,
-        reference: reference || 'RENEWAL-DIRECT',
-        notes: `Plan renewal: ${plan.name} (${newStart} to ${newEnd})`,
-        subscriptionId: member.currentSubscription.subscriptionId
-      });
+    const existingBalance = Math.max(0, Math.round(Number(member.totalOutstandingBalance || 0)));
+    if (paid <= finalFee) {
+      member.totalOutstandingBalance = existingBalance + (finalFee - paid);
+    } else {
+      // Excess collected above renewal fee settles prior pending dues cleanly
+      member.totalOutstandingBalance = Math.max(0, existingBalance - (paid - finalFee));
     }
 
     this.recalculateAllMemberStatuses();
-    this.logAudit('PLAN_RENEWED', `Renewed ${plan.name} for ${member.fullName} (${newStart} to ${newEnd})`);
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+
+    // Commit member document FIRST so no phantom receipt is created if member update rejects
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.keys(member).forEach((k) => { if (!(k in prevSnapshot)) delete member[k]; });
+      Object.assign(member, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to renew member subscription in database.'));
+    }
+
+    if (resolvedDiscount.appliedPromo) {
+      await this._consumePromoUsage(resolvedDiscount.appliedPromo);
+    }
+
+    const discNote = discount > 0
+      ? ` • Discount ₹${(discount / 100).toLocaleString('en-IN')}${resolvedDiscount.cleanCode ? ` (${resolvedDiscount.cleanCode})` : ''}`
+      : '';
+    const customNote = String(notes || '').trim();
+    const receiptNotes = customNote
+      ? `${customNote}${discNote}`
+      : `Plan renewal: ${plan.name} (${newStart} to ${newEnd})${discNote}`;
+
+    // Record payment without overwriting dues or racing member write
+    let receipt = null;
+    if (paid > 0) {
+      try {
+        receipt = await this.recordPayment({
+          memberId: member.memberId,
+          amount: paid,
+          method: paymentMode,
+          reference: reference || 'RENEWAL-DIRECT',
+          notes: receiptNotes,
+          subscriptionId: cleanMember.currentSubscription.subscriptionId,
+          promoCode: resolvedDiscount.cleanCode,
+          discountAmount: discount,
+          adjustDues: false,
+          skipMemberSync: true
+        });
+      } catch (payErr) {
+        // Attempt best-effort rollback of member so ledger & membership stay consistent
+        Object.keys(member).forEach((k) => { if (!(k in prevSnapshot)) delete member[k]; });
+        Object.assign(member, prevSnapshot);
+        await this._fsSet('members', `${member.gymId}_${member.memberId}`, this._normalizeMemberForWrite(prevSnapshot, member.gymId), false, false);
+        this.save();
+        throw payErr;
+      }
+    }
+
+    this.logAudit('PLAN_RENEWED', `Renewed ${plan.name} for ${member.fullName} (${newStart} to ${newEnd})${discNote}`);
     this.save();
-    return { subscription: member.currentSubscription, receipt };
+    return { subscription: cleanMember.currentSubscription, receipt };
+  }
+
+  async freezeSubscription(memberId, { days = 14, reason = 'Travel / Medical freeze' } = {}) {
+    const member = this.getMemberById(memberId);
+    if (!member || !member.currentSubscription) {
+      throw new Error('Member has no subscription to freeze.');
+    }
+    const sub = member.currentSubscription;
+    if (sub.status === 'expired') {
+      throw new Error('Cannot freeze an expired membership.');
+    }
+    if (sub.status === 'frozen') {
+      throw new Error('Membership is already frozen.');
+    }
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
+    const freezeDays = Math.max(1, Math.min(365, parseInt(days, 10) || 14));
+    const todayStr = new Date().toISOString().split('T')[0];
+    const frozenUntil = this.calculateEndDate(todayStr, 0, freezeDays);
+    const extendedEnd = this.calculateEndDate(sub.endDate, 0, freezeDays);
+
+    sub.status = 'frozen';
+    sub.frozenAt = todayStr;
+    sub.frozenUntil = frozenUntil;
+    sub.freezeDays = freezeDays;
+    sub.freezeReason = String(reason || '').trim().slice(0, 200) || 'Requested freeze';
+    sub.endDate = extendedEnd;
+
+    this.recalculateAllMemberStatuses();
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.assign(member, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to freeze membership.'));
+    }
+    this.logAudit('PLAN_FROZEN', `Froze ${member.fullName} (${memberId}) for ${freezeDays}d until ${frozenUntil}`);
+    this.save();
+    return member;
+  }
+
+  async resumeSubscription(memberId) {
+    const member = this.getMemberById(memberId);
+    if (!member || !member.currentSubscription || member.currentSubscription.status !== 'frozen') {
+      throw new Error('Membership is not currently frozen.');
+    }
+    const prevSnapshot = JSON.parse(JSON.stringify(member));
+    const sub = member.currentSubscription;
+    // If resumed early, reclaim unused frozen days cleanly
+    if (sub.frozenAt) {
+      const startFrozen = new Date(`${sub.frozenAt}T00:00:00`);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const usedDays = Math.max(0, Math.round((today - startFrozen) / 86400000));
+      const plannedDays = Number(sub.freezeDays || 0);
+      const unusedDays = Math.max(0, plannedDays - usedDays);
+      if (unusedDays > 0 && sub.endDate) {
+        const adjEnd = new Date(`${sub.endDate}T00:00:00`);
+        adjEnd.setDate(adjEnd.getDate() - unusedDays);
+        sub.endDate = adjEnd.toISOString().split('T')[0];
+      }
+    }
+    sub.status = 'active';
+    sub.frozenAt = '';
+    sub.frozenUntil = '';
+    sub.freezeDays = 0;
+    sub.freezeReason = '';
+
+    this.recalculateAllMemberStatuses();
+    const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+    Object.assign(member, cleanMember);
+    try {
+      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+    } catch (err) {
+      Object.assign(member, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to resume membership.'));
+    }
+    this.logAudit('PLAN_RESUMED', `Resumed membership for ${member.fullName} (${memberId})`);
+    this.save();
+    return member;
   }
 
   // Attendance Check-In
-  checkInMember(memberId, overrideReason = '') {
+  async checkInMember(memberId, overrideReason = '') {
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
+    if (member.status === 'inactive') {
+      throw new Error(`Member ${member.fullName} is deactivated. Reactivate profile in Members Directory first.`);
+    }
+    if (member.currentSubscription?.status === 'frozen') {
+      throw new Error(`Membership is frozen until ${member.currentSubscription.frozenUntil || 'resume'}. Resume plan in Members Directory first.`);
+    }
 
     const todayStr = new Date().toISOString().split('T')[0];
     const gym = this.getActiveGym();
 
     // Prevent duplicate check-in today
-    if (!gym.settings.allowMultipleDailyCheckIns) {
+    if (!gym.settings?.allowMultipleDailyCheckIns) {
       const alreadyCheckedIn = this.data.attendance.some(
         a => a.gymId === gym.gymId && a.memberId === memberId && a.dateString === todayStr
       );
@@ -762,19 +2578,26 @@ class StoreService {
     }
 
     const checkInRecord = {
-      attendanceId: 'att_' + Date.now(),
+      attendanceId: this._makeId('att', gym.gymId),
       gymId: gym.gymId,
       memberId: member.memberId,
-      memberName: member.fullName,
+      memberName: String(member.fullName || 'Member').slice(0, 100),
       checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       dateString: todayStr,
-      recordedBy: this.data.currentUser.fullName,
+      recordedBy: String(this.data.currentUser?.fullName || 'Reception').slice(0, 100),
       overrideUsed: Boolean(overrideReason),
-      overrideReason: overrideReason || undefined,
+      overrideReason: String(overrideReason || '').slice(0, 300),
       method: overrideReason ? 'Staff Override' : 'Front Desk Terminal'
     };
 
     this.data.attendance.unshift(checkInRecord);
+    try {
+      await this._fsSet('attendance', checkInRecord.attendanceId, checkInRecord, false, true);
+    } catch (err) {
+      this.data.attendance = this.data.attendance.filter(a => a.attendanceId !== checkInRecord.attendanceId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to log attendance check-in.'));
+    }
     this.logAudit('CHECK_IN', `Check-in for ${member.fullName}${overrideReason ? ` (Override: ${overrideReason})` : ''}`);
     this.save();
     return checkInRecord;
@@ -794,35 +2617,97 @@ class StoreService {
     return list;
   }
 
+  // Helper: parse ISO YYYY-MM-DD, "2025-12-28 11:30 AM", DD/MM/YYYY, or MM/DD/YYYY into YYYY-MM-DD
+  parseDateYMD(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return '';
+    const isoMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const slashMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (slashMatch) {
+      const a = parseInt(slashMatch[1], 10);
+      const b = parseInt(slashMatch[2], 10);
+      const y = slashMatch[3];
+      // Disambiguate MM/DD/YYYY (e.g. 11/27/2026) vs DD/MM/YYYY (e.g. 27/11/2026)
+      const month = b > 12 && a <= 12 ? a : b;
+      const day = b > 12 && a <= 12 ? b : a;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString().split('T')[0];
+    }
+    return '';
+  }
+
   // Payments & Invoicing
-  recordPayment({ memberId, amount, method, reference, notes, subscriptionId }) {
+  async recordPayment({ memberId, amount, method, reference, notes, subscriptionId, promoCode = '', discountAmount = 0, adjustDues = true, skipMemberSync = false }) {
     const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
 
-    const count = this.data.payments.filter(p => p.gymId === gym.gymId).length + 1;
-    const receiptNo = `${gym.branding.receiptPrefix}${String(count).padStart(5, '0')}`;
+    const amountInt = Math.max(1, Math.min(100000000, Math.round(Number(amount || 0))));
+    const discInt = Math.max(0, Math.min(100000000, Math.round(Number(discountAmount || 0))));
+    const cleanPromo = this._normalizePromoCodeStr(promoCode);
+    const prevMemberSnapshot = JSON.parse(JSON.stringify(member));
+
+    // Compute strictly monotonic receipt sequence (avoids duplicates after voiding)
+    const maxSeq = this.data.payments
+      .filter(p => p.gymId === gym.gymId)
+      .reduce((max, p) => {
+        const match = String(p.receiptNo || '').match(/(\d+)$/);
+        const seq = match ? parseInt(match[1], 10) : 0;
+        return seq > max ? seq : max;
+      }, 0);
+    const receiptNo = `${gym.branding?.receiptPrefix || 'FP-REC-'}${String(maxSeq + 1).padStart(5, '0')}`;
+    const now = new Date();
+    const paidAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${now.toTimeString().slice(0, 5)}`;
 
     const paymentRecord = {
-      paymentId: 'pay_' + Date.now(),
+      paymentId: this._makeId('pay', gym.gymId),
       gymId: gym.gymId,
-      receiptNo,
+      receiptNo: String(receiptNo).slice(0, 64),
       memberId: member.memberId,
-      memberName: member.fullName,
-      subscriptionId,
-      amount: parseInt(amount, 10), // minor units
-      method,
-      reference: reference || 'DIRECT',
-      paidAt: new Date().toLocaleString(),
-      receivedBy: this.data.currentUser.fullName,
-      notes: notes || ''
+      memberName: String(member.fullName || 'Member').slice(0, 100),
+      subscriptionId: subscriptionId || null,
+      amount: amountInt,
+      promoCode: cleanPromo,
+      discountAmount: discInt,
+      method: ['UPI', 'Cash', 'Card', 'Bank Transfer', 'Other'].includes(method) ? method : 'UPI',
+      reference: String(reference || 'DIRECT').slice(0, 100) || 'DIRECT',
+      paidAt,
+      receivedBy: String(this.data.currentUser?.fullName || 'Desk').slice(0, 100),
+      notes: String(notes || '').slice(0, 300),
+      status: 'paid'
     };
 
-    this.data.payments.unshift(paymentRecord);
+    if (!skipMemberSync && adjustDues && member.totalOutstandingBalance > 0) {
+      member.totalOutstandingBalance = Math.max(0, Math.round(Number(member.totalOutstandingBalance || 0)) - amountInt);
+      const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+      Object.assign(member, cleanMember);
+      try {
+        await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+      } catch (err) {
+        Object.assign(member, prevMemberSnapshot);
+        this.save();
+        throw new Error(this._formatFirestoreError(err, 'Failed to settle dues on member profile.'));
+      }
+    }
 
-    // Adjust outstanding balance
-    if (member.totalOutstandingBalance > 0) {
-      member.totalOutstandingBalance = Math.max(0, member.totalOutstandingBalance - paymentRecord.amount);
+    this.data.payments.unshift(paymentRecord);
+    try {
+      await this._fsSet('payments', paymentRecord.paymentId, paymentRecord, false, true);
+    } catch (err) {
+      this.data.payments = this.data.payments.filter(p => p.paymentId !== paymentRecord.paymentId);
+      if (!skipMemberSync && adjustDues) {
+        Object.assign(member, prevMemberSnapshot);
+        await this._fsSet('members', `${member.gymId}_${member.memberId}`, this._normalizeMemberForWrite(prevMemberSnapshot, member.gymId), false, false);
+      }
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save payment receipt.'));
     }
 
     this.logAudit('PAYMENT_RECORDED', `Payment of ₹${(paymentRecord.amount / 100).toLocaleString('en-IN')} for ${member.fullName} (${receiptNo})`);
@@ -830,61 +2715,461 @@ class StoreService {
     return paymentRecord;
   }
 
-  getPayments(memberId = null) {
+  async voidPayment(paymentId, restoreDues = true) {
+    const payment = this.data.payments.find(p => p.paymentId === paymentId && p.gymId === this.data.activeGymId);
+    if (!payment || payment.status === 'void') return false;
+
+    const prevPayment = JSON.parse(JSON.stringify(payment));
+    const member = restoreDues ? this.getMemberById(payment.memberId) : null;
+    const prevMember = member ? JSON.parse(JSON.stringify(member)) : null;
+
+    const now = new Date();
+    payment.status = 'void';
+    payment.voidedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${now.toTimeString().slice(0, 5)}`;
+    payment.voidedBy = String(this.data.currentUser?.fullName || 'Owner').slice(0, 100);
+
+    try {
+      await this._fsUpdate('payments', payment.paymentId, {
+        status: payment.status,
+        voidedAt: payment.voidedAt,
+        voidedBy: payment.voidedBy
+      }, true);
+
+      if (restoreDues && member) {
+        member.totalOutstandingBalance = Math.max(0, Math.round(Number(member.totalOutstandingBalance || 0)) + Math.round(Number(payment.amount || 0)));
+        const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
+        Object.assign(member, cleanMember);
+        await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+      }
+    } catch (err) {
+      Object.assign(payment, prevPayment);
+      if (member && prevMember) Object.assign(member, prevMember);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to void receipt in database.'));
+    }
+
+    this.logAudit('PAYMENT_VOIDED', `Voided receipt ${payment.receiptNo} (₹${((payment.amount || 0) / 100).toLocaleString('en-IN')}) for ${payment.memberName}`);
+    this.save();
+    return true;
+  }
+
+  getPayments(memberId = null, dateRange = null, { includeVoided = false } = {}) {
     const gymId = this.data.activeGymId;
     let list = this.data.payments.filter(p => p.gymId === gymId);
+    if (!includeVoided) list = list.filter(p => p.status !== 'void');
     if (memberId) list = list.filter(p => p.memberId === memberId);
-    return list;
+    if (dateRange && (dateRange.start || dateRange.end)) {
+      list = list.filter(p => {
+        const ymd = this.parseDateYMD(p.paidAt);
+        if (!ymd) return true;
+        if (dateRange.start && ymd < dateRange.start) return false;
+        if (dateRange.end && ymd > dateRange.end) return false;
+        return true;
+      });
+    }
+    return [...list].sort((a, b) => {
+      const da = this.parseDateYMD(a.paidAt);
+      const dbStr = this.parseDateYMD(b.paidAt);
+      if (dbStr !== da) return String(dbStr).localeCompare(String(da));
+      const tCmp = String(b.paidAt || '').localeCompare(String(a.paidAt || ''));
+      if (tCmp !== 0) return tCmp;
+      return String(b.receiptNo || '').localeCompare(String(a.receiptNo || ''));
+    });
   }
 
   // Expenses CRUD
-  getExpenses() {
+  getExpenses(dateRange = null) {
     const gymId = this.data.activeGymId;
-    return this.data.expenses.filter(e => e.gymId === gymId);
+    let list = this.data.expenses.filter(e => e.gymId === gymId);
+    if (dateRange && (dateRange.start || dateRange.end)) {
+      list = list.filter(e => {
+        const ymd = this.parseDateYMD(e.expenseDate);
+        if (!ymd) return true;
+        if (dateRange.start && ymd < dateRange.start) return false;
+        if (dateRange.end && ymd > dateRange.end) return false;
+        return true;
+      });
+    }
+    return [...list].sort((a, b) => String(b.expenseDate || '').localeCompare(String(a.expenseDate || '')));
   }
 
-  addExpense({ category, amount, note, expenseDate }) {
+  async addExpense({ category, amount, note, expenseDate }) {
     const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
     const newExpense = {
-      expenseId: 'exp_' + Date.now(),
+      expenseId: this._makeId('exp', gym.gymId),
       gymId: gym.gymId,
-      category,
-      amount: parseInt(amount, 10),
-      note: note || '',
-      expenseDate: expenseDate || new Date().toISOString().split('T')[0],
-      createdBy: this.data.currentUser.fullName
+      category: String(category || 'Other').slice(0, 60),
+      amount: Math.max(1, Math.min(100000000, Math.round(Number(amount || 0)))),
+      note: ((note || '').trim() || `${category} expense`).slice(0, 300),
+      expenseDate: this.parseDateYMD(expenseDate) || new Date().toISOString().split('T')[0],
+      createdBy: String(this.data.currentUser?.fullName || 'Owner').slice(0, 100)
     };
     this.data.expenses.unshift(newExpense);
-    this.logAudit('EXPENSE_LOGGED', `Expense of ₹${(newExpense.amount/100).toLocaleString('en-IN')} (${category})`);
+    try {
+      await this._fsSet('expenses', newExpense.expenseId, newExpense, false, true);
+    } catch (err) {
+      this.data.expenses = this.data.expenses.filter(e => e.expenseId !== newExpense.expenseId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save expense voucher.'));
+    }
+    this.logAudit('EXPENSE_LOGGED', `Expense of ₹${(newExpense.amount / 100).toLocaleString('en-IN')} (${category})`);
     this.save();
     return newExpense;
   }
 
-  deleteExpense(expenseId) {
-    const idx = this.data.expenses.findIndex(e => e.expenseId === expenseId && e.gymId === this.data.activeGymId);
-    if (idx !== -1) {
-      this.data.expenses.splice(idx, 1);
+  async updateExpense(expenseId, updates) {
+    const exp = this.data.expenses.find(e => e.expenseId === expenseId && e.gymId === this.data.activeGymId);
+    if (!exp) return null;
+    const prevSnapshot = JSON.parse(JSON.stringify(exp));
+    Object.assign(exp, updates);
+    exp.category = String(exp.category || 'Other').slice(0, 60);
+    exp.amount = Math.max(1, Math.min(100000000, Math.round(Number(exp.amount || 0))));
+    exp.note = ((exp.note || '').trim() || `${exp.category} expense`).slice(0, 300);
+    exp.expenseDate = this.parseDateYMD(exp.expenseDate) || prevSnapshot.expenseDate;
+    const cleanExp = {
+      expenseId: exp.expenseId,
+      gymId: exp.gymId,
+      category: exp.category,
+      amount: exp.amount,
+      note: exp.note,
+      expenseDate: exp.expenseDate,
+      createdBy: String(exp.createdBy || 'Owner').slice(0, 100)
+    };
+    try {
+      await this._fsSet('expenses', exp.expenseId, cleanExp, false, true);
+    } catch (err) {
+      Object.assign(exp, prevSnapshot);
       this.save();
-      return true;
+      throw new Error(this._formatFirestoreError(err, 'Failed to update expense voucher.'));
     }
-    return false;
+    this.logAudit('EXPENSE_UPDATED', `Updated expense ${exp.category} (₹${(exp.amount / 100).toLocaleString('en-IN')})`);
+    this.save();
+    return exp;
+  }
+
+  async deleteExpense(expenseId) {
+    const idx = this.data.expenses.findIndex(e => e.expenseId === expenseId && e.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.expenses[idx];
+    this.data.expenses.splice(idx, 1);
+    try {
+      await this._fsDelete('expenses', expenseId, true);
+    } catch (err) {
+      this.data.expenses.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete expense voucher.'));
+    }
+    this.save();
+    return true;
+  }
+
+  // Facility Settings & Profile (All Gym Owners)
+  async updateGymSettings({ gymUpdates = {}, addressUpdates = {}, settingsUpdates = {}, brandingUpdates = {} }) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const rawEmail = String(gymUpdates.email ?? gym.email ?? '').trim().slice(0, 120);
+    if (rawEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail)) {
+      throw new Error('Please enter a valid facility contact email or leave it blank.');
+    }
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
+
+    const cleanAddress = this._normalizeGymAddress({ ...(gym.address || {}), ...addressUpdates });
+    const cleanSettings = this._normalizeGymSettings({ ...(gym.settings || {}), ...settingsUpdates });
+    const cleanBranding = this._normalizeGymBranding({ ...(gym.branding || {}), ...brandingUpdates }, { ...gym, ...gymUpdates });
+
+    const patch = {
+      gymName: String(gymUpdates.gymName ?? gym.gymName ?? '').trim().slice(0, 120) || gym.gymName,
+      legalEntity: String(gymUpdates.legalEntity ?? gym.legalEntity ?? '').trim().slice(0, 150),
+      slug: String(gym.slug || gym.gymId || 'workspace').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) || 'workspace',
+      phone: String(gymUpdates.phone ?? gym.phone ?? '').trim().slice(0, 25),
+      email: rawEmail,
+      address: cleanAddress,
+      settings: cleanSettings,
+      branding: cleanBranding
+    };
+
+    Object.assign(gym, patch);
+
+    try {
+      await this._fsUpdate('gyms', gym.gymId, patch, true);
+    } catch (err) {
+      if (err?.code === 'permission-denied') {
+        // Fallback: if legacy doc in Firestore carries unrecognized extra keys, replace cleanly while keeping immutable keys untouched
+        try {
+          const fullCleanGym = {
+            gymId: prevSnapshot.gymId,
+            ownerUid: prevSnapshot.ownerUid,
+            subscriptionTier: prevSnapshot.subscriptionTier,
+            ...patch
+          };
+          await this._fsSet('gyms', gym.gymId, fullCleanGym, false, true);
+          this.logAudit('GYM_SETTINGS_UPDATED', `Updated facility & payment settings for ${gym.gymName}`);
+          this.save();
+          return gym;
+        } catch (fallbackErr) {
+          Object.assign(gym, prevSnapshot);
+          this.save();
+          throw new Error(this._formatFirestoreError(fallbackErr, 'Failed to save facility settings to database.'));
+        }
+      }
+      Object.assign(gym, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save facility settings to database.'));
+    }
+
+    this.logAudit('GYM_SETTINGS_UPDATED', `Updated facility & payment settings for ${gym.gymName}`);
+    this.save();
+    return gym;
   }
 
   // White-Label Customizer
-  updateGymBranding(brandingUpdates) {
+  async updateGymBranding(brandingUpdates, extraGymUpdates = {}) {
     const gym = this.getActiveGym();
-    Object.assign(gym.branding, brandingUpdates);
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
+
+    const mergedGym = { ...gym, ...extraGymUpdates };
+    const cleanBranding = this._normalizeGymBranding({ ...(gym.branding || {}), ...brandingUpdates }, mergedGym);
+    const cleanAddress = this._normalizeGymAddress(gym.address || {});
+    const cleanSettings = this._normalizeGymSettings(gym.settings || {});
+    const cleanEmail = String(gym.email || '').trim().slice(0, 120);
+    const patch = {
+      gymName: String(extraGymUpdates.gymName ?? gym.gymName ?? '').trim().slice(0, 120) || gym.gymName || 'FitPulse Gym',
+      legalEntity: String(gym.legalEntity || gym.gymName || '').trim().slice(0, 150),
+      slug: String(extraGymUpdates.slug ?? gym.slug ?? gym.gymId ?? 'workspace').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) || 'workspace',
+      phone: String(gym.phone || '').trim().slice(0, 25),
+      email: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail) ? cleanEmail : '',
+      address: cleanAddress,
+      settings: cleanSettings,
+      branding: cleanBranding
+    };
+
+    Object.assign(gym, patch);
+
+    try {
+      await this._fsUpdate('gyms', gym.gymId, patch, true);
+    } catch (err) {
+      if (err?.code === 'permission-denied') {
+        try {
+          const fullCleanGym = {
+            gymId: prevSnapshot.gymId,
+            ownerUid: prevSnapshot.ownerUid,
+            subscriptionTier: prevSnapshot.subscriptionTier,
+            ...patch
+          };
+          await this._fsSet('gyms', gym.gymId, fullCleanGym, false, true);
+          this.logAudit('BRANDING_UPDATED', `Branding updated for ${gym.gymName}`);
+          this.save();
+          return gym;
+        } catch (fallbackErr) {
+          Object.assign(gym, prevSnapshot);
+          this.save();
+          throw new Error(this._formatFirestoreError(fallbackErr, 'Failed to deploy white-label branding to database.'));
+        }
+      }
+      Object.assign(gym, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to deploy white-label branding to database.'));
+    }
+
     this.logAudit('BRANDING_UPDATED', `Branding updated for ${gym.gymName}`);
+    this.save();
+    return gym;
+  }
+
+  // ─── Gym Announcements / Member Broadcasts ──────────────────────────────────
+  getAnnouncements({ includeInactive = false, member = null } = {}) {
+    const gymId = this.data.activeGymId;
+    const todayStr = new Date().toISOString().split('T')[0];
+    let list = (this.data.announcements || []).filter(a => a.gymId === gymId);
+    if (!includeInactive) {
+      list = list.filter(a => a.active !== false && (!a.expiresAt || a.expiresAt >= todayStr));
+    }
+    if (member) {
+      const subStatus = member.currentSubscription?.status || 'expired';
+      list = list.filter(a => {
+        if (a.audience === 'active') return subStatus === 'active' || subStatus === 'expiring_soon';
+        if (a.audience === 'expiring') return subStatus === 'expiring_soon' || subStatus === 'expired';
+        return true;
+      });
+    }
+    return [...list].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  async addAnnouncement({ title, message, category = 'General', priority = 'info', audience = 'all', pinned = false, expiresAt = '' }) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const now = new Date();
+    const ann = {
+      annId: this._makeId('ann', gym.gymId),
+      gymId: gym.gymId,
+      title: String(title || '').trim().slice(0, 120),
+      message: String(message || '').trim().slice(0, 1500),
+      category: ['General', 'Schedule', 'Offer', 'Maintenance', 'Holiday'].includes(category) ? category : 'General',
+      priority: ['info', 'important', 'urgent'].includes(priority) ? priority : 'info',
+      audience: ['all', 'active', 'expiring'].includes(audience) ? audience : 'all',
+      pinned: Boolean(pinned),
+      active: true,
+      expiresAt: expiresAt ? (this.parseDateYMD(expiresAt) || '') : '',
+      createdBy: String(this.data.currentUser?.fullName || 'Gym Owner').slice(0, 100),
+      createdAt: `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`,
+      createdAtMs: Date.now()
+    };
+    if (!this.data.announcements) this.data.announcements = [];
+    this.data.announcements.unshift(ann);
+    try {
+      await this._fsSet('announcements', ann.annId, ann, false, true);
+    } catch (err) {
+      this.data.announcements = this.data.announcements.filter(a => a.annId !== ann.annId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to publish announcement.'));
+    }
+    this.logAudit('NOTICE_PUBLISHED', `Published notice: "${ann.title}" (${ann.audience})`);
+    this.save();
+    return ann;
+  }
+
+  async updateAnnouncement(annId, updates) {
+    const ann = (this.data.announcements || []).find(a => a.annId === annId && a.gymId === this.data.activeGymId);
+    if (!ann) return null;
+    const prevSnapshot = JSON.parse(JSON.stringify(ann));
+    Object.assign(ann, updates);
+    ann.title = String(ann.title || '').trim().slice(0, 120);
+    ann.message = String(ann.message || '').trim().slice(0, 1500);
+    ann.expiresAt = ann.expiresAt ? (this.parseDateYMD(ann.expiresAt) || '') : '';
+    const cleanAnn = {
+      annId: ann.annId,
+      gymId: ann.gymId,
+      title: ann.title,
+      message: ann.message,
+      category: ['General', 'Schedule', 'Offer', 'Maintenance', 'Holiday'].includes(ann.category) ? ann.category : 'General',
+      priority: ['info', 'important', 'urgent'].includes(ann.priority) ? ann.priority : 'info',
+      audience: ['all', 'active', 'expiring'].includes(ann.audience) ? ann.audience : 'all',
+      pinned: Boolean(ann.pinned),
+      active: ann.active !== false,
+      expiresAt: ann.expiresAt,
+      createdBy: String(ann.createdBy || 'Gym Owner').slice(0, 100),
+      createdAt: String(ann.createdAt || '').slice(0, 60),
+      createdAtMs: Math.round(Number(ann.createdAtMs || Date.now()))
+    };
+    try {
+      await this._fsSet('announcements', ann.annId, cleanAnn, false, true);
+    } catch (err) {
+      Object.assign(ann, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to update announcement.'));
+    }
+    this.save();
+    return ann;
+  }
+
+  async deleteAnnouncement(annId) {
+    if (!this.data.announcements) return false;
+    const idx = this.data.announcements.findIndex(a => a.annId === annId && a.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.announcements[idx];
+    this.data.announcements.splice(idx, 1);
+    try {
+      await this._fsDelete('announcements', annId, true);
+    } catch (err) {
+      this.data.announcements.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete announcement.'));
+    }
+    this.save();
+    return true;
+  }
+
+  // ─── Direct 1-on-1 Staff <-> Member Messaging ───────────────────────────────
+  getMessages(memberId = null) {
+    const gymId = this.data.activeGymId;
+    let list = (this.data.messages || []).filter(m => m.gymId === gymId);
+    if (memberId) list = list.filter(m => m.memberId === memberId);
+    return [...list].sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+  }
+
+  getUnreadMessagesCount(role, memberId = null) {
+    const gymId = this.data.activeGymId;
+    const list = (this.data.messages || []).filter(m => m.gymId === gymId);
+    if (role === 'member') {
+      if (!memberId) return 0;
+      return list.filter(m => m.memberId === memberId && !m.readByMember).length;
+    }
+    return list.filter(m => !m.readByStaff).length;
+  }
+
+  async sendMessage({ memberId, body, memberName = '' }) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const user = this.data.currentUser || {};
+    const member = this.getMemberById(memberId);
+    const resolvedMemberName = String(member?.fullName || memberName || memberId).slice(0, 100);
+    const role = user.role || 'gym_owner';
+    const now = new Date();
+    const senderUid = isLiveFirebaseConfigured() && firebaseAuth?.currentUser?.uid
+      ? firebaseAuth.currentUser.uid
+      : (user.uid || (role === 'member' ? `user_mem_${memberId}` : 'staff_local'));
+    const msg = {
+      msgId: this._makeId('msg', gym.gymId),
+      gymId: gym.gymId,
+      memberId,
+      memberName: resolvedMemberName,
+      senderUid,
+      senderName: String(user.fullName || (role === 'member' ? resolvedMemberName : 'Front Desk')).slice(0, 100),
+      senderRole: role,
+      body: String(body || '').trim().slice(0, 1500),
+      createdAt: `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`,
+      createdAtMs: Date.now(),
+      readByStaff: role !== 'member',
+      readByMember: role === 'member'
+    };
+    if (!this.data.messages) this.data.messages = [];
+    this.data.messages.push(msg);
+    try {
+      await this._fsSet('messages', msg.msgId, msg, false, true);
+    } catch (err) {
+      this.data.messages = this.data.messages.filter(m => m.msgId !== msg.msgId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to send message.'));
+    }
+    this.save();
+    return msg;
+  }
+
+  async markConversationRead(memberId, readerRole) {
+    if (!memberId) return;
+    const gymId = this.data.activeGymId;
+    const isMemReader = readerRole === 'member';
+    const unread = (this.data.messages || []).filter(m =>
+      m.gymId === gymId &&
+      m.memberId === memberId &&
+      (isMemReader ? !m.readByMember : !m.readByStaff)
+    );
+    if (unread.length === 0) return;
+
+    const field = isMemReader ? 'readByMember' : 'readByStaff';
+    for (const msg of unread) {
+      msg[field] = true;
+      if (isLiveFirebaseConfigured() && db && firebaseAuth?.currentUser) {
+        try {
+          await updateDoc(doc(db, 'messages', msg.msgId), { [field]: true });
+        } catch (err) {
+          console.warn('Mark read error:', err.code || err.message);
+        }
+      }
+    }
     this.save();
   }
 
   // Reports & Financial Calculations
-  getFinancialReport() {
-    const payments = this.getPayments();
-    const expenses = this.getExpenses();
+  getFinancialReport(dateRange = null) {
+    const payments = this.getPayments(null, dateRange);
+    const expenses = this.getExpenses(dateRange);
     const members = this.getMembers();
 
     const grossCollectionsPaise = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
+    const totalDiscountsPaise = payments.reduce((acc, p) => acc + (p.discountAmount || 0), 0);
     const totalExpensesPaise = expenses.reduce((acc, e) => acc + (e.amount || 0), 0);
     const netCollectionsPaise = grossCollectionsPaise - totalExpensesPaise;
     const totalPendingDuesPaise = members.reduce((acc, m) => acc + (m.totalOutstandingBalance || 0), 0);
@@ -898,6 +3183,7 @@ class StoreService {
 
     return {
       grossCollectionsRupees: grossCollectionsPaise / 100,
+      totalDiscountsRupees: totalDiscountsPaise / 100,
       totalExpensesRupees: totalExpensesPaise / 100,
       netCollectionsRupees: netCollectionsPaise / 100,
       pendingDuesRupees: totalPendingDuesPaise / 100,
@@ -905,28 +3191,248 @@ class StoreService {
     };
   }
 
+  // ─── Leads / Walk-In Enquiry CRM ───────────────────────────────────────────
+  getLeads() {
+    const gymId = this.data.activeGymId;
+    return (this.data.leads || [])
+      .filter(l => l.gymId === gymId)
+      .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  async addLead({ fullName, phone, email = '', goal = '', source = 'Walk-In', status = 'new', followUpDate = '', trialDate = '', notes = '', assignedTo = '' }) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const now = new Date();
+    const cleanPhone = String(phone || '').trim();
+    const cleanName = String(fullName || '').trim();
+    if (!cleanName || !cleanPhone) throw new Error('Lead Name and Phone are required.');
+    const cleanEmail = normalizeEmail(email).slice(0, 120);
+    if (cleanEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address or leave email blank.');
+    }
+
+    const lead = {
+      leadId: this._makeId('lead', gym.gymId),
+      gymId: gym.gymId,
+      fullName: cleanName.slice(0, 100),
+      phone: cleanPhone.slice(0, 25),
+      email: cleanEmail,
+      goal: String(goal || '').trim().slice(0, 150),
+      source: ['Walk-In', 'Instagram', 'Referral', 'Website', 'Phone Call', 'Other'].includes(source) ? source : 'Walk-In',
+      status: ['new', 'contacted', 'trial', 'converted', 'lost'].includes(status) ? status : 'new',
+      followUpDate: followUpDate ? (this.parseDateYMD(followUpDate) || '') : '',
+      trialDate: trialDate ? (this.parseDateYMD(trialDate) || '') : '',
+      notes: String(notes || '').trim().slice(0, 600),
+      assignedTo: String(assignedTo || this.data.currentUser?.fullName || 'Desk').trim().slice(0, 100),
+      createdBy: (this.data.currentUser?.fullName || 'Desk').slice(0, 100),
+      createdAt: `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`,
+      createdAtMs: Date.now(),
+      convertedMemberId: null
+    };
+
+    if (!this.data.leads) this.data.leads = [];
+    this.data.leads.unshift(lead);
+    try {
+      await this._fsSet('leads', lead.leadId, lead, false, true);
+    } catch (err) {
+      this.data.leads = this.data.leads.filter(l => l.leadId !== lead.leadId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save enquiry.'));
+    }
+    this.logAudit('LEAD_ADDED', `Logged enquiry: ${lead.fullName} (${lead.source})`);
+    this.save();
+    return lead;
+  }
+
+  async updateLead(leadId, updates) {
+    const lead = (this.data.leads || []).find(l => l.leadId === leadId && l.gymId === this.data.activeGymId);
+    if (!lead) return null;
+    const prevSnapshot = JSON.parse(JSON.stringify(lead));
+    Object.assign(lead, updates);
+    if (updates.email !== undefined) {
+      const cleanEmail = normalizeEmail(updates.email).slice(0, 120);
+      if (cleanEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(cleanEmail)) {
+        Object.assign(lead, prevSnapshot);
+        throw new Error('Please enter a valid email address or leave email blank.');
+      }
+      lead.email = cleanEmail;
+    }
+    lead.followUpDate = lead.followUpDate ? (this.parseDateYMD(lead.followUpDate) || '') : '';
+    lead.trialDate = lead.trialDate ? (this.parseDateYMD(lead.trialDate) || '') : '';
+    try {
+      await this._fsSet('leads', lead.leadId, lead, true, true);
+    } catch (err) {
+      Object.assign(lead, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to update enquiry.'));
+    }
+    this.save();
+    return lead;
+  }
+
+  async deleteLead(leadId) {
+    if (!this.data.leads) return false;
+    const idx = this.data.leads.findIndex(l => l.leadId === leadId && l.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.leads[idx];
+    this.data.leads.splice(idx, 1);
+    try {
+      await this._fsDelete('leads', leadId, true);
+    } catch (err) {
+      this.data.leads.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete enquiry.'));
+    }
+    this.save();
+    return true;
+  }
+
+  async convertLeadToMember(leadId, { planId = '', paidPaise = 0, paymentMethod = 'UPI', gender = 'male' } = {}) {
+    const lead = (this.data.leads || []).find(l => l.leadId === leadId && l.gymId === this.data.activeGymId);
+    if (!lead) throw new Error('Lead not found.');
+
+    const plan = planId ? this.data.plans.find(p => p.planId === planId && p.gymId === this.data.activeGymId) : null;
+    const startDate = new Date().toISOString().split('T')[0];
+    let currentSubscription = null;
+    let totalFeePaise = 0;
+
+    if (plan) {
+      const endDate = this.calculateEndDateByUnit(startDate, plan.durationValue, plan.durationUnit);
+      const startDt = new Date(startDate);
+      const endDt = new Date(endDate);
+      const daysRemaining = Math.max(0, Math.round(Math.ceil((endDt - startDt) / 86400000)));
+      totalFeePaise = plan.price;
+      currentSubscription = {
+        subscriptionId: this._makeId('sub', this.data.activeGymId),
+        planId: plan.planId,
+        planName: plan.name,
+        startDate,
+        endDate,
+        fee: plan.price,
+        discount: 0,
+        status: 'active',
+        daysRemaining
+      };
+    }
+
+    const newMember = await this.addMember({
+      fullName: lead.fullName,
+      phone: lead.phone,
+      email: lead.email || '',
+      gender,
+      goal: lead.goal || '',
+      notes: lead.notes || `Converted from ${lead.source} lead`,
+      currentSubscription,
+      totalFeePaise,
+      initialPaidPaise: paidPaise,
+      initialPaymentMethod: paymentMethod
+    });
+
+    await this.updateLead(leadId, {
+      status: 'converted',
+      convertedMemberId: newMember.memberId
+    });
+    this.logAudit('LEAD_CONVERTED', `Converted lead ${lead.fullName} into member ${newMember.memberId}`);
+    return newMember;
+  }
+
+  // ─── Body Metrics & BMI Progress Assessments ────────────────────────────────
+  getAssessments(memberId = null) {
+    const gymId = this.data.activeGymId;
+    let list = (this.data.assessments || []).filter(a => a.gymId === gymId);
+    if (memberId) list = list.filter(a => a.memberId === memberId);
+    return [...list].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  async addAssessment({ memberId, weightKg, heightCm, bodyFatPct = null, chestCm = null, waistCm = null, armCm = null, notes = '', recordedDate = '' }) {
+    const member = this.getMemberById(memberId);
+    if (!member) throw new Error('Member not found');
+    const w = parseFloat(weightKg);
+    const h = parseFloat(heightCm);
+    if (Number.isNaN(w) || w < 10 || w > 400) throw new Error('Weight must be between 10 and 400 kg.');
+    if (Number.isNaN(h) || h < 50 || h > 280) throw new Error('Height must be between 50 and 280 cm.');
+    const bmi = Number((w / ((h / 100) ** 2)).toFixed(1));
+    const numOrNull = (val, min, max) => {
+      if (val === '' || val === null || val === undefined) return null;
+      const n = parseFloat(val);
+      return (!Number.isNaN(n) && n >= min && n <= max) ? n : null;
+    };
+
+    const record = {
+      assessmentId: this._makeId('asm', member.gymId),
+      gymId: member.gymId,
+      memberId: member.memberId,
+      memberName: String(member.fullName || 'Member').slice(0, 100),
+      recordedDate: this.parseDateYMD(recordedDate) || new Date().toISOString().split('T')[0],
+      weightKg: w,
+      heightCm: h,
+      bmi,
+      bodyFatPct: numOrNull(bodyFatPct, 2, 80),
+      chestCm: numOrNull(chestCm, 10, 300),
+      waistCm: numOrNull(waistCm, 10, 300),
+      armCm: numOrNull(armCm, 10, 300),
+      notes: String(notes || '').trim().slice(0, 400),
+      recordedBy: (this.data.currentUser?.fullName || member.fullName).slice(0, 100),
+      createdAtMs: Date.now()
+    };
+
+    if (!this.data.assessments) this.data.assessments = [];
+    this.data.assessments.unshift(record);
+    try {
+      await this._fsSet('assessments', record.assessmentId, record, false, true);
+    } catch (err) {
+      this.data.assessments = this.data.assessments.filter(a => a.assessmentId !== record.assessmentId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save body check-in measurement.'));
+    }
+    this.save();
+    return record;
+  }
+
+  async deleteAssessment(assessmentId) {
+    if (!this.data.assessments) return false;
+    const idx = this.data.assessments.findIndex(a => a.assessmentId === assessmentId && a.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.assessments[idx];
+    this.data.assessments.splice(idx, 1);
+    try {
+      await this._fsDelete('assessments', assessmentId, true);
+    } catch (err) {
+      this.data.assessments.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete assessment.'));
+    }
+    this.save();
+    return true;
+  }
+
   getDashboardKPIs() {
     this.recalculateAllMemberStatuses();
     const members = this.getMembers();
     const todayAttendance = this.getTodayAttendance();
     const finances = this.getFinancialReport();
+    const leads = this.getLeads();
 
     const activeMembers = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'active');
     const expiringSoon = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'expiring_soon');
     const expired = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'expired');
+    const frozen = members.filter(m => m.currentSubscription && m.currentSubscription.status === 'frozen');
+    const openLeadsCount = leads.filter(l => l.status !== 'converted' && l.status !== 'lost').length;
 
     return {
       totalMembers: members.length,
       activeMembersCount: activeMembers.length,
       expiringSoonMembers: expiringSoon,
       expiredMembers: expired,
+      frozenMembers: frozen,
+      openLeadsCount,
       todayAttendanceCount: todayAttendance.length,
       monthlyCollectionsRupees: finances.grossCollectionsRupees,
       pendingDuesRupees: finances.pendingDuesRupees
     };
   }
 
-  // CSV Data Export Engine
+  // CSV Data Export Engine (with Excel Formula Injection Sanitization)
   exportToCSV(filename, rows) {
     if (!rows || !rows.length) {
       if (typeof showToast === 'function') {
@@ -937,16 +3443,9 @@ class StoreService {
     const separator = ',';
     const keys = Object.keys(rows[0]);
     const csvContent =
-      keys.join(separator) +
+      keys.map(k => sanitizeCsvCell(k)).join(separator) +
       '\n' +
-      rows.map(row => {
-        return keys.map(k => {
-          let cell = row[k] === null || row[k] === undefined ? '' : row[k];
-          cell = cell instanceof Date ? cell.toLocaleString() : cell.toString().replace(/"/g, '""');
-          if (cell.search(/("|,|\n)/g) >= 0) cell = `"${cell}"`;
-          return cell;
-        }).join(separator);
-      }).join('\n');
+      rows.map(row => keys.map(k => sanitizeCsvCell(row[k])).join(separator)).join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -964,6 +3463,8 @@ class StoreService {
       Phone: m.phone,
       Email: m.email || '',
       Gender: m.gender,
+      Goal: m.goal || '',
+      Trainer: m.trainerName || '',
       JoiningDate: m.joiningDate,
       Status: m.status,
       PlanName: m.currentSubscription?.planName || 'None',
@@ -990,18 +3491,51 @@ class StoreService {
   }
 
   exportPaymentsCSV() {
-    const rows = this.getPayments().map(p => ({
+    const rows = this.getPayments(null, null, { includeVoided: true }).map(p => ({
       ReceiptNo: p.receiptNo,
+      Status: p.status === 'void' ? 'VOIDED' : 'PAID',
       Date: p.paidAt,
       MemberID: p.memberId,
       MemberName: p.memberName,
       AmountRupees: (p.amount / 100),
+      DiscountRupees: ((p.discountAmount || 0) / 100),
+      PromoCode: p.promoCode || '',
       Method: p.method,
       Reference: p.reference,
       ReceivedBy: p.receivedBy,
       Notes: p.notes
     }));
     this.exportToCSV('gym_payments', rows);
+  }
+
+  exportExpensesCSV() {
+    const rows = this.getExpenses().map(e => ({
+      ExpenseID: e.expenseId,
+      Date: e.expenseDate,
+      Category: e.category,
+      AmountRupees: (e.amount / 100),
+      Note: e.note,
+      RecordedBy: e.createdBy
+    }));
+    this.exportToCSV('gym_expenses', rows);
+  }
+
+  exportLeadsCSV() {
+    const rows = this.getLeads().map(l => ({
+      LeadID: l.leadId,
+      Name: l.fullName,
+      Phone: l.phone,
+      Email: l.email || '',
+      Source: l.source,
+      Goal: l.goal || '',
+      Status: l.status,
+      FollowUpDate: l.followUpDate || '',
+      TrialDate: l.trialDate || '',
+      AssignedTo: l.assignedTo || '',
+      Notes: l.notes || '',
+      CreatedAt: l.createdAt
+    }));
+    this.exportToCSV('gym_leads', rows);
   }
 
   // ─── SaaS Subscription Management (Super Admin Only) ────────────────────────
@@ -1015,10 +3549,11 @@ class StoreService {
   }
 
   // Update subscription tier for any gym (developer/super-admin operation)
-  updateGymSubscription(gymId, tierData) {
+  async updateGymSubscription(gymId, tierData) {
     const gym = this.data.gyms[gymId];
     if (!gym) throw new Error(`Gym ${gymId} not found`);
 
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
     const previousTier = gym.subscriptionTier?.tier;
     Object.assign(gym.subscriptionTier, tierData);
 
@@ -1029,6 +3564,17 @@ class StoreService {
       gym.branding.isWhiteLabelActive = false;
     }
 
+    try {
+      await this._fsUpdate('gyms', gymId, {
+        subscriptionTier: gym.subscriptionTier,
+        branding: this._normalizeGymBranding(gym.branding, gym)
+      }, true);
+    } catch (err) {
+      this.data.gyms[gymId] = prevSnapshot;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to update gym subscription tier.'));
+    }
+
     this.logAudit('SUBSCRIPTION_CHANGED',
       `Gym ${gym.gymName}: ${previousTier} → ${tierData.tier || previousTier} by ${this.data.currentUser.fullName}`);
     this.save();
@@ -1036,31 +3582,47 @@ class StoreService {
   }
 
   // Suspend a gym (all features locked, read-only)
-  suspendGym(gymId, reason = 'Non-payment / Policy violation') {
+  async suspendGym(gymId, reason = 'Non-payment / Policy violation') {
     const gym = this.data.gyms[gymId];
     if (!gym) throw new Error(`Gym ${gymId} not found`);
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
     gym.subscriptionTier.status = 'suspended';
-    gym.subscriptionTier.suspendedReason = reason;
+    gym.subscriptionTier.suspendedReason = String(reason || '').slice(0, 300);
+    try {
+      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+    } catch (err) {
+      this.data.gyms[gymId] = prevSnapshot;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to suspend gym workspace.'));
+    }
     this.logAudit('GYM_SUSPENDED', `Gym ${gym.gymName} SUSPENDED: ${reason}`);
     this.save();
     return gym;
   }
 
   // Reactivate a suspended gym
-  reactivateGym(gymId) {
+  async reactivateGym(gymId) {
     const gym = this.data.gyms[gymId];
     if (!gym) throw new Error(`Gym ${gymId} not found`);
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
     gym.subscriptionTier.status = 'active';
     gym.subscriptionTier.suspendedReason = null;
+    try {
+      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+    } catch (err) {
+      this.data.gyms[gymId] = prevSnapshot;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to reactivate gym workspace.'));
+    }
     this.logAudit('GYM_REACTIVATED', `Gym ${gym.gymName} reactivated`);
     this.save();
     return gym;
   }
 
   // Convert trial to paid plan
-  convertTrialToPaid(gymId, newTier, billingCycle = 'monthly') {
+  async convertTrialToPaid(gymId, newTier, billingCycle = 'monthly') {
     const gym = this.data.gyms[gymId];
     if (!gym) throw new Error(`Gym ${gymId} not found`);
 
@@ -1068,7 +3630,7 @@ class StoreService {
     const expiryDate = new Date();
     expiryDate.setMonth(expiryDate.getMonth() + (billingCycle === 'annual' ? 12 : 1));
 
-    this.updateGymSubscription(gymId, {
+    await this.updateGymSubscription(gymId, {
       tier: newTier,
       pricePaid: tierPrices[newTier] || 999,
       status: 'active',
@@ -1083,12 +3645,21 @@ class StoreService {
   }
 
   // Override individual feature for a specific gym (developer fine-grained control)
-  setFeatureOverride(gymId, featureName, allowed) {
+  async setFeatureOverride(gymId, featureName, allowed) {
     const gym = this.data.gyms[gymId];
     if (!gym) throw new Error(`Gym ${gymId} not found`);
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
     if (!gym.subscriptionTier.featureOverrides) gym.subscriptionTier.featureOverrides = {};
     gym.subscriptionTier.featureOverrides[featureName] = Boolean(allowed);
+
+    try {
+      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+    } catch (err) {
+      this.data.gyms[gymId] = prevSnapshot;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to apply feature override.'));
+    }
 
     this.logAudit('FEATURE_OVERRIDE',
       `${gym.gymName}: feature "${featureName}" ${allowed ? 'ENABLED' : 'DISABLED'} by override`);
@@ -1097,18 +3668,26 @@ class StoreService {
   }
 
   // Remove a specific feature override (revert to tier default)
-  removeFeatureOverride(gymId, featureName) {
+  async removeFeatureOverride(gymId, featureName) {
     const gym = this.data.gyms[gymId];
     if (!gym) return;
+    const prevSnapshot = JSON.parse(JSON.stringify(gym));
     if (gym.subscriptionTier.featureOverrides) {
       delete gym.subscriptionTier.featureOverrides[featureName];
+    }
+    try {
+      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+    } catch (err) {
+      this.data.gyms[gymId] = prevSnapshot;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to remove feature override.'));
     }
     this.logAudit('FEATURE_OVERRIDE_REMOVED', `${gym.gymName}: override for "${featureName}" removed`);
     this.save();
   }
 
   // Provision a brand new gym workspace (super-admin creates gym)
-  provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, city, state, tier = 'trial' }) {
+  async provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, ownerUid, city, state, tier = 'trial' }) {
     const gymId = 'gym_' + gymName.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 10) + '_' + Date.now();
     const prefix = gymName.substring(0, 3).toUpperCase() + '-';
 
@@ -1117,13 +3696,13 @@ class StoreService {
 
     const newGym = {
       gymId,
-      gymName,
-      legalEntity: gymName + ' Pvt. Ltd.',
+      gymName: String(gymName).trim().slice(0, 120),
+      legalEntity: String(gymName + ' Pvt. Ltd.').trim().slice(0, 150),
       slug: gymId.replace('gym_', ''),
-      ownerUid: 'user_' + ownerEmail.split('@')[0] + '_' + Date.now(),
-      phone: ownerPhone || '',
-      email: ownerEmail,
-      address: { street: '', city: city || '', state: state || '', pincode: '', country: 'India' },
+      ownerUid: ownerUid || ('user_' + ownerEmail.split('@')[0] + '_' + Date.now()),
+      phone: String(ownerPhone || '').trim().slice(0, 25),
+      email: normalizeEmail(ownerEmail).slice(0, 120),
+      address: { street: '', city: String(city || '').slice(0, 80), state: String(state || '').slice(0, 80), pincode: '', country: 'India' },
       subscriptionTier: {
         tier,
         pricePaid: 0,
@@ -1136,7 +3715,7 @@ class StoreService {
         suspendedReason: null
       },
       branding: {
-        isWhiteLabelActive: false,
+        isWhiteLabelActive: tier === 'white_label_pro',
         logoText: prefix.replace('-', ''),
         subText: 'Fitness Center',
         logoUrl: '',
@@ -1154,15 +3733,106 @@ class StoreService {
         timezone: 'Asia/Kolkata',
         expiringAlertDays: 7,
         allowMultipleDailyCheckIns: false,
-        allowExpiredCheckInOverride: false
+        allowExpiredCheckInOverride: false,
+        upiId: '',
+        operatingHours: 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM',
+        taxRatePercent: 0,
+        invoiceFooter: 'Thank you for training with us!'
       }
     };
 
+    const prevActive = this.data.activeGymId;
     this.data.gyms[gymId] = newGym;
+    if (!this.data.activeGymId) {
+      this.data.activeGymId = gymId;
+    }
+
+    try {
+      await this._fsSet('gyms', gymId, newGym, false, true);
+    } catch (err) {
+      delete this.data.gyms[gymId];
+      this.data.activeGymId = prevActive;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to create gym workspace in database.'));
+    }
+
+    // Auto-seed starter membership plans & welcome notice so newly provisioned gyms are immediately usable
+    const starterPlans = [
+      { name: 'Monthly Standard', durationValue: 1, durationUnit: 'months', price: 250000, description: 'Full gym floor and cardio equipment access' },
+      { name: 'Quarterly Pro Athlete', durationValue: 3, durationUnit: 'months', price: 650000, description: '3-month plan with locker access' },
+      { name: 'Annual VIP Pass', durationValue: 12, durationUnit: 'months', price: 1800000, description: 'All-inclusive 1-year VIP membership' }
+    ];
+    for (let idx = 0; idx < starterPlans.length; idx++) {
+      const sp = starterPlans[idx];
+      const planId = `pln_${Date.now().toString(36)}_${idx}`;
+      const planDoc = {
+        planId,
+        gymId,
+        name: sp.name,
+        durationValue: sp.durationValue,
+        durationUnit: sp.durationUnit,
+        price: sp.price,
+        description: sp.description,
+        active: true
+      };
+      this.data.plans.push(planDoc);
+      await this._fsSet('plans', planId, planDoc, false, false);
+    }
+
+    const welcomeAnn = {
+      annId: `ann_${Date.now().toString(36)}_welcome`,
+      gymId,
+      title: `Welcome to ${gymName}!`,
+      message: 'Your digital gate pass is active. Check-in at reception using your QR code and reach out anytime via Direct Messages.',
+      category: 'General',
+      priority: 'important',
+      audience: 'all',
+      pinned: true,
+      active: true,
+      expiresAt: '',
+      createdBy: ownerName || 'Gym Owner',
+      createdAt: `${new Date().toISOString().split('T')[0]} ${new Date().toTimeString().slice(0, 5)}`,
+      createdAtMs: Date.now()
+    };
+    if (!this.data.announcements) this.data.announcements = [];
+    this.data.announcements.unshift(welcomeAnn);
+    await this._fsSet('announcements', welcomeAnn.annId, welcomeAnn, false, false);
+
     this.logAudit('GYM_PROVISIONED',
       `New gym workspace created: ${gymName} (${gymId}) for ${ownerName} — Tier: ${tier}`);
     this.save();
     return newGym;
+  }
+
+  async deleteGym(gymId) {
+    const gym = this.data.gyms[gymId];
+    if (!gym) return false;
+    try {
+      await this._fsDelete('gyms', gymId, true);
+    } catch (err) {
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete gym workspace.'));
+    }
+    delete this.data.gyms[gymId];
+
+    // Purge cached workspace records belonging to the deleted tenant
+    const tenantKeys = ['plans', 'members', 'attendance', 'payments', 'expenses', 'auditLogs', 'announcements', 'messages', 'leads', 'assessments', 'promos'];
+    for (const key of tenantKeys) {
+      if (Array.isArray(this.data[key])) {
+        this.data[key] = this.data[key].filter(item => item.gymId !== gymId);
+      }
+    }
+
+    if (this.data.activeGymId === gymId) {
+      const nextId = Object.keys(this.data.gyms)[0] || '';
+      this.data.activeGymId = nextId;
+      this.staffDirectory = [];
+      this.pendingInvites = [];
+      if (isLiveFirebaseConfigured() && nextId && this.data.currentUser?.role === 'super_admin') {
+        await this._subscribeGymScopedCollections(nextId, this.data.currentUser);
+      }
+    }
+    this.save();
+    return true;
   }
 
   // Platform MRR calculation (all gyms)
@@ -1185,14 +3855,19 @@ class StoreService {
   }
 
   logAudit(action, details) {
-    this.data.auditLogs.unshift({
-      logId: 'log_' + Date.now(),
-      gymId: this.data.activeGymId,
-      actorName: this.data.currentUser.fullName,
+    const gymId = this.data.activeGymId || 'platform';
+    const entry = {
+      logId: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      gymId,
+      actorName: this.data.currentUser?.fullName || 'System',
       action,
       details,
       timestamp: new Date().toLocaleString()
-    });
+    };
+    this.data.auditLogs.unshift(entry);
+    if (gymId && gymId !== 'platform') {
+      this._fsSet('auditLogs', entry.logId, entry, false);
+    }
   }
 
   resetToDefault() {

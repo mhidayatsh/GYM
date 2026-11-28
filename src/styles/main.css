@@ -3,6 +3,7 @@
 
 :root {
   --primary-accent: #10b981;
+  --primary-accent-rgb: 16, 185, 129;
   --secondary-accent: #06b6d4;
   --bg-void: #0b1326;
   --surface-low: #0f172a;
@@ -14,8 +15,24 @@
   --border-fine: rgba(255, 255, 255, 0.08);
 }
 
+html.light {
+  --bg-void: #f1f5f9;
+  --surface-low: #ffffff;
+  --surface-container: #ffffff;
+  --surface-high: #f8fafc;
+  --surface-highest: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border-fine: rgba(15, 23, 42, 0.1);
+}
+
 * {
   box-sizing: border-box;
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -26,6 +43,7 @@ body {
   padding: 0;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.15s ease;
 }
 
 /* Custom Scrollbar */
@@ -42,6 +60,234 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary-accent);
+}
+
+/* Executive Surface Cards */
+.dashboard-hero-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #171f33 100%);
+}
+html.light .dashboard-hero-banner {
+  background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+}
+
+.member-pass-hero-card {
+  background: linear-gradient(135deg, #171f33 0%, #0f172a 100%);
+  color: #ffffff;
+}
+
+/* Light Mode Adaptive Overrides (preserving intentional solid CTA & white print receipts) */
+html.light body {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html.light #app-sidebar {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.04);
+}
+
+html.light #app-header {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html.light .bg-\[\#0b1326\],
+html.light .bg-\[\#090d16\],
+html.light .bg-\[\#0b1326\]\/95,
+html.light .bg-\[\#0b1326\]\/90 {
+  background-color: #f1f5f9 !important;
+}
+
+html.light .bg-slate-950,
+html.light .bg-slate-950\/90,
+html.light .bg-slate-950\/80,
+html.light .bg-slate-950\/75,
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/60,
+html.light .bg-slate-950\/50,
+html.light .bg-slate-950\/40 {
+  background-color: #f8fafc !important;
+}
+
+/* Keep modal overlays translucent dark even in Light Mode */
+html.light .fixed.inset-0.bg-slate-950\/80,
+html.light .fixed.inset-0.bg-slate-950\/85 {
+  background-color: rgba(15, 23, 42, 0.55) !important;
+}
+
+html.light .bg-slate-900,
+html.light .bg-slate-900\/95,
+html.light .bg-slate-900\/90,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/60,
+html.light .bg-slate-900\/50,
+html.light .bg-slate-900\/40 {
+  background-color: #ffffff !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+html.light .bg-slate-800,
+html.light .bg-slate-800\/80,
+html.light .bg-slate-800\/60,
+html.light .bg-slate-800\/40,
+html.light .bg-slate-800\/30,
+html.light .bg-slate-800\/20 {
+  background-color: #f1f5f9 !important;
+}
+
+/* Crisp Light Mode Pastel Semantic Alert / Status Backgrounds */
+html.light .bg-rose-950\/40,
+html.light .bg-rose-950\/30,
+html.light .bg-rose-950\/20 {
+  background-color: #fff1f2 !important;
+}
+html.light .bg-emerald-950\/40,
+html.light .bg-emerald-950\/30,
+html.light .bg-emerald-950\/20 {
+  background-color: #ecfdf5 !important;
+}
+html.light .bg-amber-950\/40,
+html.light .bg-amber-950\/30,
+html.light .bg-amber-950\/20 {
+  background-color: #fffbeb !important;
+}
+html.light .bg-sky-950\/40,
+html.light .bg-sky-950\/30,
+html.light .bg-cyan-950\/40,
+html.light .bg-cyan-950\/30,
+html.light .bg-cyan-950\/20 {
+  background-color: #f0f9ff !important;
+}
+html.light .bg-violet-950\/40,
+html.light .bg-violet-950\/30,
+html.light .bg-indigo-950\/40 {
+  background-color: #f5f3ff !important;
+}
+
+html.light .hover\:bg-slate-800:hover,
+html.light .hover\:bg-slate-700:hover {
+  background-color: #cbd5e1 !important;
+}
+
+html.light .border-white\/5,
+html.light .border-white\/10,
+html.light .border-white\/15,
+html.light .border-white\/20,
+html.light .divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+/* Dark metallic Member Pass Hero keeps high-contrast light text in both themes */
+html.light .member-pass-hero-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+  color: #ffffff !important;
+}
+html.light .member-pass-hero-card .text-white {
+  color: #ffffff !important;
+}
+html.light .member-pass-hero-card .text-slate-400,
+html.light .member-pass-hero-card .text-slate-300,
+html.light .member-pass-hero-card .text-slate-200 {
+  color: #cbd5e1 !important;
+}
+html.light .member-pass-hero-card .bg-slate-950\/75 {
+  background-color: rgba(15, 23, 42, 0.72) !important;
+}
+html.light .member-pass-hero-card .bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.light .loading-spinner {
+  border-color: rgba(15, 23, 42, 0.15);
+  border-top-color: var(--primary-accent);
+}
+
+html.light .text-white {
+  color: #0f172a !important;
+}
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #1e293b !important;
+}
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+html.light .text-slate-400,
+html.light .text-slate-500 {
+  color: #475569 !important;
+}
+
+/* Preserve white text on solid accent / dark action buttons */
+html.light .bg-emerald-500.text-white,
+html.light .bg-rose-500.text-white,
+html.light .bg-rose-600.text-white,
+html.light .bg-cyan-500.text-white,
+html.light .bg-indigo-500.text-white,
+html.light .bg-violet-500.text-white,
+html.light .bg-emerald-600.text-white,
+html.light button.bg-slate-900.text-white,
+html.light #printable-receipt-area button.bg-slate-900,
+html.light #topbar-notif-badge,
+html.light #nav-unread-msg-badge,
+html.light .toast {
+  color: #ffffff !important;
+}
+html.light #printable-receipt-area button.bg-slate-900,
+html.light button.bg-slate-900.no-print {
+  background-color: #0f172a !important;
+}
+
+/* Readable semantic text tones in Light Mode */
+html.light .text-emerald-400,
+html.light .text-emerald-300,
+html.light .text-emerald-200,
+html.light .text-emerald-400\/80 {
+  color: #047857 !important;
+}
+html.light .text-cyan-400,
+html.light .text-cyan-300,
+html.light .text-sky-300,
+html.light .text-sky-300\/80,
+html.light .text-sky-400 {
+  color: #0369a1 !important;
+}
+html.light .text-amber-400,
+html.light .text-amber-300,
+html.light .text-amber-200,
+html.light .text-amber-400\/80 {
+  color: #b45309 !important;
+}
+html.light .text-rose-400,
+html.light .text-rose-300,
+html.light .text-rose-200,
+html.light .text-rose-400\/80 {
+  color: #be123c !important;
+}
+html.light .text-violet-400,
+html.light .text-violet-300 {
+  color: #6d28d9 !important;
+}
+html.light .text-indigo-400,
+html.light .text-indigo-300 {
+  color: #4338ca !important;
+}
+
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html.light select,
+html.light textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+html.light .bg-white.text-slate-900,
+html.light .bg-white.text-slate-950 {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 /* Print Optimization for Invoices */
@@ -69,7 +315,7 @@ body {
 
 /* ─── Smooth Entrance Animations ──────────────────────────── */
 .animate-fadeIn {
-  animation: fadeIn 0.3s ease-out both;
+  animation: fadeIn 0.28s ease-out both;
 }
 .animate-scaleUp {
   animation: scaleUp 0.2s ease-out both;
@@ -111,10 +357,10 @@ body {
   animation: toastIn 0.3s ease-out both;
   max-width: 420px;
 }
-.toast.success { background: rgba(16, 185, 129, 0.92); }
-.toast.error { background: rgba(239, 68, 68, 0.92); }
-.toast.warning { background: rgba(245, 158, 11, 0.92); color: #0f172a; }
-.toast.info { background: rgba(99, 102, 241, 0.92); }
+.toast.success { background: rgba(16, 185, 129, 0.94); }
+.toast.error { background: rgba(239, 68, 68, 0.94); }
+.toast.warning { background: rgba(245, 158, 11, 0.94); color: #0f172a; }
+.toast.info { background: rgba(99, 102, 241, 0.94); }
 
 @keyframes toastIn {
   from { opacity: 0; transform: translateX(100px); }
@@ -145,7 +391,7 @@ body {
 
 /* Smooth sidebar transition */
 #app-sidebar {
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
 }
 
 /* Responsive table wrapper */
@@ -157,4 +403,30 @@ body {
 button:focus-visible, a:focus-visible {
   outline: 2px solid var(--primary-accent);
   outline-offset: 2px;
+}
+
+/* Dynamic White-Label Brand Utilities */
+.nav-item.nav-active {
+  background-color: rgba(var(--primary-accent-rgb), 0.14) !important;
+  color: var(--primary-accent) !important;
+  border: 1px solid rgba(var(--primary-accent-rgb), 0.35) !important;
+}
+
+.brand-accent-btn {
+  background-color: var(--primary-accent) !important;
+  color: #020617 !important;
+}
+
+.brand-accent-text {
+  color: var(--primary-accent) !important;
+}
+
+.brand-accent-border {
+  border-color: rgba(var(--primary-accent-rgb), 0.35) !important;
+}
+
+.brand-accent-soft {
+  background-color: rgba(var(--primary-accent-rgb), 0.14) !important;
+  color: var(--primary-accent) !important;
+  border-color: rgba(var(--primary-accent-rgb), 0.35) !important;
 }

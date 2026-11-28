@@ -1,21 +1,36 @@
 import { store } from '../services/store.js';
 import { hasFeature } from '../config/features.js';
+import { escapeHtml } from '../utils/media.js';
+
+let _reportStart = '';
+let _reportEnd = '';
 
 export function renderReports() {
   const gym = store.getActiveGym();
-  const report = store.getFinancialReport();
-  const members = store.getMembers();
-  const payments = store.getPayments();
+  const dateRange = (_reportStart || _reportEnd) ? { start: _reportStart, end: _reportEnd } : null;
+  const report = store.getFinancialReport(dateRange);
+  const payments = store.getPayments(null, dateRange);
+  const expenses = store.getExpenses(dateRange);
+  const attendance = store.getAttendanceHistory(null, dateRange);
   const canExportCSV = hasFeature('csvExport', gym);
+
+  const channelList = [
+    { label: 'UPI / QR Scan', val: (report.methodBreakdown.UPI || 0) / 100, color: '#10b981', textCls: 'text-emerald-400' },
+    { label: 'Cash Counter', val: (report.methodBreakdown.Cash || 0) / 100, color: '#cbd5e1', textCls: 'text-slate-200' },
+    { label: 'Credit / Debit Card', val: (report.methodBreakdown.Card || 0) / 100, color: '#06b6d4', textCls: 'text-cyan-400' },
+    { label: 'Bank Transfer', val: (report.methodBreakdown['Bank Transfer'] || 0) / 100, color: '#818cf8', textCls: 'text-indigo-400' }
+  ];
+  const maxChannel = Math.max(1, ...channelList.map(c => c.val));
+  const revVsExpMax = Math.max(1, report.grossCollectionsRupees, report.totalExpensesRupees);
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-slate-900 border border-white/5">
         <div>
-          <h1 class="text-xl font-bold text-white tracking-tight">Executive Reports & Data Export</h1>
+          <h1 class="text-xl font-bold text-white tracking-tight">Executive Reports &amp; Data Export</h1>
           <p class="text-xs text-slate-400">
-            Reconcile collections, breakdown payment modes, and export audit files for <strong class="text-white">${gym.gymName}</strong>
+            Reconcile collections, expenses, and attendance analytics for <strong class="text-white">${escapeHtml(gym.gymName)}</strong>
           </p>
         </div>
 
@@ -34,27 +49,47 @@ export function renderReports() {
             <span class="material-symbols-outlined text-sm text-amber-400">download</span>
             <span>Payments CSV</span>
           </button>
+          <button id="btn-export-expenses-csv" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
+            <span class="material-symbols-outlined text-sm text-rose-400">download</span>
+            <span>Expenses CSV</span>
+          </button>
           ` : `
           <div class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/60 text-slate-500 border border-white/5">
             <span class="material-symbols-outlined text-sm">lock</span>
-            <span>CSV Export — Professional Plan & above</span>
+            <span>CSV Export — Professional Plan &amp; above</span>
           </div>
           `}
         </div>
       </div>
 
+      <!-- Date Range Filter Bar -->
+      <div class="p-4 rounded-2xl bg-slate-900 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Period:</span>
+          <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold ${!_reportStart && !_reportEnd ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800 text-slate-300'}" data-preset="all">All Time</button>
+          <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-preset="month">This Month</button>
+          <button type="button" class="btn-report-preset px-3 py-1.5 rounded-lg font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300" data-preset="30d">Last 30 Days</button>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="date" id="report-date-start" value="${escapeHtml(_reportStart)}" class="px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+          <span class="text-slate-500">to</span>
+          <input type="date" id="report-date-end" value="${escapeHtml(_reportEnd)}" class="px-2.5 py-1.5 bg-slate-950 border border-white/10 rounded-lg text-white font-mono" />
+          <button type="button" id="btn-apply-report-dates" class="px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Apply</button>
+        </div>
+      </div>
+
       <!-- Financial Snapshot -->
-      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Gross Collections</span>
           <div class="text-2xl font-black text-white font-mono mt-1">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</div>
-          <div class="text-xs text-emerald-400 mt-2 font-semibold">100% confirmed receipts</div>
+          <div class="text-xs text-emerald-400 mt-2 font-semibold">${payments.length} receipt${payments.length !== 1 ? 's' : ''}${report.totalDiscountsRupees > 0 ? ` • ₹${report.totalDiscountsRupees.toLocaleString('en-IN')} disc` : ''}</div>
         </div>
 
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Total Expenses</span>
           <div class="text-2xl font-black text-rose-400 font-mono mt-1">₹${report.totalExpensesRupees.toLocaleString('en-IN')}</div>
-          <div class="text-xs text-slate-400 mt-2">Facility operations</div>
+          <div class="text-xs text-slate-400 mt-2">${expenses.length} voucher${expenses.length !== 1 ? 's' : ''}</div>
         </div>
 
         <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
@@ -72,41 +107,56 @@ export function renderReports() {
           <div class="text-2xl font-black text-amber-400 font-mono mt-1">₹${report.pendingDuesRupees.toLocaleString('en-IN')}</div>
           <div class="text-xs text-slate-400 mt-2">To be collected</div>
         </div>
+
+        <div class="bg-slate-900 border border-white/5 p-5 rounded-2xl">
+          <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Gate Check-Ins</span>
+          <div class="text-2xl font-black text-cyan-400 font-mono mt-1">${attendance.length}</div>
+          <div class="text-xs text-slate-400 mt-2">In selected period</div>
+        </div>
       </div>
 
-      <!-- Payment Method Breakdown -->
-      <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
-        <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
-          <span class="material-symbols-outlined text-emerald-400">pie_chart</span>
-          <span>Payment Channel Breakdown</span>
-        </h3>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5">
-            <span class="text-xs font-semibold text-slate-400 block mb-1">UPI / QR Scan</span>
-            <div class="text-xl font-black text-emerald-400 font-mono">
-              ₹${((report.methodBreakdown.UPI || 0) / 100).toLocaleString('en-IN')}
-            </div>
+      <!-- Visual Analytics Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Payment Channel Bar Breakdown -->
+        <div class="lg:col-span-7 bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
+          <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+            <span class="material-symbols-outlined text-emerald-400">pie_chart</span>
+            <span>Payment Channel Breakdown</span>
+          </h3>
+          <div class="space-y-3.5">
+            ${channelList.map(ch => {
+              const pct = Math.round((ch.val / maxChannel) * 100);
+              return `
+                <div>
+                  <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="text-slate-300 font-semibold">${ch.label}</span>
+                    <span class="font-mono font-bold ${ch.textCls}">₹${ch.val.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-slate-950 border border-white/5 overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${ch.color};"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
+        </div>
 
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5">
-            <span class="text-xs font-semibold text-slate-400 block mb-1">Cash Counter</span>
-            <div class="text-xl font-black text-slate-200 font-mono">
-              ₹${((report.methodBreakdown.Cash || 0) / 100).toLocaleString('en-IN')}
+        <!-- Revenue vs Expense Comparison Chart -->
+        <div class="lg:col-span-5 bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md flex flex-col justify-between">
+          <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+            <span class="material-symbols-outlined text-cyan-400">bar_chart</span>
+            <span>Cashflow Comparison</span>
+          </h3>
+          <div class="flex items-end justify-around h-40 px-4 pt-4 pb-2 bg-slate-950/60 rounded-2xl border border-white/5 gap-6">
+            <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end">
+              <span class="text-[11px] font-mono font-bold text-emerald-400">₹${report.grossCollectionsRupees.toLocaleString('en-IN')}</span>
+              <div class="w-full max-w-[64px] rounded-t-xl bg-emerald-500 transition-all" style="height:${Math.max(8, Math.round((report.grossCollectionsRupees / revVsExpMax) * 100))}%;"></div>
+              <span class="text-[11px] text-slate-400 font-semibold">Revenue</span>
             </div>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5">
-            <span class="text-xs font-semibold text-slate-400 block mb-1">Credit / Debit Card</span>
-            <div class="text-xl font-black text-cyan-400 font-mono">
-              ₹${((report.methodBreakdown.Card || 0) / 100).toLocaleString('en-IN')}
-            </div>
-          </div>
-
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-white/5">
-            <span class="text-xs font-semibold text-slate-400 block mb-1">Bank Transfer</span>
-            <div class="text-xl font-black text-indigo-400 font-mono">
-              ₹${((report.methodBreakdown['Bank Transfer'] || 0) / 100).toLocaleString('en-IN')}
+            <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end">
+              <span class="text-[11px] font-mono font-bold text-rose-400">₹${report.totalExpensesRupees.toLocaleString('en-IN')}</span>
+              <div class="w-full max-w-[64px] rounded-t-xl bg-rose-500 transition-all" style="height:${Math.max(8, Math.round((report.totalExpensesRupees / revVsExpMax) * 100))}%;"></div>
+              <span class="text-[11px] text-slate-400 font-semibold">Expenses</span>
             </div>
           </div>
         </div>
@@ -116,7 +166,7 @@ export function renderReports() {
       <div class="bg-slate-900 border border-white/5 rounded-2xl p-6 shadow-md">
         <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
           <span class="material-symbols-outlined text-emerald-400">receipt</span>
-          <span>Recent Receipts Reconciled</span>
+          <span>Receipts Reconciled (${payments.length})</span>
         </h3>
 
         <div class="overflow-x-auto">
@@ -132,14 +182,23 @@ export function renderReports() {
               </tr>
             </thead>
             <tbody class="divide-y divide-white/5">
-              ${payments.map(p => `
+              ${payments.length === 0 ? `
+                <tr><td colspan="6" class="py-8 text-center text-xs text-slate-500">No payment receipts found in this date range.</td></tr>
+              ` : payments.map(p => `
                 <tr class="hover:bg-slate-800/40 transition-colors">
-                  <td class="py-3 px-3 font-mono text-xs font-bold text-emerald-400">${p.receiptNo}</td>
-                  <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${p.paidAt}</td>
-                  <td class="py-3 px-3 font-semibold text-white">${p.memberName}</td>
-                  <td class="py-3 px-3 font-mono font-bold text-white">₹${(p.amount / 100).toLocaleString('en-IN')}</td>
-                  <td class="py-3 px-3 text-xs text-slate-300">${p.method}</td>
-                  <td class="py-3 px-3 font-mono text-xs text-slate-500">${p.reference || 'DIRECT'}</td>
+                  <td class="py-3 px-3 font-mono text-xs font-bold text-emerald-400">${escapeHtml(p.receiptNo)}</td>
+                  <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${escapeHtml(p.paidAt)}</td>
+                  <td class="py-3 px-3 font-semibold text-white">${escapeHtml(p.memberName)}</td>
+                  <td class="py-3 px-3 font-mono text-xs font-bold text-white">
+                    ₹${(p.amount / 100).toLocaleString('en-IN')}
+                    ${(p.discountAmount > 0 || p.promoCode) ? `
+                      <div class="text-[10px] font-normal text-amber-400">
+                        ${p.promoCode ? `${escapeHtml(p.promoCode)} ` : ''}${p.discountAmount > 0 ? `(-₹${Math.round(p.discountAmount / 100).toLocaleString('en-IN')})` : ''}
+                      </div>
+                    ` : ''}
+                  </td>
+                  <td class="py-3 px-3 text-xs text-slate-300">${escapeHtml(p.method)}</td>
+                  <td class="py-3 px-3 font-mono text-xs text-slate-500">${escapeHtml(p.reference || 'DIRECT')}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -153,6 +212,34 @@ export function renderReports() {
 export function initReportsEvents() {
   const gym = store.getActiveGym();
   const canExportCSV = hasFeature('csvExport', gym);
+
+  document.querySelectorAll('.btn-report-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.preset;
+      const now = new Date();
+      if (preset === 'all') {
+        _reportStart = '';
+        _reportEnd = '';
+      } else if (preset === 'month') {
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        _reportStart = `${y}-${m}-01`;
+        _reportEnd = now.toISOString().split('T')[0];
+      } else if (preset === '30d') {
+        const past = new Date();
+        past.setDate(past.getDate() - 30);
+        _reportStart = past.toISOString().split('T')[0];
+        _reportEnd = now.toISOString().split('T')[0];
+      }
+      window.fitpulseRefreshView?.();
+    });
+  });
+
+  document.getElementById('btn-apply-report-dates')?.addEventListener('click', () => {
+    _reportStart = document.getElementById('report-date-start')?.value || '';
+    _reportEnd = document.getElementById('report-date-end')?.value || '';
+    window.fitpulseRefreshView?.();
+  });
 
   const csvGuard = (action) => {
     if (!canExportCSV) {
@@ -172,5 +259,9 @@ export function initReportsEvents() {
 
   document.getElementById('btn-export-payments-csv')?.addEventListener('click', () => {
     csvGuard(() => { store.exportPaymentsCSV(); showToast('Payments CSV exported!', 'success'); });
+  });
+
+  document.getElementById('btn-export-expenses-csv')?.addEventListener('click', () => {
+    csvGuard(() => { store.exportExpensesCSV(); showToast('Expenses CSV exported!', 'success'); });
   });
 }

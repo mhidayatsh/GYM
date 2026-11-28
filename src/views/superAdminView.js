@@ -1,9 +1,24 @@
 // Super Admin / Platform Developer Control Center
 // Full SaaS management: gym provisioning, subscription control, feature overrides, platform analytics
 
+import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
 import { SUBSCRIPTION_TIERS, FEATURE_MATRIX, getTierLabel, getTierBadge } from '../config/features.js';
+import { escapeHtml } from '../utils/media.js';
+
+const ACTIVE_OVERRIDE_FEATURES = [
+  { key: 'whiteLabel', label: 'White-Label Branding (Custom Logo, Colors, Topbar & Branded Portal)' },
+  { key: 'csvExport', label: 'CSV Data Exports (Members, Attendance & Payments)' },
+  { key: 'basicReports', label: 'Reports & Analytics Module' },
+  { key: 'expenses', label: 'Facility Expenses & Net Profit Tracking' },
+  { key: 'memberPlans', label: 'Membership Plans Management' },
+  { key: 'memberPortal', label: 'Member Self-Service Portal Access' },
+  { key: 'multiStaff', label: 'Multi-Staff Accounts Limit Override' },
+  { key: 'billing', label: 'POS Billing & Receipt Terminal' },
+  { key: 'checkIn', label: 'Fast Check-In Desk Terminal' },
+  { key: 'memberDirectory', label: 'Members Directory Access' }
+];
 
 export function renderSuperAdmin() {
   if (!auth.isSuperAdmin()) {
@@ -46,26 +61,55 @@ export function renderSuperAdmin() {
           <h1 class="text-2xl font-extrabold text-white">FitPulse SaaS Control Center</h1>
           <p class="text-sm text-slate-400 mt-1">Manage gym workspaces, subscriptions, features &amp; platform analytics</p>
         </div>
-        <button id="btn-provision-gym" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all shadow-lg shadow-violet-500/20">
-          <span class="material-symbols-outlined text-base">add_business</span>
-          Provision New Gym
-        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-open-bulk-logins" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-all">
+            <span class="material-symbols-outlined text-base">key</span>
+            <span>Issue Temp Logins</span>
+          </button>
+          ${isLiveFirebaseConfigured() ? `
+            <button id="btn-add-super-admin" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-all">
+              <span class="material-symbols-outlined text-base">group_add</span>
+              <span>+ Add Super Admin (Team)</span>
+            </button>
+          ` : ''}
+          <button id="btn-provision-gym" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all shadow-lg shadow-violet-500/20">
+            <span class="material-symbols-outlined text-base">add_business</span>
+            Provision New Gym
+          </button>
+        </div>
       </div>
+
+      ${isLiveFirebaseConfigured() && totalGyms === 0 ? `
+        <div class="p-5 rounded-2xl bg-gradient-to-r from-violet-500/10 via-emerald-500/10 to-cyan-500/10 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-emerald-400 text-lg">cloud_upload</span>
+              Cloud Firestore is Ready &amp; Empty
+            </h3>
+            <p class="text-xs text-slate-300 mt-1">
+              Load the 3 starter gyms (Iron Forge, Metro Fitness, Apex) into Firestore to test immediately, or click <strong>Provision New Gym</strong> above.
+            </p>
+          </div>
+          <button id="btn-seed-firestore-gyms" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shrink-0 shadow-md shadow-emerald-500/20">
+            Load Starter Gyms to Firestore
+          </button>
+        </div>
+      ` : ''}
 
       <!-- Platform KPIs -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         ${[
-          { label: 'Total Gyms', value: totalGyms, icon: 'store', color: 'violet', sub: `${activeGyms} active` },
-          { label: 'Platform MRR', value: `₹${totalMRR.toLocaleString('en-IN')}`, icon: 'payments', color: 'emerald', sub: 'Monthly Recurring Revenue' },
-          { label: 'Trial Gyms', value: trialGyms, icon: 'schedule', color: 'amber', sub: 'Need conversion' },
-          { label: 'Total Members', value: totalMembers, icon: 'group', color: 'cyan', sub: 'Across all gyms' }
+          { label: 'Total Gyms', value: totalGyms, icon: 'store', hoverCls: 'hover:border-violet-500/30', bgCls: 'bg-violet-500/10', textCls: 'text-violet-400', showAction: false, sub: `${activeGyms} active • ${suspendedGyms} suspended` },
+          { label: 'Platform MRR', value: `₹${totalMRR.toLocaleString('en-IN')}`, icon: 'payments', hoverCls: 'hover:border-emerald-500/30', bgCls: 'bg-emerald-500/10', textCls: 'text-emerald-400', showAction: false, sub: 'Monthly Recurring Revenue' },
+          { label: 'Trial Gyms', value: trialGyms, icon: 'schedule', hoverCls: 'hover:border-amber-500/30', bgCls: 'bg-amber-500/10', textCls: 'text-amber-400', showAction: trialGyms > 0, sub: 'Need conversion' },
+          { label: 'Active Gym Members', value: store.getMembers().length, icon: 'group', hoverCls: 'hover:border-cyan-500/30', bgCls: 'bg-cyan-500/10', textCls: 'text-cyan-400', showAction: false, sub: `In ${store.getActiveGym().gymName}` }
         ].map(kpi => `
-          <div class="bg-slate-900 border border-white/5 rounded-2xl p-4 hover:border-${kpi.color}-500/30 transition-colors">
+          <div class="bg-slate-900 border border-white/5 rounded-2xl p-4 ${kpi.hoverCls} transition-colors">
             <div class="flex items-start justify-between mb-3">
-              <span class="p-2 rounded-xl bg-${kpi.color}-500/10">
-                <span class="material-symbols-outlined text-${kpi.color}-400 text-xl">${kpi.icon}</span>
+              <span class="p-2 rounded-xl ${kpi.bgCls}">
+                <span class="material-symbols-outlined ${kpi.textCls} text-xl">${kpi.icon}</span>
               </span>
-              ${kpi.color === 'amber' && trialGyms > 0 ? `<span class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded-full">Action Needed</span>` : ''}
+              ${kpi.showAction ? `<span class="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded-full">Action Needed</span>` : ''}
             </div>
             <div class="text-2xl font-extrabold text-white">${kpi.value}</div>
             <div class="text-xs text-slate-500 mt-1">${kpi.label}</div>
@@ -142,9 +186,9 @@ export function renderSuperAdmin() {
             </select>
           </div>
           <div>
-            <label class="text-xs text-slate-400 mb-1 block">Feature to Override</label>
+            <label class="text-xs text-slate-400 mb-1 block">Feature to Override (Active Platform Modules)</label>
             <select id="sa-override-feature" class="w-full bg-slate-800 border border-white/10 text-slate-200 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-violet-500/50">
-              ${Object.keys(FEATURE_MATRIX).map(f => `<option value="${f}">${f.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}</option>`).join('')}
+              ${ACTIVE_OVERRIDE_FEATURES.filter(f => f.key in FEATURE_MATRIX).map(f => `<option value="${f.key}">${f.label}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -163,6 +207,53 @@ export function renderSuperAdmin() {
           </button>
         </div>
       </div>
+
+      <!-- Platform Developer Team (Multiple Super Admins) -->
+      ${isLiveFirebaseConfigured() ? `
+        <div class="bg-slate-900 border border-cyan-500/20 rounded-2xl p-5">
+          <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-cyan-400 text-base">shield_person</span>
+              <h3 class="text-sm font-bold text-white">Platform Developer Team (Super Admins)</h3>
+            </div>
+            <button type="button" id="btn-add-super-admin-inline" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30">
+              + Add Co-Developer / Super Admin
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            ${store.getPlatformAdmins().map(admin => {
+              const isSelf = admin.uid === auth.getCurrentUser()?.uid;
+              return `
+                <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-white truncate">${escapeHtml(admin.fullName)} ${isSelf ? '<span class="text-[10px] text-emerald-400">(You)</span>' : ''}</div>
+                    <div class="text-[11px] text-slate-400 truncate">${escapeHtml(admin.email)}</div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${admin.status === 'disabled' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-violet-500/15 text-violet-300 border border-violet-500/30'}">
+                      ${admin.status === 'disabled' ? 'DISABLED' : 'SUPER ADMIN'}
+                    </span>
+                    ${!isSelf ? `
+                      <button type="button" class="btn-toggle-superadmin-status px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10" data-uid="${escapeHtml(admin.uid)}" data-status="${admin.status || 'active'}">
+                        ${admin.status === 'disabled' ? 'Enable' : 'Disable'}
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            ${store.getPlatformInvites().map(inv => `
+              <div class="p-3.5 rounded-xl bg-slate-950/70 border border-amber-500/20 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate">${escapeHtml(inv.fullName)}</div>
+                  <div class="text-[11px] text-slate-400 truncate">${escapeHtml(inv.email)}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">INVITED (GOOGLE)</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       <!-- Audit Log -->
       <div class="bg-slate-900 border border-white/5 rounded-2xl p-5">
@@ -199,7 +290,7 @@ export function renderSuperAdmin() {
             <span class="material-symbols-outlined text-xl">close</span>
           </button>
         </div>
-        <div class="p-6 space-y-4">
+        <form onsubmit="return false;" class="p-6 space-y-4">
           <div class="grid grid-cols-2 gap-4">
             <div class="col-span-2">
               <label class="text-xs text-slate-400 block mb-1">Gym / Business Name *</label>
@@ -215,8 +306,14 @@ export function renderSuperAdmin() {
             </div>
             <div class="col-span-2">
               <label class="text-xs text-slate-400 block mb-1">Owner Email *</label>
-              <input id="provision-owner-email" type="email" placeholder="owner@gymname.com" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
+              <input id="provision-owner-email" type="email" autocomplete="email" placeholder="owner@gymname.com" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
             </div>
+            ${isLiveFirebaseConfigured() ? `
+              <div class="col-span-2">
+                <label class="text-xs text-slate-400 block mb-1">Owner Initial Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
+                <input id="provision-owner-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank if owner will sign in via Google invite" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
+              </div>
+            ` : ''}
             <div>
               <label class="text-xs text-slate-400 block mb-1">City</label>
               <input id="provision-city" type="text" placeholder="e.g. Pune" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
@@ -231,10 +328,10 @@ export function renderSuperAdmin() {
               </select>
             </div>
           </div>
-        </div>
+        </form>
         <div class="p-5 border-t border-white/5 flex gap-3">
-          <button class="btn-close-modal flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
-          <button id="btn-submit-provision" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all">
+          <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
+          <button type="button" id="btn-submit-provision" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all">
             Create Workspace
           </button>
         </div>
@@ -296,6 +393,155 @@ export function renderSuperAdmin() {
         </div>
       </div>
     </div>
+
+    <!-- Add Owner / Co-Owner Modal -->
+    <div id="modal-add-owner" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl w-full max-w-md shadow-2xl animate-fadeIn">
+        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white">Add Gym Owner / Co-Owner</h3>
+            <p id="owner-modal-gym-name" class="text-xs text-slate-400 mt-0.5"></p>
+          </div>
+          <button class="btn-close-modal p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+        <form id="form-add-co-owner" class="p-6 space-y-3.5 text-xs">
+          <input type="hidden" id="owner-modal-gym-id" />
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Owner Full Name *</label>
+            <input id="co-owner-name" type="text" required placeholder="e.g. Amit Verma" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Owner Email *</label>
+            <input id="co-owner-email" type="email" required placeholder="partner@gym.com" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Owner Phone</label>
+            <input id="co-owner-phone" type="tel" placeholder="+91 98765 00000" class="w-full bg-slate-800 border border-white/10 text-white font-mono rounded-xl px-3 py-2.5" />
+          </div>
+          ${isLiveFirebaseConfigured() ? `
+            <div>
+              <label class="text-slate-300 font-semibold block mb-1">Initial Login Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
+              <input id="co-owner-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+            </div>
+          ` : ''}
+          <div class="pt-3 border-t border-white/5 flex gap-3">
+            <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
+            <button type="submit" id="btn-submit-co-owner" class="flex-1 py-2.5 rounded-xl font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all">
+              Add Gym Owner
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Add Platform Developer / Super Admin Modal -->
+    <div id="modal-add-super-admin" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl w-full max-w-md shadow-2xl animate-fadeIn">
+        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white">Add Platform Super Admin</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Grants full Developer Console access across all gyms</p>
+          </div>
+          <button class="btn-close-modal p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+        <form id="form-add-super-admin" class="p-6 space-y-3.5 text-xs">
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Developer Full Name *</label>
+            <input id="sa-team-name" type="text" required placeholder="e.g. Aman Ansari" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Work / Google Email *</label>
+            <input id="sa-team-email" type="email" required placeholder="teammate@gmail.com" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Phone Number</label>
+            <input id="sa-team-phone" type="tel" placeholder="+91 98765 00000" class="w-full bg-slate-800 border border-white/10 text-white font-mono rounded-xl px-3 py-2.5" />
+          </div>
+          <div>
+            <label class="text-slate-300 font-semibold block mb-1">Initial Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
+            <input id="sa-team-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank so teammate can Sign in with Google" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+          </div>
+          <div class="pt-3 border-t border-white/5 flex gap-3">
+            <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
+            <button type="submit" id="btn-submit-super-admin" class="flex-1 py-2.5 rounded-xl font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-all">
+              Add Super Admin
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Bulk Issue Temporary Logins Modal (Owners + Existing Members) -->
+    <div id="modal-bulk-temp-logins" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl w-full max-w-2xl shadow-2xl animate-fadeIn max-h-[90vh] overflow-y-auto">
+        <div class="p-6 border-b border-white/5 flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-emerald-400">key</span>
+              <span>Issue Temporary Passwords for Existing Owners &amp; Members</span>
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Creates real Firebase Auth logins for existing gyms and members without active logins yet</p>
+          </div>
+          <button class="btn-close-modal p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white">
+            <span class="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+        <form id="form-bulk-temp-logins" class="p-6 space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="text-slate-300 font-semibold block mb-1">Temporary Owner Password (min 6 chars)</label>
+              <input id="bulk-temp-owner-pwd" type="text" required minlength="6" value="Owner@1234" class="w-full bg-slate-950 border border-white/10 text-emerald-300 font-mono rounded-xl px-3 py-2.5" />
+            </div>
+            <div>
+              <label class="text-slate-300 font-semibold block mb-1">Temporary Member Password (min 6 chars)</label>
+              <input id="bulk-temp-member-pwd" type="text" required minlength="6" value="Member@1234" class="w-full bg-slate-950 border border-white/10 text-cyan-300 font-mono rounded-xl px-3 py-2.5" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-6 flex-wrap text-slate-300">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="bulk-include-owners" checked class="rounded bg-slate-950 border-white/20" />
+              <span>Provision Existing Gym Owners (${allGyms.length} gyms)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="bulk-include-members" checked class="rounded bg-slate-950 border-white/20" />
+              <span>Provision All Existing Members (across all gyms)</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button type="submit" id="btn-run-bulk-logins" class="px-5 py-2.5 rounded-xl font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20">
+              Generate Temporary Logins Now
+            </button>
+            <button type="button" id="btn-copy-bulk-results" class="hidden px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
+              Copy All Credentials
+            </button>
+          </div>
+
+          <div id="bulk-temp-results-wrap" class="hidden border-t border-white/5 pt-4 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Generated Credentials Report</div>
+            <div class="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-white/10">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-950 text-slate-400 uppercase">
+                  <tr>
+                    <th class="py-2 px-3">Role</th>
+                    <th class="py-2 px-3">Name &amp; Gym</th>
+                    <th class="py-2 px-3">Email (User ID)</th>
+                    <th class="py-2 px-3">Temp Password</th>
+                    <th class="py-2 px-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="bulk-temp-results-body" class="divide-y divide-white/5 bg-slate-950/40"></tbody>
+              </table>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
   `;
 }
 
@@ -305,6 +551,7 @@ function renderGymRows(gyms) {
   return gyms.map(gym => {
     const sub = gym.subscriptionTier || {};
     const tierInfo = SUBSCRIPTION_TIERS[sub.tier] || SUBSCRIPTION_TIERS['standard'];
+    const isCurrentActive = gym.gymId === store.data.activeGymId;
     const memberCount = store.data.members.filter(m => m.gymId === gym.gymId).length;
     const daysToExpiry = sub.expiresAt
       ? Math.ceil((new Date(sub.expiresAt) - new Date()) / (1000 * 60 * 60 * 24))
@@ -336,12 +583,14 @@ function renderGymRows(gyms) {
               <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${tierInfo.badgeClass}">${tierInfo.label}</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusBadge}">${sub.status?.toUpperCase()}</span>
-                <span class="text-[10px] text-slate-500">${memberCount} member${memberCount !== 1 ? 's' : ''}</span>
+                <span class="text-[10px] text-slate-500">${isCurrentActive || !isLiveFirebaseConfigured() ? `${memberCount} member${memberCount !== 1 ? 's' : ''}` : 'Switch workspace to inspect'}</span>
                 ${daysToExpiry !== null ? `<span class="text-[10px] text-slate-500">expires ${daysToExpiry < 0 ? Math.abs(daysToExpiry) + 'd ago' : 'in ' + daysToExpiry + 'd'}</span>` : ''}
               </div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            ${!isCurrentActive ? `<button class="btn-switch-sa-gym text-[11px] px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-bold transition-colors" data-gym-id="${gym.gymId}">Inspect</button>` : `<span class="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">Active</span>`}
+            ${isLiveFirebaseConfigured() ? `<button class="btn-add-gym-owner text-[11px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 font-bold transition-colors" data-gym-id="${gym.gymId}" data-gym-name="${gym.gymName}">+ Add Owner</button>` : ''}
             ${sub.status === 'suspended'
               ? `<button class="btn-reactivate-gym text-[11px] px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold transition-colors" data-gym-id="${gym.gymId}">Reactivate</button>`
               : `<button class="btn-suspend-gym text-[11px] px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold transition-colors" data-gym-id="${gym.gymId}" data-gym-name="${gym.gymName}">Suspend</button>`
@@ -356,6 +605,9 @@ function renderGymRows(gyms) {
               data-suspend-reason="${sub.suspendedReason || ''}">
               Edit Plan
             </button>
+            <button class="btn-delete-sa-gym text-[11px] px-2.5 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-bold transition-colors" data-gym-id="${gym.gymId}" data-gym-name="${gym.gymName}" title="Delete Gym Workspace">
+              Delete
+            </button>
           </div>
         </div>
       </div>
@@ -368,31 +620,233 @@ export function initSuperAdminEvents() {
 
   const provisionModal = document.getElementById('modal-provision-gym');
   const subModal = document.getElementById('modal-edit-subscription');
+  const ownerModal = document.getElementById('modal-add-owner');
+  const superAdminModal = document.getElementById('modal-add-super-admin');
+  const bulkLoginsModal = document.getElementById('modal-bulk-temp-logins');
 
   // Open/close modals
   document.getElementById('btn-provision-gym')?.addEventListener('click', () => {
     provisionModal?.classList.remove('hidden');
+  });
+  document.getElementById('btn-open-bulk-logins')?.addEventListener('click', () => {
+    bulkLoginsModal?.classList.remove('hidden');
+  });
+  [document.getElementById('btn-add-super-admin'), document.getElementById('btn-add-super-admin-inline')].forEach(b => {
+    b?.addEventListener('click', () => superAdminModal?.classList.remove('hidden'));
   });
 
   document.querySelectorAll('.btn-close-modal').forEach(btn => {
     btn.addEventListener('click', () => {
       provisionModal?.classList.add('hidden');
       subModal?.classList.add('hidden');
+      ownerModal?.classList.add('hidden');
+      superAdminModal?.classList.add('hidden');
+      bulkLoginsModal?.classList.add('hidden');
     });
   });
 
   // Backdrop close
-  [provisionModal, subModal].forEach(modal => {
+  [provisionModal, subModal, ownerModal, superAdminModal, bulkLoginsModal].forEach(modal => {
     modal?.addEventListener('click', (e) => {
       if (e.target === modal) modal.classList.add('hidden');
     });
   });
 
+  let _lastBulkCopyText = '';
+  document.getElementById('form-bulk-temp-logins')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ownerPwd = document.getElementById('bulk-temp-owner-pwd')?.value?.trim() || 'Owner@1234';
+    const memberPwd = document.getElementById('bulk-temp-member-pwd')?.value?.trim() || 'Member@1234';
+    const incOwners = Boolean(document.getElementById('bulk-include-owners')?.checked);
+    const incMembers = Boolean(document.getElementById('bulk-include-members')?.checked);
+    const runBtn = document.getElementById('btn-run-bulk-logins');
+    const copyBtn = document.getElementById('btn-copy-bulk-results');
+    const wrap = document.getElementById('bulk-temp-results-wrap');
+    const tbody = document.getElementById('bulk-temp-results-body');
+
+    if (!incOwners && !incMembers) {
+      showToast('Select at least Owners or Members.', 'warning');
+      return;
+    }
+
+    if (runBtn) {
+      runBtn.disabled = true;
+      runBtn.textContent = 'Provisioning Accounts...';
+    }
+    try {
+      const results = await auth.provisionBulkTempAccounts({
+        gyms: incOwners ? store.getAllGyms() : [],
+        members: incMembers ? store.getMembers() : [],
+        ownerPassword: ownerPwd,
+        memberPassword: memberPwd,
+        fetchAllMembers: incMembers
+      });
+      if (tbody) {
+        tbody.innerHTML = results.map(r => `
+          <tr>
+            <td class="py-2 px-3 font-bold ${r.role === 'gym_owner' ? 'text-emerald-400' : 'text-cyan-400'} uppercase">${escapeHtml(r.role.replace('_', ' '))}</td>
+            <td class="py-2 px-3 text-white font-semibold">${escapeHtml(r.name)} <span class="text-slate-500 block text-[10px]">${escapeHtml(r.gymName)} ${r.memberId ? `(${escapeHtml(r.memberId)})` : ''}</span></td>
+            <td class="py-2 px-3 font-mono text-slate-200">${escapeHtml(r.email)}</td>
+            <td class="py-2 px-3 font-mono text-amber-300 font-bold">${escapeHtml(r.tempPassword)}</td>
+            <td class="py-2 px-3 font-semibold ${r.status === 'Created' || r.status === 'Demo Ready' ? 'text-emerald-400' : 'text-slate-400'}">${escapeHtml(r.status)}</td>
+          </tr>
+        `).join('');
+      }
+      _lastBulkCopyText = results
+        .map(r => `[${r.role.toUpperCase()}] ${r.name} (${r.gymName}) | Email: ${r.email} | Password: ${r.tempPassword} | Status: ${r.status}`)
+        .join('\n');
+      wrap?.classList.remove('hidden');
+      copyBtn?.classList.remove('hidden');
+      const createdCount = results.filter(r => r.status === 'Created' || r.status === 'Demo Ready').length;
+      showToast(`Processed ${results.length} accounts (${createdCount} newly created)!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (runBtn) {
+        runBtn.disabled = false;
+        runBtn.textContent = 'Generate Temporary Logins Now';
+      }
+    }
+  });
+
+  document.getElementById('btn-copy-bulk-results')?.addEventListener('click', async () => {
+    if (!_lastBulkCopyText) return;
+    try {
+      await navigator.clipboard.writeText(_lastBulkCopyText);
+      showToast('All temporary credentials copied to clipboard!', 'success');
+    } catch (_) {
+      showToast('Please select and copy from the table above.', 'info');
+    }
+  });
+
+  document.getElementById('form-add-super-admin')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fullName = document.getElementById('sa-team-name')?.value?.trim();
+    const email = document.getElementById('sa-team-email')?.value?.trim();
+    const phone = document.getElementById('sa-team-phone')?.value?.trim() || '';
+    const password = document.getElementById('sa-team-password')?.value || '';
+    const submitBtn = document.getElementById('btn-submit-super-admin');
+
+    if (!fullName || !email) return;
+    if (password && password.length < 6) {
+      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Adding...';
+    }
+    try {
+      const res = await auth.provisionAccount({
+        fullName,
+        email,
+        password,
+        phone,
+        role: ROLES.SUPER_ADMIN,
+        gymId: 'platform'
+      });
+      showToast(
+        res.mode === 'created'
+          ? `Super Admin created for ${res.email}! They can sign in now.`
+          : `Google Sign-In Super Admin invite sent to ${res.email}!`,
+        'success'
+      );
+      superAdminModal?.classList.add('hidden');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Add Super Admin';
+      }
+    }
+  });
+
+  document.querySelectorAll('.btn-toggle-superadmin-status').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const uid = btn.dataset.uid;
+      const curStatus = btn.dataset.status;
+      const nextStatus = curStatus === 'disabled' ? 'active' : 'disabled';
+      try {
+        await auth.toggleStaffStatus(uid, nextStatus);
+        showToast(`Developer account ${nextStatus === 'disabled' ? 'disabled' : 'enabled'}.`, 'info');
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+
+  // Seed Starter Gyms to Firestore (first boot helper)
+  document.getElementById('btn-seed-firestore-gyms')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Seeding Firestore...';
+    try {
+      const count = await store.seedSampleGymsToFirestore();
+      showToast(`Seeded ${count} starter gyms to Cloud Firestore!`, 'success');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(`Seed failed: ${err.message}`, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Load Starter Gyms to Firestore';
+    }
+  });
+
+  document.getElementById('form-add-co-owner')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const gymId = document.getElementById('owner-modal-gym-id')?.value;
+    const fullName = document.getElementById('co-owner-name')?.value?.trim();
+    const email = document.getElementById('co-owner-email')?.value?.trim();
+    const phone = document.getElementById('co-owner-phone')?.value?.trim() || '';
+    const password = document.getElementById('co-owner-password')?.value || '';
+    const submitBtn = document.getElementById('btn-submit-co-owner');
+
+    if (!gymId || !fullName || !email) return;
+    if (password && password.length < 6) {
+      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Creating...';
+    }
+    try {
+      const res = await auth.provisionAccount({
+        fullName,
+        email,
+        password,
+        phone,
+        role: ROLES.GYM_OWNER,
+        gymId
+      });
+      showToast(
+        res.mode === 'created'
+          ? `Gym Owner login created for ${res.email}!`
+          : `Google Sign-In owner invite sent to ${res.email}!`,
+        'success'
+      );
+      ownerModal?.classList.add('hidden');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Add Gym Owner';
+      }
+    }
+  });
+
   // Provision gym submit
-  document.getElementById('btn-submit-provision')?.addEventListener('click', () => {
+  document.getElementById('btn-submit-provision')?.addEventListener('click', async () => {
     const gymName = document.getElementById('provision-gym-name')?.value?.trim();
     const ownerName = document.getElementById('provision-owner-name')?.value?.trim();
     const ownerEmail = document.getElementById('provision-owner-email')?.value?.trim();
+    const ownerPassword = document.getElementById('provision-owner-password')?.value || '';
     const ownerPhone = document.getElementById('provision-owner-phone')?.value?.trim();
     const city = document.getElementById('provision-city')?.value?.trim();
     const tier = document.getElementById('provision-tier')?.value;
@@ -405,16 +859,47 @@ export function initSuperAdminEvents() {
       showToast('Please enter a valid owner email address.', 'error');
       return;
     }
+    if (ownerPassword && ownerPassword.length < 6) {
+      showToast('Owner password must be at least 6 characters (or leave blank for Google invite).', 'warning');
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-submit-provision');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Provisioning...';
+    }
 
     try {
-      const newGym = store.provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, city, tier });
+      const newGym = await store.provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, city, tier });
+      let authNote = '';
+      if (isLiveFirebaseConfigured()) {
+        const res = await auth.provisionAccount({
+          fullName: ownerName,
+          email: ownerEmail,
+          password: ownerPassword,
+          phone: ownerPhone,
+          role: ROLES.GYM_OWNER,
+          gymId: newGym.gymId
+        });
+        if (res.uid) {
+          newGym.ownerUid = res.uid;
+          await store._fsSet('gyms', newGym.gymId, newGym, true, true);
+        }
+        authNote = res.mode === 'created'
+          ? ' Owner login account created in Firebase Auth.'
+          : ' Google invite created for owner email.';
+      }
       provisionModal?.classList.add('hidden');
-      showToast(`✅ Gym workspace "${newGym.gymName}" provisioned successfully!`, 'success');
-      // Refresh the view
-      document.getElementById('sa-gym-table').innerHTML = renderGymRows(store.getAllGyms());
-      bindGymRowEvents();
+      showToast(`Gym workspace "${newGym.gymName}" provisioned!${authNote}`, 'success');
+      window.fitpulseRefreshView?.();
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Create Workspace';
+      }
     }
   });
 
@@ -435,13 +920,17 @@ export function initSuperAdminEvents() {
   document.getElementById('btn-override-disable')?.addEventListener('click', () => {
     applyOverride(false);
   });
-  document.getElementById('btn-override-remove')?.addEventListener('click', () => {
+  document.getElementById('btn-override-remove')?.addEventListener('click', async () => {
     const gymId = document.getElementById('sa-override-gym')?.value;
     const feature = document.getElementById('sa-override-feature')?.value;
     if (!gymId || !feature) return;
-    store.removeFeatureOverride(gymId, feature);
-    showToast(`Override for "${feature}" removed — reverted to tier default.`, 'info');
-    updateOverridePanel(gymId);
+    try {
+      await store.removeFeatureOverride(gymId, feature);
+      showToast(`Override for "${feature}" removed — reverted to tier default.`, 'info');
+      updateOverridePanel(gymId);
+    } catch (err) {
+      showToast(`Error: ${err.message}`, 'error');
+    }
   });
 
   // Status modal toggle
@@ -453,7 +942,8 @@ export function initSuperAdminEvents() {
   });
 
   // Save subscription changes
-  document.getElementById('btn-save-subscription')?.addEventListener('click', () => {
+  document.getElementById('btn-save-subscription')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
     const gymId = document.getElementById('sub-modal-gym-id')?.value;
     const tier = document.getElementById('sub-modal-tier')?.value;
     const status = document.getElementById('sub-modal-status')?.value;
@@ -464,9 +954,12 @@ export function initSuperAdminEvents() {
     if (!gymId) return;
 
     const tierPrices = { trial: 0, standard: 999, professional: 1999, white_label_pro: 2499 };
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
 
     try {
-      store.updateGymSubscription(gymId, {
+      await store.updateGymSubscription(gymId, {
         tier,
         status,
         billingCycle: billing,
@@ -476,10 +969,11 @@ export function initSuperAdminEvents() {
       });
       subModal?.classList.add('hidden');
       showToast(`Subscription updated for ${store.getGymById(gymId)?.gymName}`, 'success');
-      document.getElementById('sa-gym-table').innerHTML = renderGymRows(store.getAllGyms());
-      bindGymRowEvents();
+      window.fitpulseRefreshView?.();
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
+      btn.disabled = false;
+      btn.textContent = origText;
     }
   });
 
@@ -487,6 +981,16 @@ export function initSuperAdminEvents() {
 }
 
 function bindGymRowEvents() {
+  document.querySelectorAll('.btn-switch-sa-gym').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const { gymId } = btn.dataset;
+      if (!gymId) return;
+      await store.switchGym(gymId);
+      showToast(`Switched active workspace to ${store.getActiveGym().gymName}`, 'info');
+      window.fitpulseRefreshView?.();
+    });
+  });
+
   // Edit subscription buttons
   document.querySelectorAll('.btn-edit-subscription').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -509,20 +1013,31 @@ function bindGymRowEvents() {
     });
   });
 
+  document.querySelectorAll('.btn-add-gym-owner').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('owner-modal-gym-id').value = btn.dataset.gymId || '';
+      document.getElementById('owner-modal-gym-name').textContent = `Workspace: ${btn.dataset.gymName || ''}`;
+      document.getElementById('form-add-co-owner')?.reset();
+      document.getElementById('modal-add-owner')?.classList.remove('hidden');
+    });
+  });
+
   // Suspend buttons
   document.querySelectorAll('.btn-suspend-gym').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const { gymId, gymName } = btn.dataset;
-      const reason = window.confirm(`Suspend "${gymName}"? Click OK to confirm.`)
-        ? 'Suspended by Platform Administrator'
-        : null;
-      if (!reason) return;
+      const ok = await window.showConfirmModal?.({
+        title: `Suspend "${gymName}"?`,
+        message: 'Staff will be locked out of all gym modules until reactivated.',
+        confirmLabel: 'Suspend Gym',
+        dangerous: true
+      });
+      if (!ok) return;
 
       try {
-        store.suspendGym(gymId, reason);
+        await store.suspendGym(gymId, 'Suspended by Platform Administrator');
         showToast(`Gym "${gymName}" has been suspended.`, 'warning');
-        document.getElementById('sa-gym-table').innerHTML = renderGymRows(store.getAllGyms());
-        bindGymRowEvents();
+        window.fitpulseRefreshView?.();
       } catch (err) {
         showToast(`Error: ${err.message}`, 'error');
       }
@@ -531,13 +1046,33 @@ function bindGymRowEvents() {
 
   // Reactivate buttons
   document.querySelectorAll('.btn-reactivate-gym').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const { gymId } = btn.dataset;
       try {
-        const gym = store.reactivateGym(gymId);
+        const gym = await store.reactivateGym(gymId);
         showToast(`Gym "${gym.gymName}" reactivated successfully!`, 'success');
-        document.getElementById('sa-gym-table').innerHTML = renderGymRows(store.getAllGyms());
-        bindGymRowEvents();
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(`Error: ${err.message}`, 'error');
+      }
+    });
+  });
+
+  // Delete Gym workspace
+  document.querySelectorAll('.btn-delete-sa-gym').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const { gymId, gymName } = btn.dataset;
+      const ok = await window.showConfirmModal?.({
+        title: `Delete "${gymName}"?`,
+        message: 'This deletes the gym workspace configuration from the platform.',
+        confirmLabel: 'Delete Workspace',
+        dangerous: true
+      });
+      if (!ok) return;
+      try {
+        await store.deleteGym(gymId);
+        showToast(`Deleted workspace "${gymName}".`, 'info');
+        window.fitpulseRefreshView?.();
       } catch (err) {
         showToast(`Error: ${err.message}`, 'error');
       }
@@ -570,19 +1105,19 @@ function updateOverridePanel(gymId) {
     return;
   }
 
-  overrideEl.innerHTML = `<strong class="text-white">${gym.gymName}</strong> overrides: ` +
+  overrideEl.innerHTML = `<strong class="text-white">${escapeHtml(gym.gymName)}</strong> overrides: ` +
     Object.entries(overrides).map(([f, v]) =>
-      `<span class="${v ? 'text-emerald-400' : 'text-rose-400'}">${f}=${v ? '✓' : '✗'}</span>`
+      `<span class="${v ? 'text-emerald-400' : 'text-rose-400'}">${escapeHtml(f)}=${v ? '✓' : '✗'}</span>`
     ).join(', ');
 }
 
-function applyOverride(enabled) {
+async function applyOverride(enabled) {
   const gymId = document.getElementById('sa-override-gym')?.value;
   const feature = document.getElementById('sa-override-feature')?.value;
   if (!gymId || !feature) return;
 
   try {
-    store.setFeatureOverride(gymId, feature, enabled);
+    await store.setFeatureOverride(gymId, feature, enabled);
     const gym = store.getGymById(gymId);
     showToast(`Feature "${feature}" ${enabled ? 'ENABLED' : 'DISABLED'} for ${gym.gymName}`, enabled ? 'success' : 'warning');
     updateOverridePanel(gymId);
