@@ -9,6 +9,19 @@ let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
 let _portalKnownAnnIds = new Set();
 let _portalKnownMsgIds = new Set();
 let _portalScopeKey = '';
+let _portalSubSig = '';
+
+function parsePosRequestTag(rawBody) {
+  const str = String(rawBody || '');
+  const match = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
+  if (!match) return { cleanBody: str, req: null };
+  const params = new URLSearchParams(match[1]);
+  const planId = params.get('plan') || '';
+  const promo = params.get('promo') || '';
+  const ref = params.get('ref') || '';
+  const cleanBody = str.replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '').trim();
+  return { cleanBody, req: planId ? { planId, promo, ref } : null };
+}
 
 const PORTAL_PRIORITY_STYLES = {
   urgent: 'border-rose-500/40 bg-rose-500/10',
@@ -65,8 +78,21 @@ function buildPortalChatMessagesHtml(chatMessages, gymName) {
     `;
   }
 
+  const plans = store.getPlans();
+
   return chatMessages.map(msg => {
     const isMine = msg.senderRole === 'member';
+    const parsed = parsePosRequestTag(msg.body);
+    const reqPlan = parsed.req ? plans.find(p => p.planId === parsed.req.planId) : null;
+    const reqBadgeHtml = parsed.req ? `
+      <div class="mt-2 pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap text-[10px]">
+        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
+          Plan: ${escapeHtml(reqPlan?.name || 'Membership Plan')}
+        </span>
+        ${parsed.req.promo ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-bold">${escapeHtml(parsed.req.promo)}</span>` : ''}
+        ${parsed.req.ref ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono">UTR: ${escapeHtml(parsed.req.ref)}</span>` : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Pay at Desk</span>'}
+      </div>
+    ` : '';
     return `
       <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
         <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs ${isMine ? 'bg-emerald-500/15 border border-emerald-500/30 text-white rounded-br-sm' : 'bg-slate-800 border border-white/10 text-slate-100 rounded-bl-sm'}">
@@ -74,7 +100,8 @@ function buildPortalChatMessagesHtml(chatMessages, gymName) {
             <span class="font-bold truncate ${isMine ? 'text-emerald-300' : 'text-cyan-400'}">${isMine ? 'You' : escapeHtml(msg.senderName)}</span>
             <span class="text-slate-500 font-mono whitespace-nowrap shrink-0">${escapeHtml(msg.createdAt)}</span>
           </div>
-          <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.body)}</div>
+          <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(parsed.cleanBody)}</div>
+          ${reqBadgeHtml}
         </div>
       </div>
     `;
@@ -155,14 +182,63 @@ export function syncMemberPortalLive() {
     navBadgeEl.classList.toggle('hidden', unreadReplies <= 0);
   }
 
+  const subSig = `${member.currentSubscription?.planId || ''}:${member.currentSubscription?.status || ''}:${member.currentSubscription?.endDate || ''}:${member.totalOutstandingBalance || 0}`;
+  const isModalClosed = document.getElementById('modal-portal-renew')?.classList.contains('hidden') !== false &&
+    document.getElementById('modal-portal-single-receipt')?.classList.contains('hidden') !== false;
+  const isTypingInPortal = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '');
+  if (_portalSubSig && _portalSubSig !== subSig && isModalClosed && !isTypingInPortal) {
+    _portalSubSig = subSig;
+    window.fitpulseRefreshView?.();
+    return;
+  }
+  _portalSubSig = subSig;
+
+  const memberAttendance = store.getAttendanceHistory(member.memberId);
+  const attStats = computeAttendanceStats(memberAttendance);
+  const primaryColor = gym.branding?.primaryColor || '#10b981';
+
   const todayBadgeEl = document.getElementById('portal-home-today-badge');
   if (todayBadgeEl) {
-    const memberAttendance = store.getAttendanceHistory(member.memberId);
-    const attStats = computeAttendanceStats(memberAttendance);
     if (attStats.checkedInToday) {
       todayBadgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0';
       todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs">verified</span><span>Checked In • ${escapeHtml(attStats.checkedInToday.checkInTime || 'Today')}</span>`;
+    } else {
+      todayBadgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-900 text-slate-400 border border-white/10 whitespace-nowrap shrink-0';
+      todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs text-slate-500">qr_code_2</span><span>Not Checked In Today</span>`;
     }
+  }
+
+  const quickFitnessCountEl = document.getElementById('portal-quick-fitness-count');
+  if (quickFitnessCountEl) quickFitnessCountEl.textContent = String(memberAttendance.length);
+
+  const weeklyStripEl = document.getElementById('portal-weekly-strip');
+  if (weeklyStripEl) {
+    const stripSig = `${attStats.todayStr}:${attStats.weekVisits}:${attStats.streakDays}:${primaryColor}`;
+    if (weeklyStripEl.dataset.sig !== stripSig) {
+      weeklyStripEl.innerHTML = buildWeeklyStripHtml(attStats, primaryColor);
+      weeklyStripEl.dataset.sig = stripSig;
+    }
+  }
+
+  const passBannerEl = document.getElementById('portal-pass-checkin-banner');
+  if (passBannerEl) {
+    if (attStats.checkedInToday) {
+      passBannerEl.className = 'w-full mb-3 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5';
+      passBannerEl.innerHTML = `<span class="material-symbols-outlined text-sm">check_circle</span><span>Checked In Today at ${escapeHtml(attStats.checkedInToday.checkInTime)}</span>`;
+    } else if (member.currentSubscription?.status === 'frozen') {
+      passBannerEl.className = 'w-full mb-3 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-bold text-center';
+      passBannerEl.textContent = `Frozen until ${member.currentSubscription.frozenUntil || 'desk resume'}`;
+    } else {
+      passBannerEl.className = 'hidden';
+      passBannerEl.innerHTML = '';
+    }
+  }
+
+  const passLastCheckinEl = document.getElementById('portal-pass-last-checkin');
+  if (passLastCheckinEl) {
+    passLastCheckinEl.textContent = memberAttendance[0]
+      ? `${memberAttendance[0].dateString} • ${memberAttendance[0].checkInTime}`
+      : 'No check-ins logged yet';
   }
 
   if (_portalActiveTab === 'messages' && unreadReplies > 0) {
@@ -556,7 +632,7 @@ export function renderMemberPortal() {
             <div class="grid grid-cols-4 gap-2">
               <button type="button" id="btn-quick-workouts" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-cyan-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
                 <span class="material-symbols-outlined text-xl text-cyan-400">fitness_center</span>
-                <span class="text-xs font-bold text-white">${memberAttendance.length}</span>
+                <span id="portal-quick-fitness-count" class="text-xs font-bold text-white">${memberAttendance.length}</span>
                 <span class="text-[10px] text-slate-400">Fitness</span>
               </button>
               <button type="button" id="btn-quick-invoices" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-emerald-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
@@ -572,13 +648,15 @@ export function renderMemberPortal() {
               </button>
               <button type="button" id="btn-quick-renew" class="p-3 rounded-2xl bg-slate-900 border border-white/5 hover:border-amber-500/30 flex flex-col items-center justify-center gap-1 transition-all active:scale-95">
                 <span class="material-symbols-outlined text-xl text-amber-400">autorenew</span>
-                <span class="text-xs font-bold text-white">Renew</span>
-                <span class="text-[10px] text-slate-400">Plans</span>
+                <span class="text-xs font-bold text-white">Plans</span>
+                <span class="text-[10px] text-slate-400">Upgrade</span>
               </button>
             </div>
 
             <!-- Weekly Consistency Strip -->
-            ${buildWeeklyStripHtml(attStats, primaryColor)}
+            <div id="portal-weekly-strip">
+              ${buildWeeklyStripHtml(attStats, primaryColor)}
+            </div>
 
             <!-- Dues Warning (if any) -->
             ${member.totalOutstandingBalance > 0 ? `
@@ -740,16 +818,18 @@ export function renderMemberPortal() {
                   ${lightStatusBadge}
                 </div>
 
-                ${attStats.checkedInToday ? `
-                  <div class="w-full mb-3 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5">
+                <div id="portal-pass-checkin-banner" class="${attStats.checkedInToday
+                  ? 'w-full mb-3 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center justify-center gap-1.5'
+                  : subStatus === 'frozen'
+                    ? 'w-full mb-3 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-bold text-center'
+                    : 'hidden'}">
+                  ${attStats.checkedInToday ? `
                     <span class="material-symbols-outlined text-sm">check_circle</span>
                     <span>Checked In Today at ${escapeHtml(attStats.checkedInToday.checkInTime)}</span>
-                  </div>
-                ` : subStatus === 'frozen' ? `
-                  <div class="w-full mb-3 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-bold text-center">
+                  ` : subStatus === 'frozen' ? `
                     Frozen until ${escapeHtml(sub.frozenUntil || 'desk resume')}
-                  </div>
-                ` : ''}
+                  ` : ''}
+                </div>
 
                 <!-- High Contrast Scannable QR Code -->
                 <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-4">
@@ -782,18 +862,34 @@ export function renderMemberPortal() {
                 </div>
                 <div class="w-full mt-2 px-3 py-2 rounded-xl bg-slate-100 text-[10px] flex items-center justify-between gap-2 text-slate-600">
                   <span class="shrink-0">Last Check-In:</span>
-                  <span class="font-mono font-bold text-slate-900 text-right">
+                  <span id="portal-pass-last-checkin" class="font-mono font-bold text-slate-900 text-right">
                     ${memberAttendance[0] ? `${escapeHtml(memberAttendance[0].dateString)} • ${escapeHtml(memberAttendance[0].checkInTime)}` : 'No check-ins logged yet'}
                   </span>
                 </div>
               </div>
 
-              ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? `
-                <button type="button" id="btn-pass-renew-cta" class="w-full py-3 rounded-2xl text-xs font-extrabold text-slate-950 flex items-center justify-center gap-1.5 shadow-lg transition-all" style="background:${primaryColor};">
-                  <span class="material-symbols-outlined text-base">autorenew</span>
-                  <span>Renew Membership &amp; Keep Gate Active</span>
-                </button>
-              ` : ''}
+              <!-- 2-Step Check-In Explainer -->
+              <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 text-[11px] space-y-2">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-sm text-cyan-400">verified_user</span>
+                  <span>How Front-Desk Check-In Works</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300">
+                  <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-start gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-black text-[10px] shrink-0">1</span>
+                    <span>Show this QR code or tell receptionist your Gate Token (<strong class="text-white font-mono">MEM-${escapeHtml(member.memberId)}</strong>).</span>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-start gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-black text-[10px] shrink-0">2</span>
+                    <span>Desk confirms entry in 1 tap — your <strong class="text-white">Checked In Today ✓</strong> badge &amp; streak update live.</span>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" id="btn-pass-renew-cta" class="w-full py-3 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg transition-all ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? 'text-slate-950' : 'bg-slate-900 hover:bg-slate-800 text-white border border-white/10'}" ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? `style="background:${primaryColor};"` : ''}>
+                <span class="material-symbols-outlined text-base">autorenew</span>
+                <span>${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? 'Renew Membership & Keep Gate Active' : 'Upgrade / Extend Membership Plan →'}</span>
+              </button>
             </div>
           </div>
 
@@ -1157,92 +1253,181 @@ export function renderMemberPortal() {
       </div>
     </div>
 
-    <!-- Renewal & UPI Payment Info Modal -->
-    <div id="modal-portal-renew" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
-      <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-md p-5 sm:p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
-        <div class="flex items-center justify-between pb-3 border-b border-white/5 mb-4">
-          <div>
-            <h3 class="text-base font-bold text-white">Renew Plan &amp; UPI Payment</h3>
-            <p class="text-xs text-slate-400">Available plans at ${escapeHtml(gym.gymName)}</p>
+    <!-- Upgrade / Renew Plan & Interactive UPI Payment Wizard Modal -->
+    <div id="modal-portal-renew" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+      <div class="bg-slate-900 border border-white/10 rounded-3xl w-full max-w-lg p-4 sm:p-6 shadow-2xl max-h-[92dvh] overflow-y-auto space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-white/5">
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-white">Upgrade or Renew Membership</h3>
+            <p class="text-xs text-slate-400 truncate">Choose a plan, apply promo code, pay via UPI or at gym desk</p>
           </div>
-          <button type="button" class="btn-close-portal-modal p-2 rounded-xl text-slate-400 hover:text-white">
+          <button type="button" class="btn-close-portal-modal p-2 rounded-xl text-slate-400 hover:text-white shrink-0">
             <span class="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
 
-        <div class="space-y-2 mb-4 max-h-52 overflow-y-auto pr-1">
+        <!-- Step 1: Plan Selector -->
+        <div>
+          <div class="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">1. Select Membership Plan</div>
           ${plans.length === 0 ? `
             <div class="p-4 rounded-2xl bg-slate-950 border border-white/5 text-center text-xs text-slate-500">
-              No active plans listed yet. Message front desk for tariff details.
+              No active plans listed yet. Message front desk directly for tariff details.
             </div>
-          ` : plans.map(p => {
-            const hasMrp = p.compareAtPrice && p.compareAtPrice > p.price;
-            return `
-            <div class="p-3 rounded-2xl bg-slate-950 border border-white/5 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}</span>
-                  ${p.offerBadge ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold">${escapeHtml(p.offerBadge)}</span>` : ''}
-                </div>
-                <div class="text-[10px] text-slate-400">
-                  ${p.durationValue} ${escapeHtml(p.durationUnit)} •
-                  ${hasMrp ? `<span class="line-through text-slate-500 mr-1">${formatRupees(p.compareAtPrice)}</span>` : ''}
-                  <strong class="text-emerald-400">${formatRupees(p.price)}</strong>
-                </div>
-              </div>
-              <button type="button" class="btn-request-plan-chat px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0"
-                data-plan-name="${escapeHtml(p.name)}"
-                data-plan-price="${formatRupees(p.price)}">
-                Request →
-              </button>
-            </div>
-          `; }).join('')}
-        </div>
-
-        ${portalPromos.length > 0 ? `
-          <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 mb-4 space-y-2">
-            <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
-              <span class="material-symbols-outlined text-xs">local_offer</span>
-              <span>Available Promo Codes (Mention at Renewal)</span>
-            </div>
-            <div class="space-y-1.5">
-              ${portalPromos.map(pr => {
-                const desc = pr.discountType === 'percent'
-                  ? `${pr.discountValue}% off${pr.maxDiscount > 0 ? ` (up to ${formatRupees(pr.maxDiscount)})` : ''}`
-                  : `${formatRupees(pr.discountValue)} off`;
+          ` : `
+            <div class="space-y-2 max-h-48 overflow-y-auto pr-1">
+              ${plans.map((p, idx) => {
+                const hasMrp = p.compareAtPrice && p.compareAtPrice > p.price;
+                const isCurrentPlan = sub?.planId && sub.planId === p.planId;
+                const isSelectedDefault = sub?.planId ? isCurrentPlan : idx === 0;
+                const currentFee = Number(sub?.fee || 0);
+                const relation = isCurrentPlan
+                  ? 'RENEW'
+                  : (sub && p.price > currentFee)
+                    ? 'UPGRADE'
+                    : (sub ? 'SWITCH' : 'NEW PLAN');
+                const relationCls = relation === 'UPGRADE'
+                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                  : relation === 'RENEW'
+                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                    : 'bg-slate-800 text-slate-300 border-white/10';
                 return `
-                  <div class="flex items-center justify-between gap-2 text-[11px]">
-                    <div class="min-w-0">
-                      <span class="font-mono font-bold text-amber-300 bg-slate-950 px-1.5 py-0.5 rounded border border-amber-500/30">${escapeHtml(pr.code)}</span>
-                      <span class="text-slate-300 ml-1.5">${escapeHtml(pr.title || desc)}</span>
+                  <button type="button"
+                    class="portal-plan-option w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all ${isSelectedDefault ? 'bg-emerald-500/10 border-emerald-500/50' : 'bg-slate-950 border-white/5 hover:border-white/20'}"
+                    data-plan-id="${escapeHtml(p.planId)}"
+                    data-plan-name="${escapeHtml(p.name)}"
+                    data-price-paise="${Number(p.price || 0)}"
+                    data-duration="${p.durationValue} ${escapeHtml(p.durationUnit)}"
+                    data-relation="${relation}"
+                    data-selected="${isSelectedDefault ? '1' : '0'}"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="portal-plan-dot w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${isSelectedDefault ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-600'}">
+                          ${isSelectedDefault ? '<span class="w-1.5 h-1.5 rounded-full bg-slate-950"></span>' : ''}
+                        </span>
+                        <span class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}</span>
+                        <span class="px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${relationCls}">${relation}</span>
+                        ${p.offerBadge ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[9px] font-bold">${escapeHtml(p.offerBadge)}</span>` : ''}
+                      </div>
+                      <div class="text-[11px] text-slate-400 mt-0.5 pl-5">
+                        ${p.durationValue} ${escapeHtml(p.durationUnit)}
+                      </div>
                     </div>
-                    <button type="button" class="btn-portal-use-promo px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/30 shrink-0" data-code="${escapeHtml(pr.code)}" data-desc="${escapeHtml(desc)}">
-                      Copy
-                    </button>
-                  </div>
+                    <div class="text-right shrink-0">
+                      ${hasMrp ? `<div class="text-[10px] line-through text-slate-500">${formatRupees(p.compareAtPrice)}</div>` : ''}
+                      <div class="text-xs font-black text-emerald-400 font-mono">${formatRupees(p.price)}</div>
+                    </div>
+                  </button>
                 `;
               }).join('')}
             </div>
-          </div>
-        ` : ''}
+          `}
+        </div>
 
-        ${upiQrUrl ? `
-          <div class="p-4 rounded-2xl bg-white text-slate-900 flex flex-col items-center text-center mb-4">
-            <div class="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Scan with GPay / PhonePe / Paytm</div>
-            <img src="${upiQrUrl}" alt="Gym UPI QR" class="w-36 h-36 object-contain rounded-xl border border-slate-200 mb-2" />
-            <div class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">${escapeHtml(upiId)}</div>
-            ${member.totalOutstandingBalance > 0 ? `<div class="text-[11px] font-semibold text-amber-700 mt-1.5">Pending Due Pre-filled: ${formatRupees(member.totalOutstandingBalance)}</div>` : ''}
+        <!-- Step 2: Promo Code Input & Available Offers -->
+        <div class="p-3 rounded-2xl bg-slate-950 border border-white/10 space-y-2.5">
+          <div class="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
+            <span class="material-symbols-outlined text-xs">local_offer</span>
+            <span>2. Apply Promo Code (Optional)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="portal-renew-promo-input" maxlength="24" placeholder="Enter promo code (e.g. WELCOME10)" class="flex-1 min-w-0 px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
+            <button type="button" id="btn-portal-apply-promo" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 shrink-0">Apply</button>
+            <button type="button" id="btn-portal-clear-promo" class="hidden px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 border border-white/10 shrink-0">Clear</button>
+          </div>
+          <div id="portal-renew-promo-feedback" class="hidden text-[11px] font-semibold"></div>
+          ${portalPromos.length > 0 ? `
+            <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+              ${portalPromos.map(pr => {
+                const desc = pr.discountType === 'percent'
+                  ? `${pr.discountValue}% off${pr.maxDiscount > 0 ? ` up to ${formatRupees(pr.maxDiscount)}` : ''}`
+                  : `${formatRupees(pr.discountValue)} off`;
+                return `
+                  <button type="button" class="btn-portal-use-promo px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/25" data-code="${escapeHtml(pr.code)}" title="${escapeHtml(pr.title || desc)}">
+                    Tap to apply: ${escapeHtml(pr.code)} (${desc})
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Step 3: Live Price Breakdown & Payment Method -->
+        ${plans.length > 0 ? `
+          <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-white/10 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span id="portal-renew-selected-label" class="text-slate-300 font-semibold truncate">Selected Plan Fee</span>
+              <span id="portal-renew-base-price" class="font-mono text-slate-200 font-bold shrink-0">₹0</span>
+            </div>
+            <div id="portal-renew-discount-row" class="hidden items-center justify-between text-emerald-400 font-semibold">
+              <span id="portal-renew-discount-label">Promo Savings</span>
+              <span id="portal-renew-discount-amt" class="font-mono font-bold shrink-0">-₹0</span>
+            </div>
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between">
+              <span class="font-bold text-white">Net Payable</span>
+              <span id="portal-renew-net-price" class="text-lg font-black text-emerald-400 font-mono">₹0</span>
+            </div>
+          </div>
+
+          <!-- Payment Choice -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <button type="button" class="btn-portal-pay-mode py-2.5 px-3 rounded-xl font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-400 flex items-center justify-center gap-1.5" data-mode="upi">
+                <span class="material-symbols-outlined text-base">qr_code_scanner</span>
+                <span>Pay UPI Now</span>
+              </button>
+              <button type="button" class="btn-portal-pay-mode py-2.5 px-3 rounded-xl font-semibold border border-white/10 bg-slate-950 text-slate-300 hover:border-white/20 flex items-center justify-center gap-1.5" data-mode="desk">
+                <span class="material-symbols-outlined text-base">storefront</span>
+                <span>Pay at Desk</span>
+              </button>
+            </div>
+
+            <div id="portal-renew-upi-box" class="space-y-3">
+              ${upiId ? `
+                <div class="p-3.5 rounded-2xl bg-white text-slate-900 flex flex-col items-center text-center space-y-2">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Dynamic Plan UPI QR • GPay / PhonePe / Paytm</div>
+                  <img id="portal-renew-qr-img" src="${upiQrUrl || ''}" alt="Gym UPI QR" class="w-36 h-36 object-contain rounded-xl border border-slate-200" />
+                  <div class="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">${escapeHtml(upiId)}</div>
+                  <a id="portal-renew-upi-link" href="#" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow">
+                    <span class="material-symbols-outlined text-sm">open_in_new</span>
+                    <span>Pay via UPI App</span>
+                  </a>
+                </div>
+              ` : `
+                <div class="p-3 rounded-xl bg-slate-950 border border-amber-500/25 text-[11px] text-amber-300">
+                  Gym UPI ID is not set yet. Submit your request below or settle directly at the front desk.
+                </div>
+              `}
+              <div>
+                <label for="portal-renew-utr" class="block text-[11px] font-bold text-slate-300 mb-1">
+                  UPI Reference / 12-Digit UTR Number <span class="text-slate-500 font-normal">(optional if paying on arrival)</span>
+                </label>
+                <input type="text" id="portal-renew-utr" maxlength="40" placeholder="e.g. 421984729104" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+
+            <div id="portal-renew-desk-box" class="hidden p-3 rounded-xl bg-slate-950 border border-white/10 text-[11px] text-slate-300">
+              Send your selected plan details to <strong class="text-white">${escapeHtml(gym.gymName)}</strong> reception now — simply pay Cash / Card / UPI at the desk to activate immediately.
+            </div>
+          </div>
+
+          <input type="hidden" id="portal-renew-gym-upi" value="${escapeHtml(upiId)}" />
+          <input type="hidden" id="portal-renew-gym-name" value="${escapeHtml(gym.gymName)}" />
+
+          <div class="flex items-center gap-2 pt-1">
+            <button type="button" class="btn-close-portal-modal px-4 py-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 shrink-0">
+              Cancel
+            </button>
+            <button type="button" id="btn-portal-submit-renew" class="flex-1 py-3 px-4 rounded-xl text-xs font-extrabold text-slate-950 flex items-center justify-center gap-1.5 shadow-lg transition-all hover:brightness-110" style="background:${primaryColor};">
+              <span class="material-symbols-outlined text-base">send</span>
+              <span>Submit Request to Gym Desk</span>
+            </button>
           </div>
         ` : `
-          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-slate-300 mb-4">
-            <strong class="text-emerald-400 block mb-1">How to Complete Renewal:</strong>
-            Tap <strong>Request →</strong> beside a plan to message ${escapeHtml(gym.gymName)} directly, or settle at the front desk terminal to receive your instant receipt.
-          </div>
+          <button type="button" class="btn-close-portal-modal w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
+            Close
+          </button>
         `}
-
-        <button type="button" class="btn-close-portal-modal w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">
-          Close
-        </button>
       </div>
     </div>
 
@@ -1427,6 +1612,7 @@ export function initMemberPortalEvents() {
     _portalScopeKey = `${initGym.gymId || ''}:${initMember.memberId}`;
     _portalKnownAnnIds = new Set(store.getAnnouncements({ member: initMember }).map(a => a.annId));
     _portalKnownMsgIds = new Set(store.getMessages(initMember.memberId).map(m => m.msgId));
+    _portalSubSig = `${initMember.currentSubscription?.planId || ''}:${initMember.currentSubscription?.status || ''}:${initMember.currentSubscription?.endDate || ''}:${initMember.totalOutstandingBalance || 0}`;
   }
 
   if (_portalActiveTab === 'messages') {
@@ -1495,44 +1681,229 @@ export function initMemberPortalEvents() {
   const renewModal = document.getElementById('modal-portal-renew');
   const receiptModal = document.getElementById('modal-portal-single-receipt');
 
-  const openRenewModal = () => renewModal?.classList.remove('hidden');
+  let portalSelectedPlanEl = document.querySelector('.portal-plan-option[data-selected="1"]') || document.querySelector('.portal-plan-option');
+  let portalAppliedPromo = '';
+  let portalPayMode = 'upi';
+
+  const portalPromoInput = document.getElementById('portal-renew-promo-input');
+  const portalPromoFeedback = document.getElementById('portal-renew-promo-feedback');
+  const btnPortalClearPromo = document.getElementById('btn-portal-clear-promo');
+  const portalUpiBox = document.getElementById('portal-renew-upi-box');
+  const portalDeskBox = document.getElementById('portal-renew-desk-box');
+
+  const syncPortalRenewWizard = () => {
+    const planOpts = document.querySelectorAll('.portal-plan-option');
+    planOpts.forEach(opt => {
+      const isSel = opt === portalSelectedPlanEl;
+      opt.setAttribute('data-selected', isSel ? '1' : '0');
+      opt.className = `portal-plan-option w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition-all ${isSel ? 'bg-emerald-500/10 border-emerald-500/50' : 'bg-slate-950 border-white/5 hover:border-white/20'}`;
+      const dot = opt.querySelector('.portal-plan-dot');
+      if (dot) {
+        dot.className = `portal-plan-dot w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${isSel ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-600'}`;
+        dot.innerHTML = isSel ? '<span class="w-1.5 h-1.5 rounded-full bg-slate-950"></span>' : '';
+      }
+    });
+
+    if (!portalSelectedPlanEl) return;
+
+    const planId = portalSelectedPlanEl.getAttribute('data-plan-id') || '';
+    const planName = portalSelectedPlanEl.getAttribute('data-plan-name') || 'Membership Plan';
+    const relation = portalSelectedPlanEl.getAttribute('data-relation') || 'RENEW';
+    const basePaise = parseInt(portalSelectedPlanEl.getAttribute('data-price-paise'), 10) || 0;
+
+    let discPaise = 0;
+    let promoError = '';
+    let validPromo = null;
+    if (portalAppliedPromo) {
+      const check = store.evaluatePromoCode({ code: portalAppliedPromo, planId, amountPaise: basePaise });
+      if (check.valid) {
+        discPaise = check.discountPaise;
+        validPromo = check.promo;
+      } else {
+        promoError = check.reason;
+      }
+    }
+
+    const netPaise = Math.max(0, basePaise - discPaise);
+    const labelEl = document.getElementById('portal-renew-selected-label');
+    const baseEl = document.getElementById('portal-renew-base-price');
+    const discRowEl = document.getElementById('portal-renew-discount-row');
+    const discLblEl = document.getElementById('portal-renew-discount-label');
+    const discAmtEl = document.getElementById('portal-renew-discount-amt');
+    const netEl = document.getElementById('portal-renew-net-price');
+
+    if (labelEl) labelEl.textContent = `${planName} (${relation})`;
+    if (baseEl) baseEl.textContent = formatRupees(basePaise);
+    if (discRowEl) {
+      discRowEl.classList.toggle('hidden', discPaise <= 0);
+      discRowEl.classList.toggle('flex', discPaise > 0);
+    }
+    if (discLblEl) discLblEl.textContent = validPromo ? `Promo ${validPromo.code}` : 'Promo Savings';
+    if (discAmtEl) discAmtEl.textContent = `-${formatRupees(discPaise)}`;
+    if (netEl) netEl.textContent = formatRupees(netPaise);
+
+    if (btnPortalClearPromo) btnPortalClearPromo.classList.toggle('hidden', !portalAppliedPromo);
+    if (portalPromoFeedback) {
+      if (promoError) {
+        portalPromoFeedback.className = 'text-[11px] font-semibold text-rose-400';
+        portalPromoFeedback.textContent = promoError;
+        portalPromoFeedback.classList.remove('hidden');
+      } else if (validPromo) {
+        portalPromoFeedback.className = 'text-[11px] font-semibold text-emerald-400';
+        portalPromoFeedback.textContent = `✓ ${validPromo.code} applied — you save ${formatRupees(discPaise)}!`;
+        portalPromoFeedback.classList.remove('hidden');
+      } else {
+        portalPromoFeedback.classList.add('hidden');
+        portalPromoFeedback.textContent = '';
+      }
+    }
+
+    const gymUpi = document.getElementById('portal-renew-gym-upi')?.value?.trim() || '';
+    const gymName = document.getElementById('portal-renew-gym-name')?.value?.trim() || 'Gym';
+    const qrImg = document.getElementById('portal-renew-qr-img');
+    const upiLink = document.getElementById('portal-renew-upi-link');
+    if (gymUpi) {
+      const upiUri = `upi://pay?pa=${gymUpi}&pn=${gymName}&cu=INR&am=${(netPaise / 100).toFixed(2)}&tn=${encodeURIComponent(planName)}`;
+      if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`;
+      if (upiLink) {
+        upiLink.href = upiUri;
+        upiLink.innerHTML = `<span class="material-symbols-outlined text-sm">open_in_new</span><span>Pay ${formatRupees(netPaise)} via UPI App</span>`;
+      }
+    }
+
+    portalUpiBox?.classList.toggle('hidden', portalPayMode !== 'upi');
+    portalDeskBox?.classList.toggle('hidden', portalPayMode !== 'desk');
+  };
+
+  const applyPortalPromo = (code) => {
+    const cleaned = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!cleaned) {
+      portalAppliedPromo = '';
+      syncPortalRenewWizard();
+      return;
+    }
+    portalAppliedPromo = cleaned;
+    if (portalPromoInput) portalPromoInput.value = cleaned;
+    syncPortalRenewWizard();
+  };
+
+  const openRenewModal = () => {
+    syncPortalRenewWizard();
+    renewModal?.classList.remove('hidden');
+  };
   document.getElementById('btn-quick-renew')?.addEventListener('click', openRenewModal);
   document.getElementById('btn-home-pay-dues')?.addEventListener('click', openRenewModal);
   document.getElementById('btn-home-renew-alert')?.addEventListener('click', openRenewModal);
   document.getElementById('btn-pass-renew-cta')?.addEventListener('click', openRenewModal);
   document.getElementById('btn-invoice-pay-dues')?.addEventListener('click', openRenewModal);
 
-  document.querySelectorAll('.btn-portal-use-promo').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const code = btn.getAttribute('data-code') || '';
-      try {
-        await navigator.clipboard.writeText(code);
-      } catch (_) {}
-      showToast(`Promo code ${code} copied! Mention it at reception or tap Request → on any plan.`, 'success', 4000);
+  document.querySelectorAll('.portal-plan-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      portalSelectedPlanEl = opt;
+      syncPortalRenewWizard();
     });
   });
 
-  document.querySelectorAll('.btn-request-plan-chat').forEach(btn => {
+  document.getElementById('btn-portal-apply-promo')?.addEventListener('click', () => {
+    applyPortalPromo(portalPromoInput?.value);
+  });
+
+  btnPortalClearPromo?.addEventListener('click', () => {
+    portalAppliedPromo = '';
+    if (portalPromoInput) portalPromoInput.value = '';
+    syncPortalRenewWizard();
+  });
+
+  portalPromoInput?.addEventListener('input', () => {
+    portalPromoInput.value = portalPromoInput.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!portalPromoInput.value && portalAppliedPromo) {
+      portalAppliedPromo = '';
+      syncPortalRenewWizard();
+    }
+  });
+
+  portalPromoInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyPortalPromo(portalPromoInput.value);
+    }
+  });
+
+  document.querySelectorAll('.btn-portal-use-promo').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const memberId = document.getElementById('portal-chat-member-id')?.value;
-      const planName = btn.getAttribute('data-plan-name') || 'Membership Plan';
-      const planPrice = btn.getAttribute('data-plan-price') || '';
-      if (!memberId) return;
-      btn.disabled = true;
-      try {
-        await store.sendMessage({
-          memberId,
-          body: `Hi desk, I would like to renew / activate ${planName} (${planPrice}). Please let me know once processed.`
-        });
-        renewModal?.classList.add('hidden');
-        _portalActiveTab = 'messages';
-        showToast(`Renewal request for ${planName} sent to gym desk!`, 'success');
-        window.fitpulseRefreshView?.();
-      } catch (err) {
-        showToast(err.message || 'Could not send request.', 'error');
-        btn.disabled = false;
+      const code = btn.getAttribute('data-code') || '';
+      if (renewModal?.classList.contains('hidden')) {
+        openRenewModal();
       }
+      applyPortalPromo(code);
+      try { await navigator.clipboard.writeText(code); } catch (_) {}
+      showToast(`Promo ${code} applied to upgrade estimate!`, 'success', 2500);
     });
+  });
+
+  document.querySelectorAll('.btn-portal-pay-mode').forEach(btn => {
+    btn.addEventListener('click', () => {
+      portalPayMode = btn.getAttribute('data-mode') || 'upi';
+      document.querySelectorAll('.btn-portal-pay-mode').forEach(b => {
+        const isSel = b === btn;
+        b.className = isSel
+          ? 'btn-portal-pay-mode py-2.5 px-3 rounded-xl font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-400 flex items-center justify-center gap-1.5'
+          : 'btn-portal-pay-mode py-2.5 px-3 rounded-xl font-semibold border border-white/10 bg-slate-950 text-slate-300 hover:border-white/20 flex items-center justify-center gap-1.5';
+      });
+      syncPortalRenewWizard();
+    });
+  });
+
+  document.getElementById('btn-portal-submit-renew')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const memberId = document.getElementById('portal-chat-member-id')?.value;
+    if (!memberId || !portalSelectedPlanEl) return;
+
+    const planId = portalSelectedPlanEl.getAttribute('data-plan-id') || '';
+    const planName = portalSelectedPlanEl.getAttribute('data-plan-name') || 'Membership Plan';
+    const relation = portalSelectedPlanEl.getAttribute('data-relation') || 'RENEW';
+    const basePaise = parseInt(portalSelectedPlanEl.getAttribute('data-price-paise'), 10) || 0;
+
+    let validCode = '';
+    let discPaise = 0;
+    const rawCode = (portalAppliedPromo || portalPromoInput?.value?.trim().toUpperCase() || '');
+    if (rawCode) {
+      const check = store.evaluatePromoCode({ code: rawCode, planId, amountPaise: basePaise });
+      if (check.valid) {
+        validCode = check.promo.code;
+        discPaise = check.discountPaise;
+      }
+    }
+    const netPaise = Math.max(0, basePaise - discPaise);
+    const cleanRef = portalPayMode === 'upi'
+      ? String(document.getElementById('portal-renew-utr')?.value || '').replace(/[\[\]\r\n]/g, '').trim().slice(0, 40)
+      : '';
+
+    const tagParams = new URLSearchParams({ plan: planId });
+    if (validCode) tagParams.set('promo', validCode);
+    if (cleanRef) tagParams.set('ref', cleanRef);
+
+    const actionWord = relation === 'UPGRADE' ? 'upgrade to' : relation === 'SWITCH' ? 'switch to' : 'renew';
+    const promoPart = validCode ? ` using promo ${validCode} (Net Payable ${formatRupees(netPaise)})` : ` (${formatRupees(netPaise)})`;
+    const payPart = portalPayMode === 'desk'
+      ? 'Payment: Will pay Cash / Card at reception desk.'
+      : cleanRef
+        ? `Payment: Paid via UPI (UTR / Ref: ${cleanRef}).`
+        : 'Payment: UPI requested (will share UTR / confirm at desk).';
+
+    const body = `Hi desk, I would like to ${actionWord} ${planName}${promoPart}.\n${payPart}\nPlease verify and activate my membership.\n[POS_REQ:${tagParams.toString()}]`;
+
+    btn.disabled = true;
+    try {
+      await store.sendMessage({ memberId, body });
+      renewModal?.classList.add('hidden');
+      _portalActiveTab = 'messages';
+      showToast(`${relation === 'UPGRADE' ? 'Upgrade' : 'Renewal'} request for ${planName} sent to gym desk!`, 'success');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not send request.', 'error');
+      btn.disabled = false;
+    }
   });
 
   document.querySelectorAll('.btn-view-receipt-modal').forEach(btn => {

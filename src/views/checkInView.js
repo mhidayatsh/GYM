@@ -12,6 +12,7 @@ export function renderCheckIn() {
   const requestedMemberId = hashParts[1] ? new URLSearchParams(hashParts[1]).get('member') : null;
   const firstMember = (requestedMemberId && members.find(m => m.memberId === requestedMemberId)) || members[0] || null;
   const expiredSample = members.find(m => m.currentSubscription?.status === 'expired') || null;
+  const todayMap = new Map(todayAttendance.map(a => [a.memberId, a]));
 
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
@@ -46,9 +47,14 @@ export function renderCheckIn() {
 
       <!-- Giant Instant Search Station -->
       <div class="bg-slate-900/90 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl relative">
-        <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">
-          Instant Member Lookup (Name, Phone, or Member ID)
-        </label>
+        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <label for="input-member-search" class="block text-xs uppercase tracking-wider text-slate-400 font-bold">
+            Instant Member Lookup (Name, Phone, Member ID, or Scanned QR Token)
+          </label>
+          <span class="text-[11px] text-slate-500">
+            Ask member for <strong class="text-slate-300">Member Portal → Pass QR / MEM-ID</strong>
+          </span>
+        </div>
         <div class="relative">
           <span class="material-symbols-outlined absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xl sm:text-2xl pointer-events-none select-none">
             search
@@ -57,28 +63,42 @@ export function renderCheckIn() {
             type="text" 
             id="input-member-search" 
             autofocus
-            placeholder="Name, phone, or ID (e.g. IFF-00214)..."
-            class="w-full pl-11 sm:pl-14 pr-4 sm:pr-32 py-3.5 sm:py-4 bg-slate-950 border border-white/10 rounded-xl text-sm sm:text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
+            placeholder="Name, phone, ID, or MEM-ID token (e.g. IFF-00214)..."
+            class="w-full pl-11 sm:pl-14 pr-10 sm:pr-36 py-3.5 sm:py-4 bg-slate-950 border border-white/10 rounded-xl text-sm sm:text-lg text-white font-medium placeholder:text-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-inner"
           />
-          <div class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-1">
+          <button
+            type="button"
+            id="btn-clear-checkin-search"
+            class="hidden absolute right-3 sm:right-24 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white bg-slate-800/80"
+            title="Clear Search"
+          >
+            <span class="material-symbols-outlined text-base leading-none">close</span>
+          </button>
+          <div class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 items-center gap-1 pointer-events-none">
             <span class="px-2 py-1 rounded bg-slate-800 text-slate-400 font-mono text-xs border border-white/5">
               Enter ↵
             </span>
           </div>
         </div>
 
+        <!-- Live Multi-Match Search Results -->
+        <div id="checkin-search-results" class="hidden mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5"></div>
+
         <!-- Quick Member Suggestion Chips -->
         <div class="flex items-center gap-2 mt-4 flex-wrap">
           <span class="text-xs text-slate-500 font-semibold">Quick Select:</span>
-          ${members.slice(0, 4).map(m => `
+          ${members.slice(0, 5).map(m => {
+            const isIn = todayMap.has(m.memberId);
+            return `
             <button 
               type="button" 
-              class="btn-select-member px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/5 hover:border-emerald-500/40 transition-all"
+              class="btn-select-member px-3 py-1 rounded-lg text-xs font-semibold ${isIn ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-white/5 hover:border-emerald-500/40'} border transition-all inline-flex items-center gap-1.5"
               data-id="${escapeHtml(m.memberId)}"
             >
-              ${escapeHtml(m.fullName)} (${escapeHtml(m.memberId)})
+              <span>${escapeHtml(m.fullName)} (${escapeHtml(m.memberId)})</span>
+              ${isIn ? '<span class="text-[10px] font-black text-emerald-400">✓ In</span>' : ''}
             </button>
-          `).join('')}
+          `; }).join('')}
         </div>
       </div>
 
@@ -181,8 +201,8 @@ export function renderCheckIn() {
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Expired Members Queue (Click to inspect):</div>
                 <div class="flex flex-wrap gap-1.5">
                   ${members.filter(m => m.currentSubscription?.status === 'expired').slice(0, 4).map(em => `
-                    <button type="button" class="btn-select-member px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20" data-id="${em.memberId}">
-                      ${em.fullName}
+                    <button type="button" class="btn-select-member px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20" data-id="${escapeHtml(em.memberId)}">
+                      ${escapeHtml(em.fullName)}
                     </button>
                   `).join('')}
                 </div>
@@ -315,31 +335,143 @@ export function renderCheckIn() {
 
 export function initCheckInEvents() {
   const inputSearch = document.getElementById('input-member-search');
+  const resultsBox = document.getElementById('checkin-search-results');
+  const btnClearSearch = document.getElementById('btn-clear-checkin-search');
   const btnConfirm = document.getElementById('btn-confirm-checkin');
   const btnOverride = document.getElementById('btn-override-checkin');
+
+  const renderSearchResults = (rawValue) => {
+    const raw = String(rawValue || '').trim().toLowerCase();
+    if (btnClearSearch) btnClearSearch.classList.toggle('hidden', !raw);
+    if (!resultsBox) return;
+
+    if (!raw) {
+      resultsBox.classList.add('hidden');
+      resultsBox.innerHTML = '';
+      return;
+    }
+
+    const q = raw.replace(/^mem-/, '').trim();
+    if (!q) {
+      resultsBox.classList.add('hidden');
+      resultsBox.innerHTML = '';
+      return;
+    }
+
+    const gym = store.getActiveGym();
+    const accent = gym?.branding?.primaryColor || '#10b981';
+    const allowMulti = Boolean(gym?.settings?.allowMultipleDailyCheckIns);
+    const todayAttMap = new Map(store.getTodayAttendance().map(a => [a.memberId, a]));
+
+    const matches = store.getMembers().filter(m =>
+      (m.fullName || '').toLowerCase().includes(q) ||
+      (m.phone || '').includes(q) ||
+      (m.memberId || '').toLowerCase().includes(q)
+    );
+
+    resultsBox.classList.remove('hidden');
+    if (matches.length === 0) {
+      resultsBox.innerHTML = `
+        <div class="sm:col-span-2 p-3 rounded-xl bg-slate-950/80 border border-white/10 text-xs text-slate-400 flex items-center justify-between gap-2">
+          <span>No member matches "<strong>${escapeHtml(rawValue)}</strong>"</span>
+          <a href="#/members" class="text-emerald-400 font-bold hover:underline shrink-0">+ Register Member</a>
+        </div>
+      `;
+      return;
+    }
+
+    const exactMatch = matches.find(m => m.memberId.toLowerCase() === q) || (matches.length === 1 ? matches[0] : null);
+    if (exactMatch) selectMember(exactMatch);
+
+    resultsBox.innerHTML = matches.slice(0, 8).map(m => {
+      const att = todayAttMap.get(m.memberId);
+      const st = m.status === 'inactive' ? 'inactive' : (m.currentSubscription?.status || 'none');
+      const canFastCheckIn = m.status !== 'inactive' && m.currentSubscription && st !== 'expired' && st !== 'frozen' && (!att || allowMulti);
+      const pillHtml = att
+        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">IN @ ${escapeHtml(att.checkInTime)}</span>`
+        : st === 'expired'
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">EXPIRED</span>`
+          : st === 'frozen'
+            ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">FROZEN</span>`
+            : st === 'inactive' || st === 'none'
+              ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/10">${st.toUpperCase()}</span>`
+              : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">ACTIVE</span>`;
+
+      return `
+        <div class="p-2.5 rounded-xl bg-slate-950/90 border border-white/10 hover:border-emerald-500/40 flex items-center justify-between gap-2 transition-colors">
+          <button type="button" class="btn-pick-search-member flex items-center gap-2.5 min-w-0 flex-1 text-left" data-id="${escapeHtml(m.memberId)}">
+            <img src="${escapeHtml(m.photoUrl || getAvatarFallbackDataUrl(m.fullName, accent))}" class="w-9 h-9 rounded-xl object-cover border border-white/10 shrink-0" alt="" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-white truncate">${escapeHtml(m.fullName)}</span>
+                ${pillHtml}
+              </div>
+              <div class="text-[11px] font-mono text-slate-400 truncate">${escapeHtml(m.memberId)} • ${escapeHtml(m.phone)}</div>
+            </div>
+          </button>
+          ${canFastCheckIn ? `
+            <button type="button" class="btn-fast-search-checkin px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-950 shrink-0 hover:brightness-110" style="background:${accent};" data-id="${escapeHtml(m.memberId)}">
+              Check In
+            </button>
+          ` : `
+            <button type="button" class="btn-pick-search-member px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 shrink-0" data-id="${escapeHtml(m.memberId)}">
+              Select
+            </button>
+          `}
+        </div>
+      `;
+    }).join('');
+
+    resultsBox.querySelectorAll('.btn-pick-search-member').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const found = store.getMembers().find(x => x.memberId === btn.getAttribute('data-id'));
+        if (found) selectMember(found);
+      });
+    });
+
+    resultsBox.querySelectorAll('.btn-fast-search-checkin').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const found = store.getMembers().find(x => x.memberId === id);
+        if (found) {
+          selectMember(found);
+          triggerCheckIn(found.memberId);
+        }
+      });
+    });
+  };
+
+  if (btnClearSearch) {
+    btnClearSearch.addEventListener('click', () => {
+      if (inputSearch) {
+        inputSearch.value = '';
+        inputSearch.focus();
+      }
+      renderSearchResults('');
+    });
+  }
 
   // Search by name, phone, or ID (including scanned MEM-... token prefix)
   if (inputSearch) {
     inputSearch.addEventListener('input', (e) => {
-      const raw = e.target.value.toLowerCase().trim();
-      if (!raw) return;
-      const q = raw.replace(/^mem-/, '');
-      const found = store.getMembers().find(m => 
-        m.fullName.toLowerCase().includes(q) || 
-        m.phone.includes(q) || 
-        m.memberId.toLowerCase().includes(q)
-      );
-      if (found) {
-        selectMember(found);
-      }
+      renderSearchResults(e.target.value);
     });
 
     inputSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        inputSearch.value = '';
+        renderSearchResults('');
+        return;
+      }
       if (e.key === 'Enter') {
+        e.preventDefault();
         const id = btnConfirm?.getAttribute('data-id');
-        if (id) {
-          triggerCheckIn(id);
+        if (!id) return;
+        if (btnConfirm?.disabled) {
+          showToast('Member cannot use standard check-in — see status banner or use 1-day Override / Renew.', 'warning');
+          return;
         }
+        triggerCheckIn(id);
       }
     });
   }
@@ -365,8 +497,11 @@ export function initCheckInEvents() {
   qrModal?.addEventListener('click', (e) => { if (e.target === qrModal) stopQrScanner(); });
 
   const processQrToken = (rawToken) => {
-    const cleanId = String(rawToken || '').trim().replace(/^MEM-/i, '').toLowerCase();
-    const found = store.getMembers().find(m => m.memberId.toLowerCase() === cleanId);
+    const cleanId = String(rawToken || '').trim().replace(/^MEM-/i, '').trim().toLowerCase();
+    const found = store.getMembers().find(m =>
+      m.memberId.toLowerCase() === cleanId ||
+      (cleanId.length >= 6 && m.phone.includes(cleanId))
+    );
     if (!found) {
       showToast(`No member matches scanned token "${rawToken}"`, 'error');
       return false;
@@ -385,8 +520,10 @@ export function initCheckInEvents() {
 
   document.getElementById('btn-open-qr-scanner')?.addEventListener('click', async () => {
     qrModal?.classList.remove('hidden');
+    const manualInput = document.getElementById('input-qr-manual-token');
     if (!navigator.mediaDevices?.getUserMedia) {
-      if (qrStatus) qrStatus.textContent = 'Camera unavailable — enter/scan QR token below.';
+      if (qrStatus) qrStatus.textContent = 'Camera unavailable — enter/paste MEM-ID token below.';
+      manualInput?.focus();
       return;
     }
     try {
@@ -396,7 +533,8 @@ export function initCheckInEvents() {
         await qrVideo.play();
       }
       if (!('BarcodeDetector' in window)) {
-        if (qrStatus) qrStatus.textContent = 'Camera active (live QR auto-detect requires Chrome/Edge/Android — or type MEM-ID below).';
+        if (qrStatus) qrStatus.textContent = 'Camera preview active (auto-QR requires Chrome/Android — type MEM-ID below).';
+        manualInput?.focus();
         return;
       }
       if (qrStatus) qrStatus.textContent = 'Point Member Portal QR code at camera...';
@@ -456,9 +594,27 @@ export function initCheckInEvents() {
   }
 }
 
+function setConfirmBtnState(btnConfirm, accent, { disabled, label, icon = 'bolt', variant = 'ready' }) {
+  if (!btnConfirm) return;
+  btnConfirm.disabled = Boolean(disabled);
+  if (variant === 'ready') {
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110';
+    btnConfirm.style.background = accent;
+  } else if (variant === 'checked_in') {
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 cursor-not-allowed';
+    btnConfirm.style.background = '';
+  } else {
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-bold bg-slate-800 text-slate-400 border border-white/10 flex items-center justify-center gap-2 cursor-not-allowed';
+    btnConfirm.style.background = '';
+  }
+  btnConfirm.innerHTML = `<span class="material-symbols-outlined text-xl">${icon}</span><span>${escapeHtml(label)}</span>`;
+}
+
 function selectMember(member) {
   const gym = store.getActiveGym();
   const accent = gym.branding?.primaryColor || '#10b981';
+  const allowMulti = Boolean(gym.settings?.allowMultipleDailyCheckIns);
+  const alreadyToday = store.getTodayAttendance().find(a => a.memberId === member.memberId) || null;
   const photo = document.getElementById('target-member-photo');
   const name = document.getElementById('target-member-name');
   const idEl = document.getElementById('target-member-id');
@@ -477,7 +633,11 @@ function selectMember(member) {
   if (btnConfirm) btnConfirm.setAttribute('data-id', member.memberId);
   if (btnOverride) btnOverride.setAttribute('data-id', member.memberId);
   const btnBilling = document.getElementById('btn-checkin-billing-link');
-  if (btnBilling) btnBilling.href = `#/billing?member=${encodeURIComponent(member.memberId)}`;
+  if (btnBilling) {
+    btnBilling.href = `#/billing?member=${encodeURIComponent(member.memberId)}`;
+    const isExpOrNone = !member.currentSubscription || member.currentSubscription?.status === 'expired';
+    btnBilling.textContent = isExpOrNone ? 'Renew Plan / Pay Fee' : 'Billing / Upgrade Plan';
+  }
 
   const overrideBox = document.getElementById('override-status-box');
   const overrideLabel = document.getElementById('override-target-label');
@@ -518,6 +678,7 @@ function selectMember(member) {
         </div>
       `;
     }
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'ACCOUNT INACTIVE', icon: 'block', variant: 'blocked' });
     return;
   }
 
@@ -538,10 +699,11 @@ function selectMember(member) {
         <span class="material-symbols-outlined text-amber-400 text-2xl">warning</span>
         <div>
           <div class="text-sm font-bold text-amber-300">No Active Plan Attached</div>
-          <div class="text-xs text-amber-400/80">Assign a plan in POS Billing or apply a manual entry.</div>
+          <div class="text-xs text-amber-400/80">Assign a plan in POS Billing before gate check-in.</div>
         </div>
       `;
     }
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'NO PLAN ASSIGNED — OPEN BILLING', icon: 'block', variant: 'blocked' });
     return;
   }
 
@@ -576,6 +738,7 @@ function selectMember(member) {
         </div>
       `;
     }
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'FROZEN — RESUME IN MEMBERS', icon: 'ac_unit', variant: 'blocked' });
   } else if (sub.status === 'expired') {
     if (badge) {
       badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
@@ -587,25 +750,48 @@ function selectMember(member) {
         <span class="material-symbols-outlined text-rose-400 text-2xl">error</span>
         <div>
           <div class="text-sm font-bold text-rose-300">Membership Has Expired</div>
-          <div class="text-xs text-rose-400/80">Check-in blocked. Renewal or supervisor override required.</div>
+          <div class="text-xs text-rose-400/80">Check-in blocked. Renew plan in POS Billing or authorize 1-day override on the right.</div>
         </div>
       `;
     }
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: 'EXPIRED — RENEW OR OVERRIDE', icon: 'block', variant: 'blocked' });
+  } else if (alreadyToday && !allowMulti) {
+    if (badge) {
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+      badge.textContent = 'IN TODAY ✓';
+    }
+    if (banner) {
+      banner.className = 'p-4 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center gap-3 mb-6';
+      banner.innerHTML = `
+        <span class="material-symbols-outlined text-cyan-400 text-2xl">check_circle</span>
+        <div>
+          <div class="text-sm font-bold text-cyan-300">Already Checked In Today at ${escapeHtml(alreadyToday.checkInTime)}</div>
+          <div class="text-xs text-cyan-400/80">Daily check-in limit is 1 visit/day (adjust in Gym Settings if multi-entry is allowed).</div>
+        </div>
+      `;
+    }
+    setConfirmBtnState(btnConfirm, accent, { disabled: true, label: `CHECKED IN TODAY (${alreadyToday.checkInTime})`, icon: 'check_circle', variant: 'checked_in' });
   } else {
     if (badge) {
       badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-      badge.textContent = 'ACTIVE 🟢';
+      badge.textContent = alreadyToday ? 'ACTIVE • MULTI' : 'ACTIVE 🟢';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
         <div>
-          <div class="text-sm font-bold text-emerald-300">Member Eligible For Check-In</div>
-          <div class="text-xs text-emerald-400/80">Membership is active and clear.</div>
+          <div class="text-sm font-bold text-emerald-300">${alreadyToday ? `Checked in earlier (${escapeHtml(alreadyToday.checkInTime)}) — Multi-Visit Allowed` : 'Member Eligible For Check-In'}</div>
+          <div class="text-xs text-emerald-400/80">Membership is active and clear for floor entry.</div>
         </div>
       `;
     }
+    setConfirmBtnState(btnConfirm, accent, {
+      disabled: false,
+      label: alreadyToday ? 'RECORD ANOTHER CHECK-IN' : 'CONFIRM CHECK-IN',
+      icon: 'bolt',
+      variant: 'ready'
+    });
   }
 }
 
@@ -618,11 +804,14 @@ async function triggerCheckIn(memberId, overrideReason = '') {
     const record = await store.checkInMember(memberId, overrideReason);
     playSuccessChime();
     showToast(`✅ Check-In recorded for ${record.memberName} at ${record.checkInTime}`, 'success');
+    const searchInput = document.getElementById('input-member-search');
+    if (searchInput) searchInput.value = '';
     setTimeout(() => { window.fitpulseRefreshView?.(); }, 350);
   } catch (err) {
     playAlertChime();
     showToast(`⚠️ ${err.message}`, 'error');
-    if (btnConfirm) btnConfirm.disabled = false;
+    const found = store.getMembers().find(m => m.memberId === memberId);
+    if (found) selectMember(found);
     if (btnOverride) btnOverride.disabled = false;
   }
 }

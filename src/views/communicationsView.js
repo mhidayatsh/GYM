@@ -103,11 +103,24 @@ function renderNoticesListHtml(announcements, isOwner) {
   `;
 }
 
+function parsePosRequestTag(rawBody) {
+  const str = String(rawBody || '');
+  const match = str.match(/\s*\[POS_REQ:([^\]]+)\]\s*/);
+  if (!match) return { cleanBody: str, req: null };
+  const params = new URLSearchParams(match[1]);
+  const planId = params.get('plan') || '';
+  const promo = params.get('promo') || '';
+  const ref = params.get('ref') || '';
+  const cleanBody = str.replace(/\s*\[POS_REQ:[^\]]+\]\s*/g, '').trim();
+  return { cleanBody, req: planId ? { planId, promo, ref } : null };
+}
+
 function renderChatMemberListHtml(members, allMessages, selectedMemberId, primaryColor) {
   return members.map(m => {
     const mMsgs = allMessages.filter(msg => msg.memberId === m.memberId);
     const unread = mMsgs.filter(msg => !msg.readByStaff).length;
     const last = mMsgs[mMsgs.length - 1];
+    const lastPreview = last ? parsePosRequestTag(last.body).cleanBody : '';
     const isSel = selectedMemberId && m.memberId === selectedMemberId;
     return `
       <button type="button" class="btn-select-chat-member w-full p-3 text-left flex items-center gap-3 hover:bg-slate-800/50 transition-colors ${isSel ? 'bg-emerald-500/10 border-l-2 border-emerald-400' : ''}" data-member-id="${m.memberId}" data-search="${escapeHtml((m.fullName + ' ' + m.memberId + ' ' + m.phone).toLowerCase())}">
@@ -118,7 +131,7 @@ function renderChatMemberListHtml(members, allMessages, selectedMemberId, primar
             ${unread > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-500 text-white shrink-0">${unread}</span>` : ''}
           </div>
           <div class="text-[11px] text-slate-400 truncate mt-0.5">
-            ${last ? escapeHtml(last.body) : `${escapeHtml(m.memberId)} • Start conversation`}
+            ${last ? escapeHtml(lastPreview) : `${escapeHtml(m.memberId)} • Start conversation`}
           </div>
         </div>
       </button>
@@ -136,8 +149,43 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
     `;
   }
 
+  const plans = store.getPlans();
+
   return threadMessages.map(msg => {
     const isStaffMsg = msg.senderRole !== 'member';
+    const parsed = parsePosRequestTag(msg.body);
+    let actionCardHtml = '';
+
+    if (parsed.req && !isStaffMsg) {
+      const reqPlan = plans.find(p => p.planId === parsed.req.planId);
+      const billingParams = new URLSearchParams({
+        member: selectedMember.memberId,
+        plan: parsed.req.planId
+      });
+      if (parsed.req.promo) billingParams.set('promo', parsed.req.promo);
+      if (parsed.req.ref) billingParams.set('ref', parsed.req.ref);
+      const billingHref = `#/billing?${billingParams.toString()}`;
+
+      actionCardHtml = `
+        <div class="mt-2.5 p-2.5 rounded-xl bg-slate-900/90 border border-emerald-500/30 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap text-[11px]">
+            <span class="font-bold text-emerald-400 inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">workspace_premium</span>
+              <span>${escapeHtml(reqPlan?.name || 'Membership Plan')}</span>
+            </span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${parsed.req.promo ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[10px] font-bold">${escapeHtml(parsed.req.promo)}</span>` : ''}
+              ${parsed.req.ref ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono text-[10px]">UTR: ${escapeHtml(parsed.req.ref)}</span>` : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">Pay at Desk</span>`}
+            </div>
+          </div>
+          <a href="${billingHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center gap-1.5 transition-colors">
+            <span class="material-symbols-outlined text-sm">point_of_sale</span>
+            <span>Collect / Activate in POS Billing →</span>
+          </a>
+        </div>
+      `;
+    }
+
     return `
       <div class="flex ${isStaffMsg ? 'justify-end' : 'justify-start'}">
         <div class="max-w-[90%] sm:max-w-[80%] rounded-2xl px-3 sm:px-4 py-2.5 text-xs ${isStaffMsg ? 'bg-emerald-500/15 border border-emerald-500/30 text-white rounded-br-sm' : 'bg-slate-800 border border-white/10 text-slate-100 rounded-bl-sm'}">
@@ -145,7 +193,8 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
             <span>${escapeHtml(msg.senderName)} (${isStaffMsg ? 'Gym Team' : 'Member'})</span>
             <span class="text-slate-500 font-mono font-normal">${escapeHtml(msg.createdAt)}</span>
           </div>
-          <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(msg.body)}</div>
+          <div class="leading-relaxed whitespace-pre-line break-words">${escapeHtml(parsed.cleanBody)}</div>
+          ${actionCardHtml}
         </div>
       </div>
     `;

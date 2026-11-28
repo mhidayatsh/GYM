@@ -33,9 +33,13 @@ export function renderBilling() {
   const queryParams = hashParts[1] ? new URLSearchParams(hashParts[1]) : null;
   const requestedMemberId = queryParams?.get('member') || '';
   const requestedMode = queryParams?.get('mode') || '';
+  const requestedPlanId = queryParams?.get('plan') || '';
+  const requestedPromo = (queryParams?.get('promo') || '').trim().toUpperCase();
+  const requestedRef = (queryParams?.get('ref') || '').trim();
   const preselectedMember = requestedMemberId ? members.find((m) => m.memberId === requestedMemberId) : null;
   const initialMember = preselectedMember || members[0];
-  const matchedPlan = plans.find((p) => p.planId === initialMember.currentSubscription?.planId) || plans[0] || null;
+  const matchedPlan = (requestedPlanId && plans.find((p) => p.planId === requestedPlanId)) || plans.find((p) => p.planId === initialMember.currentSubscription?.planId) || plans[0] || null;
+  const hasPrefillRequest = Boolean(preselectedMember && (requestedPlanId || requestedPromo || requestedRef));
   const isDuesDefault = (requestedMode === 'dues' && (initialMember.totalOutstandingBalance || 0) > 0) || plans.length === 0;
   const initialDuesRupees = Math.round((initialMember.totalOutstandingBalance || 0) / 100);
   const firstFeeRupees = isDuesDefault
@@ -109,7 +113,7 @@ export function renderBilling() {
               <div class="flex items-center gap-2">
                 ${preselectedMember ? `
                   <span id="billing-direct-link-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    Preselected: ${escapeHtml(preselectedMember.fullName)}
+                    ${hasPrefillRequest ? `Portal Request: ${escapeHtml(preselectedMember.fullName)}` : `Preselected: ${escapeHtml(preselectedMember.fullName)}`}
                   </span>
                 ` : ''}
                 <span id="billing-member-match-count" class="hidden text-[11px] font-mono text-slate-400"></span>
@@ -172,7 +176,7 @@ export function renderBilling() {
 
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
               <div class="sm:col-span-7 flex items-center gap-1.5">
-                <input type="text" id="pos-promo-input" maxlength="24" placeholder="Enter promo code (e.g. WELCOME10)" class="flex-1 min-w-0 px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
+                <input type="text" id="pos-promo-input" maxlength="24" value="${escapeHtml(requestedPromo)}" placeholder="Enter promo code (e.g. WELCOME10)" class="flex-1 min-w-0 px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono uppercase focus:outline-none focus:border-emerald-500" />
                 <button type="button" id="btn-apply-pos-promo" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 shrink-0">
                   Apply
                 </button>
@@ -287,6 +291,7 @@ export function renderBilling() {
               <input 
                 type="text" 
                 id="input-pos-reference" 
+                value="${escapeHtml(requestedRef)}"
                 placeholder="UPI UTR / Reference ID (e.g. 98402148201)" 
                 class="mt-2 px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white w-full focus:outline-none focus:border-emerald-500"
               />
@@ -791,7 +796,7 @@ export function initBillingEvents() {
     });
   });
 
-  const applyPromoCodeInput = (rawCode) => {
+  const applyPromoCodeInput = (rawCode, { silent = false } = {}) => {
     const cleaned = String(rawCode || '').trim().toUpperCase();
     if (!cleaned) {
       appliedPromoCode = '';
@@ -814,7 +819,9 @@ export function initBillingEvents() {
     appliedPromoCode = check.promo.code;
     if (promoInput) promoInput.value = check.promo.code;
     syncPosSummary();
-    showToast(`Promo "${check.promo.code}" applied (-₹${Math.round(check.discountPaise / 100).toLocaleString('en-IN')})!`, 'success');
+    if (!silent) {
+      showToast(`Promo "${check.promo.code}" applied (-₹${Math.round(check.discountPaise / 100).toLocaleString('en-IN')})!`, 'success');
+    }
   };
 
   btnApplyPromo?.addEventListener('click', () => applyPromoCodeInput(promoInput?.value));
@@ -906,7 +913,25 @@ export function initBillingEvents() {
   selectPlan?.addEventListener('change', syncPosSummary);
   document.getElementById('cb-include-prior-dues')?.addEventListener('change', syncPosSummary);
 
-  syncPosSummary();
+  const initQueryStr = window.location.hash.split('?')[1];
+  const initParams = initQueryStr ? new URLSearchParams(initQueryStr) : null;
+  const initPlanParam = initParams?.get('plan') || '';
+  const initPromoParam = (initParams?.get('promo') || '').trim().toUpperCase();
+  const initRefParam = (initParams?.get('ref') || '').trim();
+  const refInputEl = document.getElementById('input-pos-reference');
+
+  if (initPlanParam && selectPlan && Array.from(selectPlan.options).some(o => o.value === initPlanParam)) {
+    selectPlan.value = initPlanParam;
+    if (selectTxType) selectTxType.value = 'renew';
+  }
+  if (initRefParam && refInputEl) {
+    refInputEl.value = initRefParam;
+  }
+  if (initPromoParam && selectTxType?.value === 'renew') {
+    applyPromoCodeInput(initPromoParam, { silent: true });
+  } else {
+    syncPosSummary();
+  }
 
   inputAmount?.addEventListener('input', (e) => {
     const val = parseFloat(e.target.value) || 0;
