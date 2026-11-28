@@ -41,14 +41,21 @@ function showLoginError(message) {
   banner.classList.remove('hidden');
 }
 
+const GOOGLE_G_ICON_SVG = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.23 1.16-3.25 0-6.01-2.19-7-5.15H.98v3.14C3.03 21.21 7.19 24 12 24Z"/>
+  <path fill="#FBBC05" d="M5 14c-.25-.73-.39-1.51-.39-2.32 0-.81.14-1.59.39-2.32V6.22H.98A11.96 11.96 0 0 0 0 11.68c0 1.93.46 3.76 1.28 5.46L5 14Z"/>
+  <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.19 0 3.03 2.79.98 6.22L5 9.36C5.99 6.94 8.75 4.75 12 4.75Z"/>
+</svg>`;
+
 export function renderLogin() {
   const isLive = isLiveFirebaseConfigured();
   const gyms = Object.values(store.data.gyms || {});
   const activeGym = store.getActiveGym();
 
   return `
-    <div class="min-h-[88vh] flex items-center justify-center py-6 px-4 animate-fadeIn">
-      <div class="w-full max-w-md bg-slate-900/95 border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden">
+    <div class="min-h-[88vh] flex items-center justify-center py-4 px-4 animate-fadeIn">
+      <div class="w-full max-w-md bg-slate-900/95 border border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-xl relative overflow-hidden">
         <!-- Theme Toggle Button -->
         <button type="button" class="btn-theme-toggle absolute top-4 right-4 z-20 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-slate-300 hover:text-white text-[11px] font-semibold transition-colors" title="Switch Dark / Light Theme">
           <span class="material-symbols-outlined text-sm theme-toggle-icon text-amber-400">light_mode</span>
@@ -60,19 +67,19 @@ export function renderLogin() {
         <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <!-- Header -->
-        <div class="text-center mb-6 relative z-10">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-3 shadow-lg shadow-emerald-500/10 border border-emerald-500/30">
-            <span class="material-symbols-outlined text-3xl">fitness_center</span>
+        <div class="text-center mb-5 relative z-10">
+          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-2.5 shadow-lg shadow-emerald-500/10 border border-emerald-500/30">
+            <span class="material-symbols-outlined text-2xl">fitness_center</span>
           </div>
-          <h1 class="text-2xl font-black text-white tracking-tight">FitPulse SaaS Portal</h1>
-          <p class="text-xs text-slate-400 mt-1">Multi-Gym Management &amp; Digital Access Cloud</p>
-          <div class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+          <h1 class="text-2xl font-black text-white tracking-tight">FitPulse Portal</h1>
+          <p class="text-xs text-slate-400 mt-0.5">Multi-Gym Management &amp; Member Access</p>
+          <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
             isLive
               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
               : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
           }">
-            <span class="w-1.5 h-1.5 rounded-full ${isLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span>
-            <span>${isLive ? `Firebase Live Auth • ${firebaseConfig.projectId}` : 'Local Demo Mode (No Firebase Env)'}</span>
+            <span class="material-symbols-outlined text-xs">${isLive ? 'verified_user' : 'science'}</span>
+            <span>${isLive ? 'Secured Cloud Access' : 'Local Demo Workspace'}</span>
           </div>
         </div>
 
@@ -83,7 +90,7 @@ export function renderLogin() {
         </div>
 
         <!-- Auth Tabs -->
-        <div class="flex items-center bg-slate-950/80 p-1 rounded-xl mb-6 border border-white/5 text-xs font-semibold relative z-10">
+        <div class="flex items-center bg-slate-950/80 p-1 rounded-xl mb-5 border border-white/5 text-xs font-semibold relative z-10">
           <button type="button" class="tab-login-mode flex-1 py-2 rounded-lg transition-all text-white bg-slate-800 shadow" data-tab="staff">
             Staff &amp; Owner
           </button>
@@ -164,38 +171,35 @@ export function renderLogin() {
             <button
               type="button"
               id="btn-google-signin-staff"
-              class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-900 transition-all flex items-center justify-center gap-2.5 shadow-md"
+              class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 transition-all flex items-center justify-center gap-2.5 shadow-sm"
             >
-              <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-                <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.23 1.16-3.25 0-6.01-2.19-7-5.15H.98v3.14C3.03 21.21 7.19 24 12 24Z"/>
-                <path fill="#FBBC05" d="M5 14c-.25-.73-.39-1.51-.39-2.32 0-.81.14-1.59.39-2.32V6.22H.98A11.96 11.96 0 0 0 0 11.68c0 1.93.46 3.76 1.28 5.46L5 14Z"/>
-                <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.19 0 3.03 2.79.98 6.22L5 9.36C5.99 6.94 8.75 4.75 12 4.75Z"/>
-              </svg>
+              ${GOOGLE_G_ICON_SVG}
               <span>Sign in with Google</span>
             </button>
 
             <p class="text-[11px] text-slate-500 text-center leading-relaxed">
-              Staff &amp; Gym Owners use accounts provisioned by your FitPulse Admin or Gym Owner.
+              Staff &amp; Gym Owners use accounts provisioned by your Admin or Gym Owner.
             </p>
           ` : ''}
         </div>
 
         <!-- TAB 2: Member Access (Phone OTP + Email/Google Fallback) -->
-        <div id="panel-login-member" class="hidden flex flex-col gap-4 text-xs relative z-10">
+        <div id="panel-login-member" class="hidden flex flex-col gap-3.5 text-xs relative z-10">
           ${isLive ? `
-            <div class="flex items-center justify-center gap-2 bg-slate-950/60 p-1 rounded-xl border border-white/5 text-[11px]">
-              <button type="button" id="btn-member-mode-email" class="flex-1 py-1.5 px-2 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap">
-                ✉️ Email / Google
+            <div class="flex items-center justify-center gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/5 text-[11px]">
+              <button type="button" id="btn-member-mode-email" class="flex-1 py-1.5 px-2 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap flex items-center justify-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">mail</span>
+                <span>Email / Google</span>
               </button>
-              <button type="button" id="btn-member-mode-otp" class="flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white whitespace-nowrap">
-                📱 Phone OTP
+              <button type="button" id="btn-member-mode-otp" class="flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white whitespace-nowrap flex items-center justify-center gap-1.5">
+                <span class="material-symbols-outlined text-sm">smartphone</span>
+                <span>Phone OTP</span>
               </button>
             </div>
           ` : ''}
 
           <!-- Sub-panel A: Phone OTP -->
-          <form id="form-login-member-otp" class="${isLive ? 'hidden ' : ''}flex flex-col gap-4">
+          <form id="form-login-member-otp" class="${isLive ? 'hidden ' : ''}flex flex-col gap-3.5">
             <div id="member-otp-step1" class="flex flex-col gap-3">
               <div>
                 <label class="block text-slate-300 font-semibold mb-1">Registered Mobile Number</label>
@@ -211,7 +215,7 @@ export function renderLogin() {
                   />
                 </div>
                 <p class="text-[11px] text-slate-500 mt-1.5">
-                  ${isLive ? 'Requires Firebase Blaze SMS billing (or Test Phone Numbers configured in Firebase Console). Free-plan projects can use Email / Google login.' : 'Enter phone number registered with gym front desk.'}
+                  ${isLive ? 'Sign in with your gym-registered mobile OTP, or switch to Email / Google above.' : 'Enter phone number registered with gym front desk.'}
                 </p>
               </div>
 
@@ -260,11 +264,11 @@ export function renderLogin() {
 
           <!-- Sub-panel B: Member Email / Sign Up / Google -->
           ${isLive ? `
-            <div id="member-email-fallback" class="flex flex-col gap-3">
-              <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-[11px] text-cyan-200 leading-relaxed">
-                Use the <strong class="text-white">Email &amp; Password</strong> given by your gym desk, click <strong class="text-white">Forgot / Set Password</strong> to create your own password, or <strong class="text-white">Sign Up</strong> using the email registered with your gym.
+            <div id="member-email-fallback" class="flex flex-col gap-2.5">
+              <div class="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-[11px] text-cyan-300 leading-relaxed">
+                Sign in with your desk <strong class="text-white">Email &amp; Password</strong>, use <strong class="text-white">Forgot / Set Password</strong>, or tap <strong class="text-white">New Member? Sign Up</strong>.
               </div>
-              <form id="form-login-member-email" class="flex flex-col gap-3">
+              <form id="form-login-member-email" class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between text-[11px] mb-0.5">
                   <span class="text-slate-400 font-semibold" id="member-email-mode-title">Sign in to Member Portal</span>
                   <button type="button" id="btn-toggle-member-signup" class="text-cyan-400 hover:underline font-bold">
@@ -303,16 +307,27 @@ export function renderLogin() {
                   </div>
                 </div>
 
-                <button type="submit" id="btn-member-email-submit" class="w-full py-3 rounded-xl text-sm font-bold text-slate-950 bg-cyan-400 hover:bg-cyan-300 transition-all shadow-lg shadow-cyan-400/20 flex items-center justify-center gap-2">
+                <button type="submit" id="btn-member-email-submit" class="w-full py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-cyan-400 hover:bg-cyan-300 transition-all shadow-lg shadow-cyan-400/20 flex items-center justify-center gap-2">
                   <span id="member-email-submit-label">Sign In with Email</span>
                 </button>
               </form>
 
-              <button type="button" id="btn-google-signin-member" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-900 transition-all flex items-center justify-center gap-2">
+              <div class="relative flex items-center py-0.5">
+                <div class="flex-grow border-t border-white/10"></div>
+                <span class="px-3 text-[10px] uppercase tracking-wider text-slate-500 font-bold">or continue with</span>
+                <div class="flex-grow border-t border-white/10"></div>
+              </div>
+
+              <button type="button" id="btn-google-signin-member" class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 transition-all flex items-center justify-center gap-2.5 shadow-sm">
+                ${GOOGLE_G_ICON_SVG}
                 <span>Continue with Google</span>
               </button>
             </div>
           ` : ''}
+        </div>
+
+        <div class="mt-5 pt-3.5 border-t border-white/5 text-center text-[10px] text-slate-500 relative z-10">
+          Role-Based Multi-Tenant Security &bull; FitPulse Cloud
         </div>
 
         <!-- Demo-Only 1-Click Logins (Hidden automatically when Live Firebase is active) -->
@@ -458,16 +473,16 @@ export function initLoginEvents() {
 
   btnModeOtp?.addEventListener('click', () => {
     showLoginError('');
-    btnModeOtp.className = 'flex-1 py-1.5 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
-    if (btnModeEmail) btnModeEmail.className = 'flex-1 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white';
+    btnModeOtp.className = 'flex-1 py-1.5 px-2 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap flex items-center justify-center gap-1.5';
+    if (btnModeEmail) btnModeEmail.className = 'flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white whitespace-nowrap flex items-center justify-center gap-1.5';
     formOtp?.classList.remove('hidden');
     emailFallback?.classList.add('hidden');
   });
 
   btnModeEmail?.addEventListener('click', () => {
     showLoginError('');
-    btnModeEmail.className = 'flex-1 py-1.5 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
-    if (btnModeOtp) btnModeOtp.className = 'flex-1 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white';
+    btnModeEmail.className = 'flex-1 py-1.5 px-2 rounded-lg font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 whitespace-nowrap flex items-center justify-center gap-1.5';
+    if (btnModeOtp) btnModeOtp.className = 'flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white whitespace-nowrap flex items-center justify-center gap-1.5';
     formOtp?.classList.add('hidden');
     emailFallback?.classList.remove('hidden');
   });
