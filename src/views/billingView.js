@@ -355,8 +355,8 @@ export function renderBilling() {
                 placeholder="UPI UTR / Reference ID (e.g. 984021482012)" 
                 class="mt-2 px-3 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-mono w-full focus:outline-none focus:border-emerald-500"
               />
-              <div class="text-[10px] text-amber-300/90 mt-1.5 flex items-center gap-1">
-                <span class="material-symbols-outlined text-xs">verified_user</span>
+              <div class="text-[10px] text-slate-300 mt-1.5 flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs text-amber-400">verified_user</span>
                 <span>Verify credit &amp; UTR in your bank/UPI app before issuing tax invoice. Duplicate UTRs are blocked automatically.</span>
               </div>
             </div>
@@ -396,8 +396,7 @@ export function renderBilling() {
           <!-- Confirm Payment Button -->
           <button 
             id="btn-submit-payment" 
-            class="w-full py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-xs sm:text-sm font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
-            style="background: ${primaryColor};"
+            class="w-full py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-xs sm:text-sm font-bold brand-accent-btn flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-all hover:brightness-110"
           >
             <span class="material-symbols-outlined text-lg">verified</span>
             <span>CONFIRM PAYMENT &amp; ISSUE TAX INVOICE</span>
@@ -806,7 +805,7 @@ export function initBillingEvents() {
     const lockerVal = addonLockerInput?.value?.trim() || '';
     const conflicts = lockerVal ? store.findLockerConflicts(lockerVal, selectMember.value) : [];
     if (conflicts.length > 0) {
-      addonLockerWarn.textContent = `⚠️ Locker "${lockerVal}" is currently assigned to ${conflicts.map(c => c.fullName).join(', ')}. Saving will reassign only this member unless cleared.`;
+      addonLockerWarn.textContent = `Locker "${lockerVal}" is currently assigned to ${conflicts.map(c => c.fullName).join(', ')}. Saving will reassign only this member unless cleared.`;
       addonLockerWarn.classList.remove('hidden');
     } else {
       addonLockerWarn.textContent = '';
@@ -1366,8 +1365,8 @@ export function initBillingEvents() {
       playCashChime();
       showToast(
         receipt
-          ? `✅ ${txType === 'addon' ? 'Add-On Billed' : wasQueued ? 'Plan Queued' : 'Payment Verified'}! Receipt ${receipt.receiptNo} (₹${(receipt.amount / 100).toLocaleString('en-IN')})${txType === 'addon' && addonMetaLabel ? ` [${addonMetaLabel}]` : ''} — confirmation sent to member chat.`
-          : `✅ ${wasQueued ? 'Plan queued' : 'Plan renewed'} & confirmation sent to member chat!`,
+          ? `${txType === 'addon' ? 'Add-On Billed' : wasQueued ? 'Plan Queued' : 'Payment Verified'} — Receipt ${receipt.receiptNo} (₹${(receipt.amount / 100).toLocaleString('en-IN')})${txType === 'addon' && addonMetaLabel ? ` [${addonMetaLabel}]` : ''}. Confirmation sent to member chat.`
+          : `${wasQueued ? 'Plan queued' : 'Plan renewed'} — confirmation sent to member chat.`,
         'success',
         4500
       );
@@ -1526,7 +1525,7 @@ export function initBillingEvents() {
         cancelLinkedSub
       });
       closeRefundModal();
-      showToast(`💸 Refund of ₹${amountRupees.toLocaleString('en-IN')} recorded & member notified in chat!`, 'success', 4500);
+      showToast(`Refund of ₹${amountRupees.toLocaleString('en-IN')} recorded — member notified in chat.`, 'success', 4500);
       window.fitpulseRefreshView?.();
     } catch (err) {
       showToast(err.message || 'Could not process refund.', 'error');

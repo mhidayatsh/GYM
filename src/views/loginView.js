@@ -64,28 +64,24 @@ export function renderLogin() {
 
   return `
     <div class="min-h-[88vh] flex items-center justify-center py-4 px-4 animate-fadeIn">
-      <div class="w-full max-w-md bg-slate-900/95 border border-white/10 rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-xl relative overflow-hidden">
+      <div class="w-full max-w-md bg-slate-900 border border-white/10 rounded-2xl p-5 sm:p-7 shadow-xl relative overflow-hidden">
         <!-- Theme Toggle Button -->
-        <button type="button" class="btn-theme-toggle absolute top-4 right-4 z-20 flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-white/10 text-slate-300 hover:text-white text-[11px] font-semibold transition-colors" title="Switch Dark / Light Theme">
-          <span class="material-symbols-outlined text-sm theme-toggle-icon text-amber-400">light_mode</span>
+        <button type="button" class="btn-theme-toggle absolute top-4 right-4 z-20 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/10 text-slate-300 hover:text-white text-[11px] font-medium transition-colors" title="Switch Dark / Light Theme">
+          <span class="material-symbols-outlined text-sm theme-toggle-icon text-slate-400">light_mode</span>
           <span class="theme-toggle-label">Light</span>
         </button>
 
-        <!-- Ambient background glow -->
-        <div class="absolute -top-24 -right-24 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
         <!-- Header -->
         <div class="text-center mb-5 relative z-10">
-          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 mb-2.5 shadow-lg shadow-emerald-500/10 border border-emerald-500/30">
+          <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-slate-800 text-emerald-400 mb-2.5 border border-white/10">
             <span class="material-symbols-outlined text-2xl">fitness_center</span>
           </div>
-          <h1 class="text-2xl font-black text-white tracking-tight">${clubHint?.clubName ? escapeHtml(clubHint.clubName) : 'FitPulse Portal'}</h1>
+          <h1 class="text-2xl font-bold text-white tracking-tight">${clubHint?.clubName ? escapeHtml(clubHint.clubName) : 'FitPulse Portal'}</h1>
           <p class="text-xs text-slate-400 mt-0.5">${clubHint?.clubName ? 'Member Digital Pass &amp; Club Portal' : 'Multi-Gym Management &amp; Member Access'}</p>
-          <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+          <div class="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-semibold border ${
             isLive
-              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-              : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+              : 'bg-amber-500/10 text-amber-400 border-amber-500/25'
           }">
             <span class="material-symbols-outlined text-xs">${isLive ? 'verified_user' : 'science'}</span>
             <span>${isLive ? 'Secured Cloud Access' : 'Local Demo Workspace'}</span>
@@ -163,7 +159,7 @@ export function renderLogin() {
             <button
               type="submit"
               id="btn-staff-submit"
-              class="w-full mt-1 py-3 rounded-xl text-sm font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2"
+              class="w-full mt-1 py-3 rounded-xl text-sm font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition-all shadow-sm flex items-center justify-center gap-2"
             >
               <span>Sign In to Workspace</span>
               <span class="material-symbols-outlined text-base">arrow_forward</span>
@@ -355,20 +351,25 @@ export function renderLogin() {
               Instant Demo Logins (1-Click):
             </span>
             <div class="grid grid-cols-2 gap-2 text-[11px]">
-              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-white/5 flex items-center gap-1.5 justify-center" data-role="gym_owner">
-                <span>👑 Owner (Indiranagar)</span>
+              <button type="button" class="btn-quick-login p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors flex items-center gap-1.5 justify-center font-medium" data-role="gym_owner">
+                <span class="material-symbols-outlined text-sm text-slate-400">admin_panel_settings</span>
+                <span>Owner (Indiranagar)</span>
               </button>
-              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-white/5 flex items-center gap-1.5 justify-center" data-role="receptionist">
-                <span>📋 Desk Staff (Pooja)</span>
+              <button type="button" class="btn-quick-login p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors flex items-center gap-1.5 justify-center font-medium" data-role="receptionist">
+                <span class="material-symbols-outlined text-sm text-slate-400">desk</span>
+                <span>Desk Staff (Pooja)</span>
               </button>
-              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 transition-colors border border-cyan-500/20 flex items-center gap-1.5 justify-center" data-role="trainer">
-                <span>🏋️‍♂️ Coach (Arjun)</span>
+              <button type="button" class="btn-quick-login p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors flex items-center gap-1.5 justify-center font-medium" data-role="trainer">
+                <span class="material-symbols-outlined text-sm text-slate-400">fitness_center</span>
+                <span>Coach (Arjun)</span>
               </button>
-              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-white/5 flex items-center gap-1.5 justify-center" data-role="member">
-                <span>📱 Member (Vikram)</span>
+              <button type="button" class="btn-quick-login p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors flex items-center gap-1.5 justify-center font-medium" data-role="member">
+                <span class="material-symbols-outlined text-sm text-slate-400">badge</span>
+                <span>Member (Vikram)</span>
               </button>
-              <button type="button" class="col-span-2 btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-indigo-200 transition-colors border border-indigo-500/20 flex items-center gap-1.5 justify-center" data-role="super_admin">
-                <span>🚀 Founder Super Admin</span>
+              <button type="button" class="col-span-2 btn-quick-login p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors flex items-center gap-1.5 justify-center font-medium" data-role="super_admin">
+                <span class="material-symbols-outlined text-sm text-slate-400">shield_person</span>
+                <span>Founder Super Admin</span>
               </button>
             </div>
           </div>

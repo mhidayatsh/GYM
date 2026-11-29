@@ -322,7 +322,7 @@ export function syncCommunicationsLive() {
       if (!_commsKnownMsgIds.has(msg.msgId)) {
         _commsKnownMsgIds.add(msg.msgId);
         if (msg.senderRole === 'member' && (!viewingActiveThread || msg.memberId !== selectedMember.memberId)) {
-          window.showToast?.(`💬 Message from ${msg.memberName || msg.memberId}`, 'info', 4000);
+          window.showToast?.(`Message from ${msg.memberName || msg.memberId}`, 'info', 4000);
         }
       }
     });
@@ -486,7 +486,7 @@ export function renderCommunications() {
                 </label>
 
                 <div class="flex items-center gap-2 pt-2">
-                  <button type="submit" id="btn-submit-notice" class="flex-1 py-3 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+                  <button type="submit" id="btn-submit-notice" class="flex-1 py-3 rounded-xl text-xs font-bold brand-accent-btn transition-all">
                     Broadcast Notice Now
                   </button>
                   <button type="button" id="btn-cancel-edit-notice" class="hidden px-4 py-3 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300">

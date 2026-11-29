@@ -113,7 +113,7 @@ export function renderSettings() {
             </div>
 
             <div class="pt-3 border-t border-white/5 flex items-center justify-end">
-              <button type="submit" id="btn-save-user-profile" class="px-6 py-3 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+              <button type="submit" id="btn-save-user-profile" class="px-6 py-3 rounded-xl text-xs font-bold brand-accent-btn transition-all">
                 Save Profile Settings
               </button>
             </div>
@@ -344,7 +344,7 @@ export function renderSettings() {
             </div>
 
             <div class="pt-4 border-t border-white/5 flex justify-end">
-              <button type="submit" class="px-6 py-3 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+              <button type="submit" class="px-6 py-3 rounded-xl text-xs font-bold brand-accent-btn transition-all">
                 Save Facility Settings
               </button>
             </div>

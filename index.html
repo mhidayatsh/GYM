@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="description" content="FitPulse — Professional Multi-Gym SaaS Platform with White-Label Branding, Member Portal, POS Billing & Check-In Terminal" />
-  <meta name="theme-color" content="#0b1326" />
+  <meta name="theme-color" content="#09090b" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="./manifest.json" />
@@ -20,31 +20,31 @@
   <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
 </head>
-<body class="bg-[#0b1326] text-slate-100 flex min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200">
+<body class="bg-[#09090b] text-zinc-100 flex min-h-screen selection:bg-emerald-500/20 selection:text-emerald-200">
 
   <!-- Desktop & Tablet Sidebar -->
-  <aside id="app-sidebar" class="w-64 bg-[#090d16] border-r border-white/5 flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-40 transition-transform lg:translate-x-0 -translate-x-full overflow-y-auto">
+  <aside id="app-sidebar" class="w-64 bg-[#0c0c0e] border-r border-white/10 flex flex-col justify-between shrink-0 fixed left-0 top-0 bottom-0 z-40 transition-transform lg:translate-x-0 -translate-x-full overflow-y-auto">
     <div>
       <!-- Brand Logo / Custom White-Label Header -->
       <div class="h-16 px-5 border-b border-white/5 flex items-center justify-between">
         <a href="#/dashboard" class="flex items-center gap-2.5 overflow-hidden">
-          <div id="sidebar-logo-icon" class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-black text-sm shrink-0 shadow-md shadow-emerald-500/20">
+          <div id="sidebar-logo-icon" class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-slate-950 font-bold text-sm shrink-0">
             IF
           </div>
           <div class="flex flex-col truncate">
-            <span id="sidebar-gym-name" class="font-bold text-sm text-white tracking-tight truncate">FitPulse Cloud</span>
-            <span id="sidebar-tier-badge" class="text-[9px] font-extrabold text-emerald-400 tracking-wider uppercase px-1.5 py-0.5 rounded-md border bg-emerald-500/15 border-emerald-500/30">Cloud SaaS</span>
+            <span id="sidebar-gym-name" class="font-semibold text-sm text-white truncate">FitPulse Cloud</span>
+            <span id="sidebar-tier-badge" class="text-[9px] font-semibold text-emerald-400 tracking-wide uppercase px-1.5 py-0.5 rounded border bg-emerald-500/10 border-emerald-500/25">Cloud SaaS</span>
           </div>
         </a>
       </div>
 
       <!-- Gym Workspace Switcher (Super Admin / Demo Only) -->
-      <div id="active-gym-switcher-wrap" class="px-4 py-2.5 border-b border-white/5 bg-slate-950/40">
-        <label class="block text-[10px] uppercase font-bold text-slate-500 mb-1">Active Workspace</label>
-        <select id="select-active-gym" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-emerald-400 font-semibold focus:outline-none cursor-pointer">
+      <div id="active-gym-switcher-wrap" class="px-4 py-2.5 border-b border-white/5">
+        <label class="block text-[10px] uppercase font-semibold tracking-wider text-slate-500 mb-1">Workspace</label>
+        <select id="select-active-gym" class="w-full px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-medium focus:outline-none cursor-pointer">
         </select>
       </div>
 
@@ -52,88 +52,88 @@
       <div id="subscription-status-banner" class="hidden mx-3 mt-2"></div>
 
       <!-- Navigation Links -->
-      <nav class="p-3 flex flex-col gap-0.5 text-xs font-semibold">
+      <nav class="p-3 flex flex-col gap-0.5 text-[13px] font-medium">
 
         <!-- SECTION: Operations -->
-        <div class="nav-section-label px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-1">Operations</div>
+        <div class="nav-section-label px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Operations</div>
 
-        <a href="#/dashboard" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="dashboard">
-          <span class="material-symbols-outlined text-lg">dashboard</span>
+        <a href="#/dashboard" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="dashboard">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">dashboard</span>
           <span>Dashboard</span>
         </a>
 
-        <a href="#/checkin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="checkin">
-          <span class="material-symbols-outlined text-lg text-emerald-400">bolt</span>
+        <a href="#/checkin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="checkin">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">qr_code_scanner</span>
           <span>Fast Check-In</span>
         </a>
 
-        <a href="#/members" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="members">
-          <span class="material-symbols-outlined text-lg">group</span>
+        <a href="#/members" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="members">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">group</span>
           <span>Members Directory</span>
         </a>
 
-        <a href="#/leads" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="leads">
-          <span class="material-symbols-outlined text-lg text-amber-400">person_search</span>
+        <a href="#/leads" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="leads">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">person_search</span>
           <span>Enquiries &amp; Trials</span>
         </a>
 
-        <a href="#/billing" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="billing">
-          <span class="material-symbols-outlined text-lg">point_of_sale</span>
+        <a href="#/billing" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="billing">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">point_of_sale</span>
           <span>POS Billing</span>
         </a>
 
-        <a href="#/communications" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="communications">
-          <span class="material-symbols-outlined text-lg text-cyan-400">forum</span>
+        <a href="#/communications" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="communications">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">forum</span>
           <span class="flex-1">Notices &amp; Chat</span>
-          <span id="nav-unread-msg-badge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-500 text-white">0</span>
+          <span id="nav-unread-msg-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500 text-white">0</span>
         </a>
 
         <!-- SECTION: Owner Only -->
-        <div class="nav-section-label px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-2">Management</div>
+        <div class="nav-section-label px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-2.5">Management</div>
 
-        <a href="#/plans" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="plans">
-          <span class="material-symbols-outlined text-lg text-amber-400">card_membership</span>
+        <a href="#/plans" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="plans">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">card_membership</span>
           <span class="flex-1">Membership Plans</span>
-          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-600 hidden">lock</span>
+          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-500 hidden">lock</span>
         </a>
 
-        <a href="#/expenses" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="expenses">
-          <span class="material-symbols-outlined text-lg text-rose-400">account_balance_wallet</span>
+        <a href="#/expenses" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="expenses">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">account_balance_wallet</span>
           <span class="flex-1">Facility Expenses</span>
-          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-600 hidden">lock</span>
+          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-500 hidden">lock</span>
         </a>
 
-        <a href="#/reports" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="reports">
-          <span class="material-symbols-outlined text-lg text-indigo-400">bar_chart</span>
-          <span class="flex-1">Reports & Analytics</span>
-          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-600 hidden">lock</span>
+        <a href="#/reports" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="reports">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">bar_chart</span>
+          <span class="flex-1">Reports &amp; Analytics</span>
+          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-500 hidden">lock</span>
         </a>
 
         <!-- SECTION: Branding & Portals -->
-        <div class="nav-section-label px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-2">Branding & Portals</div>
+        <div class="nav-section-label px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-2.5">Account &amp; Brand</div>
 
-        <a href="#/whitelabel" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="whitelabel">
-          <span class="material-symbols-outlined text-lg text-cyan-400">palette</span>
+        <a href="#/whitelabel" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="whitelabel">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">palette</span>
           <span class="flex-1">Brand Customizer</span>
-          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-600 hidden">lock</span>
+          <span class="nav-lock-icon material-symbols-outlined text-xs text-slate-500 hidden">lock</span>
         </a>
 
         <!-- Member Portal (hidden for non-members) -->
-        <a href="#/member-portal" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="member-portal" style="display:none;">
-          <span class="material-symbols-outlined text-lg text-emerald-400">smartphone</span>
+        <a href="#/member-portal" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="member-portal" style="display:none;">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">badge</span>
           <span>My Member Portal</span>
         </a>
 
         <!-- Profile & Settings (All Roles) -->
-        <a href="#/settings" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="settings">
-          <span class="material-symbols-outlined text-lg text-slate-400">settings</span>
+        <a href="#/settings" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="settings">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">settings</span>
           <span>Profile &amp; Settings</span>
         </a>
 
         <!-- Super Admin (hidden for non-super-admins) -->
-        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 mt-2" id="nav-section-platform" style="display:none;">Platform</div>
-        <a href="#/super-admin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="super-admin" style="display:none;">
-          <span class="material-symbols-outlined text-lg text-violet-400">admin_panel_settings</span>
+        <div class="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-2.5" id="nav-section-platform" style="display:none;">Platform</div>
+        <a href="#/super-admin" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg transition-colors hover:bg-slate-800 text-slate-300 hover:text-white" data-route="super-admin" style="display:none;">
+          <span class="material-symbols-outlined text-[18px] text-slate-400">admin_panel_settings</span>
           <span>Developer Console</span>
         </a>
 
@@ -145,26 +145,26 @@
 
       <!-- Demo Role Switcher (Hidden automatically when Live Firebase is configured) -->
       <div id="demo-role-switcher-wrap" class="p-3 pb-0">
-        <label class="block text-[10px] uppercase font-bold text-slate-500 mb-1">Demo: Switch Role</label>
-        <select id="select-persona-role" class="w-full px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-semibold focus:outline-none mb-2 cursor-pointer">
-          <option value="gym_owner">👑 Gym Owner / Admin</option>
-          <option value="receptionist">🖥 Receptionist (Desk)</option>
-          <option value="trainer">🏋️‍♂️ Coach / Trainer</option>
-          <option value="member">📱 Gym Member</option>
-          <option value="super_admin">⚡ Platform Developer</option>
+        <label class="block text-[10px] uppercase font-semibold tracking-wider text-slate-500 mb-1">Demo Persona</label>
+        <select id="select-persona-role" class="w-full px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-xs text-white font-medium focus:outline-none mb-2 cursor-pointer">
+          <option value="gym_owner">Gym Owner / Admin</option>
+          <option value="receptionist">Receptionist (Desk)</option>
+          <option value="trainer">Coach / Trainer</option>
+          <option value="member">Gym Member</option>
+          <option value="super_admin">Platform Developer</option>
         </select>
       </div>
 
       <!-- Current User Card -->
       <div class="p-3 pt-2">
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-white/5 hover:border-white/15 transition-colors">
-          <a href="#/settings" class="flex items-center gap-2 truncate flex-1 min-w-0" title="Edit Profile Photo & Account Settings">
-            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center text-[11px] font-bold text-slate-950 shrink-0 overflow-hidden border border-white/10" id="sidebar-user-avatar">
+        <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-white/5 hover:border-white/15 transition-colors">
+          <a href="#/settings" class="flex items-center gap-2.5 truncate flex-1 min-w-0" title="Edit Profile Photo & Account Settings">
+            <div class="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-[11px] font-semibold text-white shrink-0 overflow-hidden" id="sidebar-user-avatar">
               FP
             </div>
             <div class="flex flex-col truncate">
-              <span class="text-xs font-bold text-white truncate" id="sidebar-user-name">Signing in...</span>
-              <span class="text-[9px] text-slate-400 font-semibold" id="sidebar-user-role">FitPulse Cloud</span>
+              <span class="text-xs font-semibold text-white truncate" id="sidebar-user-name">Signing in...</span>
+              <span class="text-[10px] text-slate-400 font-medium" id="sidebar-user-role">FitPulse Cloud</span>
             </div>
           </a>
           <button id="btn-sidebar-logout" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0" title="Sign Out">
@@ -182,35 +182,35 @@
   <div id="app-main-wrapper" class="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0 w-full">
 
     <!-- Top Navigation Bar -->
-    <header id="app-header" class="h-16 px-3 sm:px-5 gap-2 border-b border-white/5 bg-[#0b1326]/95 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between no-print">
+    <header id="app-header" class="h-16 px-3 sm:px-5 gap-2 border-b border-white/5 bg-[#09090b]/95 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between no-print">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <button id="btn-toggle-mobile-sidebar" class="lg:hidden p-2 shrink-0 rounded-lg bg-slate-900 text-slate-300 hover:text-white border border-white/10" aria-label="Open navigation menu">
           <span class="material-symbols-outlined">menu</span>
         </button>
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-          <span class="text-[11px] sm:text-xs font-semibold text-slate-400 truncate" id="topbar-context-badge">FitPulse Cloud &bull; Multi-Gym SaaS</span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span class="text-[12px] font-medium text-slate-400 truncate" id="topbar-context-badge">FitPulse Cloud &bull; Multi-Gym SaaS</span>
         </div>
       </div>
 
       <!-- Top-right Controls -->
-      <div class="flex items-center gap-2 sm:gap-3 relative">
-        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 text-xs text-slate-400 border border-white/5" id="topbar-date-wrapper">
-          <span class="material-symbols-outlined text-emerald-400 text-sm">schedule</span>
+      <div class="flex items-center gap-2 sm:gap-2.5 relative">
+        <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-xs text-slate-400 border border-white/5 font-mono" id="topbar-date-wrapper">
+          <span class="material-symbols-outlined text-slate-400 text-sm">calendar_today</span>
           <span id="topbar-date">Today: Loading...</span>
         </div>
 
         <!-- Theme Toggle (Dark / Light) -->
-        <button type="button" id="btn-toggle-theme" class="btn-theme-toggle flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white hover:border-emerald-500/40 transition-colors text-xs font-semibold" title="Switch Dark / Light Theme">
-          <span class="material-symbols-outlined text-base theme-toggle-icon text-amber-400">light_mode</span>
+        <button type="button" id="btn-toggle-theme" class="btn-theme-toggle flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-slate-300 hover:text-white transition-colors text-xs font-medium" title="Switch Dark / Light Theme">
+          <span class="material-symbols-outlined text-base theme-toggle-icon text-slate-400">light_mode</span>
           <span class="hidden md:inline theme-toggle-label">Light</span>
         </button>
 
         <!-- Notification Bell -->
         <div class="relative" id="topbar-notif-wrapper">
-          <button id="btn-toggle-notifications" class="p-2 rounded-xl bg-slate-900 border border-white/10 text-slate-300 hover:text-white hover:border-emerald-500/40 transition-colors relative flex items-center justify-center" title="Notifications">
+          <button id="btn-toggle-notifications" class="p-1.5 rounded-lg bg-slate-900 border border-white/10 text-slate-300 hover:text-white transition-colors relative flex items-center justify-center" title="Notifications">
             <span class="material-symbols-outlined text-lg">notifications</span>
-            <span id="topbar-notif-badge" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center" style="display:none;">0</span>
+            <span id="topbar-notif-badge" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-semibold text-white flex items-center justify-center" style="display:none;">0</span>
           </button>
 
           <!-- Notification Dropdown -->
@@ -229,7 +229,7 @@
         </div>
 
         <!-- Quick Check-In CTA -->
-        <a href="#/checkin" id="topbar-btn-checkin" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-sm shadow-emerald-500/20">
+        <a href="#/checkin" id="topbar-btn-checkin" class="brand-accent-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold hover:brightness-105 transition-all">
           <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
           <span class="hidden sm:inline">Check-In</span>
         </a>
@@ -242,7 +242,7 @@
         <!-- Loading Skeleton -->
         <div class="flex items-center justify-center min-h-[400px]">
           <div class="text-center">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto mb-4 animate-pulse">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto mb-4">
               <span class="material-symbols-outlined text-emerald-400 text-2xl">fitness_center</span>
             </div>
             <p class="text-sm text-slate-500">Loading FitPulse...</p>
@@ -304,7 +304,7 @@
           <button type="button" id="btn-force-pwd-logout" class="px-4 py-2.5 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10">
             Sign Out
           </button>
-          <button type="submit" id="btn-force-pwd-submit" class="flex-1 py-2.5 px-4 rounded-xl font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20">
+          <button type="submit" id="btn-force-pwd-submit" class="flex-1 py-2.5 px-4 rounded-xl font-bold brand-accent-btn">
             Save Password &amp; Continue
           </button>
         </div>

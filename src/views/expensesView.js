@@ -17,7 +17,7 @@ export function renderExpenses() {
           </p>
         </div>
 
-        <button id="btn-open-add-expense" class="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-md shadow-emerald-500/20 active:scale-95 transition-all">
+        <button id="btn-open-add-expense" class="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold brand-accent-btn shadow-sm active:scale-95 transition-all">
           <span class="material-symbols-outlined text-base">receipt</span>
           <span>Record New Expense</span>
         </button>
@@ -193,7 +193,7 @@ export function renderExpenses() {
               <button type="button" id="btn-cancel-expense-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>
-              <button type="submit" id="btn-submit-expense" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
+              <button type="submit" id="btn-submit-expense" class="px-5 py-2 rounded-lg brand-accent-btn font-bold">
                 Record Expense
               </button>
             </div>

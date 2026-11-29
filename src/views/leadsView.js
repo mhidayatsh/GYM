@@ -58,7 +58,7 @@ export function renderLeads() {
             <span class="material-symbols-outlined text-sm text-emerald-400">download</span>
             <span>Export CSV</span>
           </button>
-          <button type="button" id="btn-open-add-lead" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+          <button type="button" id="btn-open-add-lead" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold brand-accent-btn transition-all">
             <span class="material-symbols-outlined text-sm">add</span>
             <span>Log New Enquiry</span>
           </button>

@@ -2648,7 +2648,7 @@ class StoreService {
     }
     await this._sendAutoDeskMessage(
       member.memberId,
-      `🏋️ PT Session Completed (${nextRem}/${tot} sessions remaining)${note ? ` — ${note}` : ''}`,
+      `PT Session Completed (${nextRem}/${tot} sessions remaining)${note ? ` — ${note}` : ''}`,
       member.fullName
     );
     this.logAudit('PT_SESSION_LOGGED', `Logged 1 PT session for ${member.fullName} (${nextRem}/${tot} left)`);
@@ -2856,7 +2856,7 @@ class StoreService {
 
     await this._sendAutoDeskMessage(
       member.memberId,
-      `✅ ${shouldQueue ? 'Renewal Scheduled' : 'Plan Activated'}: ${plan.name}\n${statusLine}\n${payLine}\n[POS_REC:${recParams.toString()}]`,
+      `${shouldQueue ? 'Renewal Scheduled' : 'Plan Activated'}: ${plan.name}\n${statusLine}\n${payLine}\n[POS_REC:${recParams.toString()}]`,
       member.fullName
     );
 
@@ -3335,7 +3335,7 @@ class StoreService {
 
     await this._sendAutoDeskMessage(
       member.memberId,
-      `🛍️ Add-On Confirmed: ${label} — ₹${(receipt.amount / 100).toLocaleString('en-IN')} (${receipt.method})\nReceipt: ${receipt.receiptNo}${credits > 0 ? `\nUpdated PT Balance: ${member.ptSessionsRemaining}/${member.ptSessionsTotal} sessions` : ''}${cleanLocker ? `\nAssigned Locker: ${cleanLocker}` : ''}`,
+      `Add-On Confirmed: ${label} — ₹${(receipt.amount / 100).toLocaleString('en-IN')} (${receipt.method})\nReceipt: ${receipt.receiptNo}${credits > 0 ? `\nUpdated PT Balance: ${member.ptSessionsRemaining}/${member.ptSessionsTotal} sessions` : ''}${cleanLocker ? `\nAssigned Locker: ${cleanLocker}` : ''}`,
       member.fullName
     );
     this.logAudit('ADDON_SOLD', `Sold "${label}" (₹${(receipt.amount / 100).toLocaleString('en-IN')}) to ${member.fullName}`);
@@ -3473,7 +3473,7 @@ class StoreService {
       });
       await this._sendAutoDeskMessage(
         member.memberId,
-        `✅ Payment Confirmed: ₹${(paymentRecord.amount / 100).toLocaleString('en-IN')} (${paymentRecord.method})\nReceipt: ${paymentRecord.receiptNo} • Ref: ${paymentRecord.reference}\nRemaining Balance: ₹${((member.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')}\n[POS_REC:${recParams.toString()}]`,
+        `Payment Confirmed: ₹${(paymentRecord.amount / 100).toLocaleString('en-IN')} (${paymentRecord.method})\nReceipt: ${paymentRecord.receiptNo} • Ref: ${paymentRecord.reference}\nRemaining Balance: ₹${((member.totalOutstandingBalance || 0) / 100).toLocaleString('en-IN')}\n[POS_REC:${recParams.toString()}]`,
         member.fullName
       );
     }
@@ -3561,7 +3561,7 @@ class StoreService {
       });
       await this._sendAutoDeskMessage(
         member.memberId,
-        `💸 Refund Processed: ₹${(res.addRefund / 100).toLocaleString('en-IN')} (${res.cleanMethod}${res.cleanRef ? ` • Ref: ${res.cleanRef}` : ''})\nReceipt: ${payment.receiptNo} • Reason: ${res.cleanReason}\n[POS_REC:${recParams.toString()}]`,
+        `Refund Processed: ₹${(res.addRefund / 100).toLocaleString('en-IN')} (${res.cleanMethod}${res.cleanRef ? ` • Ref: ${res.cleanRef}` : ''})\nReceipt: ${payment.receiptNo} • Reason: ${res.cleanReason}\n[POS_REC:${recParams.toString()}]`,
         member.fullName
       );
     }
@@ -3706,7 +3706,7 @@ class StoreService {
 
     await this._sendAutoDeskMessage(
       member.memberId,
-      `🔄 Plan Cancelled${refundRes ? ' & Refund Processed' : ''}: ${targetSub.planName} (${targetSub.startDate} → ${targetSub.endDate})\nReason: ${cleanReason}${refundLine}${activeKeepLine}\n[POS_REC:${recParams.toString()}]`,
+      `Plan Cancelled${refundRes ? ' & Refund Processed' : ''}: ${targetSub.planName} (${targetSub.startDate} → ${targetSub.endDate})\nReason: ${cleanReason}${refundLine}${activeKeepLine}\n[POS_REC:${recParams.toString()}]`,
       member.fullName
     );
 

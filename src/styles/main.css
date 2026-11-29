@@ -3,36 +3,37 @@
 
 @theme {
   --color-brand: #10b981;
-  --color-obsidian: #0b1326;
-  --color-slateDark: #0f172a;
-  --color-surfaceHigh: #171f33;
-  --animate-fadeIn: fadeIn 0.3s ease-out;
-  --animate-scaleUp: scaleUp 0.2s ease-out;
+  --color-obsidian: #09090b;
+  --color-slateDark: #121215;
+  --color-surfaceHigh: #1c1c21;
+  --animate-fadeIn: fadeIn 0.25s ease-out;
+  --animate-scaleUp: scaleUp 0.18s ease-out;
 }
 
 :root {
   --primary-accent: #10b981;
+  --primary-accent-fg: #09090b;
   --primary-accent-rgb: 16, 185, 129;
   --secondary-accent: #06b6d4;
-  --bg-void: #0b1326;
-  --surface-low: #0f172a;
-  --surface-container: #171f33;
-  --surface-high: #1e293b;
-  --surface-highest: #2d3449;
-  --text-main: #dae2fd;
-  --text-muted: #94a3b8;
+  --bg-void: #09090b;
+  --surface-low: #0c0c0f;
+  --surface-container: #121215;
+  --surface-high: #1c1c21;
+  --surface-highest: #27272a;
+  --text-main: #f4f4f5;
+  --text-muted: #a1a1aa;
   --border-fine: rgba(255, 255, 255, 0.08);
 }
 
 html.light {
-  --bg-void: #f1f5f9;
+  --bg-void: #f8fafc;
   --surface-low: #ffffff;
   --surface-container: #ffffff;
-  --surface-high: #f8fafc;
+  --surface-high: #f1f5f9;
   --surface-highest: #e2e8f0;
   --text-main: #0f172a;
   --text-muted: #475569;
-  --border-fine: rgba(15, 23, 42, 0.1);
+  --border-fine: rgba(15, 23, 42, 0.09);
 }
 
 * {
@@ -45,7 +46,8 @@ html, body {
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   background-color: var(--bg-void);
   color: var(--text-main);
   margin: 0;
@@ -53,6 +55,120 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s ease, color 0.15s ease;
+}
+
+/* Crisp Editorial Typography & Tabular Numerals */
+.font-mono,
+.tabular-nums,
+table,
+td,
+th {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+h1, h2, h3, h4,
+.font-black {
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+
+.font-extrabold {
+  font-weight: 600 !important;
+}
+
+/* Remove puffy neon glow halos on buttons & cards */
+[class*="shadow-emerald-"],
+[class*="shadow-cyan-"],
+[class*="shadow-amber-"],
+[class*="shadow-violet-"],
+[class*="shadow-rose-"] {
+  --tw-shadow-color: rgba(0, 0, 0, 0.18) !important;
+  --tw-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Architectural Dark Mode (Neutral Zinc/Obsidian instead of blue-purple AI dark theme) */
+html.dark body,
+html.dark .bg-\[\#0b1326\],
+html.dark .bg-\[\#0b1326\]\/95,
+html.dark .bg-\[\#0b1326\]\/90 {
+  background-color: #09090b !important;
+}
+
+html.dark #app-sidebar,
+html.dark .bg-\[\#090d16\] {
+  background-color: #0c0c0f !important;
+}
+
+html.dark #app-header {
+  background-color: rgba(9, 9, 11, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .bg-slate-900,
+html.dark .bg-slate-900\/95,
+html.dark .bg-slate-900\/90,
+html.dark .bg-slate-900\/80,
+html.dark .bg-slate-900\/70,
+html.dark .bg-slate-900\/60,
+html.dark .bg-slate-900\/50,
+html.dark .bg-slate-900\/40 {
+  background-color: #131317 !important;
+}
+
+html.dark .bg-slate-950,
+html.dark .bg-slate-950\/90,
+html.dark .bg-slate-950\/80,
+html.dark .bg-slate-950\/75,
+html.dark .bg-slate-950\/70,
+html.dark .bg-slate-950\/60,
+html.dark .bg-slate-950\/50,
+html.dark .bg-slate-950\/40 {
+  background-color: #0c0c0f !important;
+}
+
+html.dark .fixed.inset-0.bg-slate-950\/80,
+html.dark .fixed.inset-0.bg-slate-950\/85,
+html.dark .fixed.inset-0.bg-slate-950\/90 {
+  background-color: rgba(9, 9, 11, 0.78) !important;
+}
+
+html.dark .bg-slate-800,
+html.dark .bg-slate-800\/80,
+html.dark .bg-slate-800\/60,
+html.dark .bg-slate-800\/40,
+html.dark .bg-slate-800\/30,
+html.dark .bg-slate-800\/20 {
+  background-color: #1c1c21 !important;
+}
+
+html.dark .hover\:bg-slate-800:hover,
+html.dark .hover\:bg-slate-800\/40:hover,
+html.dark .hover\:bg-slate-700:hover {
+  background-color: #27272a !important;
+}
+
+html.dark .text-slate-400 {
+  color: #a1a1aa !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-600 {
+  color: #71717a !important;
+}
+
+html.dark .text-slate-300 {
+  color: #d4d4d8 !important;
+}
+
+html.dark .border-white\/5 {
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+html.dark .border-white\/10 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* Custom Scrollbar */
@@ -71,23 +187,24 @@ body {
   background: var(--primary-accent);
 }
 
-/* Executive Surface Cards */
+/* Executive Surface Cards (Flat Architectural Hairline Elevation) */
 .dashboard-hero-banner {
-  background: linear-gradient(135deg, #0f172a 0%, #171f33 100%);
+  background: #131317;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 html.light .dashboard-hero-banner {
-  background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important;
-  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
 }
 
 .member-pass-hero-card {
-  background: linear-gradient(135deg, #171f33 0%, #0f172a 100%);
+  background: linear-gradient(135deg, #18181b 0%, #111114 100%);
   color: #ffffff;
 }
 
 /* Light Mode Adaptive Overrides (preserving intentional solid CTA & white print receipts) */
 html.light body {
-  background-color: #f1f5f9 !important;
+  background-color: #f8fafc !important;
   color: #0f172a !important;
 }
 
@@ -104,9 +221,12 @@ html.light #app-header {
 
 html.light .bg-\[\#0b1326\],
 html.light .bg-\[\#090d16\],
+html.light .bg-\[\#09090b\],
+html.light .bg-\[\#0c0c0e\],
+html.light .bg-\[\#09090b\]\/95,
 html.light .bg-\[\#0b1326\]\/95,
 html.light .bg-\[\#0b1326\]\/90 {
-  background-color: #f1f5f9 !important;
+  background-color: #f8fafc !important;
 }
 
 html.light .bg-slate-950,
@@ -122,7 +242,8 @@ html.light .bg-slate-950\/40 {
 
 /* Keep modal overlays translucent dark even in Light Mode */
 html.light .fixed.inset-0.bg-slate-950\/80,
-html.light .fixed.inset-0.bg-slate-950\/85 {
+html.light .fixed.inset-0.bg-slate-950\/85,
+html.light .fixed.inset-0.bg-slate-950\/90 {
   background-color: rgba(15, 23, 42, 0.55) !important;
 }
 
@@ -135,7 +256,7 @@ html.light .bg-slate-900\/60,
 html.light .bg-slate-900\/50,
 html.light .bg-slate-900\/40 {
   background-color: #ffffff !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
 }
 
 html.light .bg-slate-800,
@@ -150,24 +271,31 @@ html.light .bg-slate-800\/20 {
 /* Crisp Light Mode Pastel Semantic Alert / Status Backgrounds */
 html.light .bg-rose-950\/40,
 html.light .bg-rose-950\/30,
-html.light .bg-rose-950\/20 {
+html.light .bg-rose-950\/20,
+html.light .bg-rose-500\/10 {
   background-color: #fff1f2 !important;
 }
 html.light .bg-emerald-950\/40,
 html.light .bg-emerald-950\/30,
-html.light .bg-emerald-950\/20 {
+html.light .bg-emerald-950\/20,
+html.light .bg-emerald-500\/10 {
   background-color: #ecfdf5 !important;
 }
 html.light .bg-amber-950\/40,
 html.light .bg-amber-950\/30,
-html.light .bg-amber-950\/20 {
+html.light .bg-amber-950\/20,
+html.light .bg-amber-500\/10,
+html.light .bg-orange-500\/10 {
   background-color: #fffbeb !important;
 }
 html.light .bg-sky-950\/40,
 html.light .bg-sky-950\/30,
+html.light .bg-sky-500\/10,
 html.light .bg-cyan-950\/40,
 html.light .bg-cyan-950\/30,
-html.light .bg-cyan-950\/20 {
+html.light .bg-cyan-950\/20,
+html.light .bg-cyan-500\/10,
+html.light .bg-cyan-500\/5 {
   background-color: #f0f9ff !important;
 }
 html.light .bg-violet-950\/40,
@@ -256,9 +384,11 @@ html.light .text-cyan-200,
 html.light .text-cyan-400\/80,
 html.light .text-cyan-300\/80,
 html.light .text-cyan-300\/70,
+html.light .text-sky-400,
 html.light .text-sky-300,
+html.light .text-sky-200,
 html.light .text-sky-300\/80,
-html.light .text-sky-400 {
+html.light .text-sky-200\/80 {
   color: #0369a1 !important;
 }
 html.light .text-emerald-400,
@@ -272,8 +402,13 @@ html.light .text-amber-400,
 html.light .text-amber-300,
 html.light .text-amber-200,
 html.light .text-amber-400\/80,
-html.light .text-amber-300\/70 {
-  color: #b45309 !important;
+html.light .text-amber-300\/90,
+html.light .text-amber-300\/70,
+html.light .text-amber-200\/80,
+html.light .text-orange-400,
+html.light .text-orange-300,
+html.light .text-orange-300\/70 {
+  color: #9a3412 !important;
 }
 html.light .text-rose-400,
 html.light .text-rose-300,
@@ -445,18 +580,30 @@ button:focus-visible, a:focus-visible {
 
 /* Dynamic White-Label Brand Utilities */
 .nav-item.nav-active {
-  background-color: rgba(var(--primary-accent-rgb), 0.14) !important;
+  background-color: rgba(var(--primary-accent-rgb), 0.12) !important;
+  color: #fafafa !important;
+  border: 1px solid rgba(var(--primary-accent-rgb), 0.3) !important;
+}
+.nav-item.nav-active .material-symbols-outlined {
   color: var(--primary-accent) !important;
+}
+html.light .nav-item.nav-active {
+  background-color: rgba(var(--primary-accent-rgb), 0.1) !important;
+  color: #0f172a !important;
+  font-weight: 600 !important;
   border: 1px solid rgba(var(--primary-accent-rgb), 0.35) !important;
 }
 
 .brand-accent-btn {
   background-color: var(--primary-accent) !important;
-  color: #020617 !important;
+  color: var(--primary-accent-fg, #09090b) !important;
 }
 
 .brand-accent-text {
   color: var(--primary-accent) !important;
+}
+html.light .brand-accent-text {
+  filter: brightness(0.75) saturate(1.1);
 }
 
 .brand-accent-border {
@@ -464,7 +611,10 @@ button:focus-visible, a:focus-visible {
 }
 
 .brand-accent-soft {
-  background-color: rgba(var(--primary-accent-rgb), 0.14) !important;
+  background-color: rgba(var(--primary-accent-rgb), 0.12) !important;
   color: var(--primary-accent) !important;
-  border-color: rgba(var(--primary-accent-rgb), 0.35) !important;
+  border-color: rgba(var(--primary-accent-rgb), 0.3) !important;
+}
+html.light .brand-accent-soft {
+  color: #0f172a !important;
 }

@@ -217,7 +217,7 @@ export function syncMemberPortalLive() {
     announcements.forEach(ann => {
       if (!_portalKnownAnnIds.has(ann.annId)) {
         _portalKnownAnnIds.add(ann.annId);
-        window.showToast?.(`📢 Notice: ${ann.title}`, 'info', 4500);
+        window.showToast?.(`Notice: ${ann.title}`, 'info', 4500);
       }
     });
     chatMessages.forEach(msg => {
@@ -228,11 +228,11 @@ export function syncMemberPortalLive() {
           if (parsedMsg.rec) {
             playSuccessChime();
             const label = parsedMsg.rec.type === 'refund' || parsedMsg.rec.type === 'cancelled'
-              ? `🔔 ${gym.gymName}: Plan / Refund updated${parsedMsg.rec.receiptNo ? ` (${parsedMsg.rec.receiptNo})` : ''}`
-              : `🎉 ${gym.gymName}: ${parsedMsg.rec.plan || 'Membership'} confirmed!`;
+              ? `${gym.gymName}: Plan / Refund updated${parsedMsg.rec.receiptNo ? ` (${parsedMsg.rec.receiptNo})` : ''}`
+              : `${gym.gymName}: ${parsedMsg.rec.plan || 'Membership'} confirmed!`;
             window.showToast?.(label, 'success', 5500);
           } else if (_portalActiveTab !== 'messages') {
-            window.showToast?.(`💬 New message from ${gym.gymName}`, 'info', 4000);
+            window.showToast?.(`New message from ${gym.gymName}`, 'info', 4000);
           }
         }
       }
@@ -439,8 +439,8 @@ function buildPortalWorkoutSessionCardHtml(member, gym, attStats, selfCheckInEna
       <div class="p-4 rounded-2xl border ${sty.wrapCls} space-y-3 text-xs shadow-lg" data-portal-session-card="${escapeHtml(active.attendanceId)}">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <div class="text-[10px] uppercase font-extrabold tracking-wider text-slate-400 flex items-center gap-1">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div class="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span>Active Workout Session</span>
             </div>
             <div class="text-xs font-bold text-white mt-0.5">
@@ -514,7 +514,7 @@ function buildWeeklyStripHtml(attStats, primaryColor, title = "This Week's Worko
         </div>
         ${attStats.streakDays > 0 ? `
           <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-400 border border-amber-500/30 whitespace-nowrap">
-            🔥 ${attStats.streakDays}d streak
+            Streak: ${attStats.streakDays}d
           </span>
         ` : `
           <span class="text-[10px] text-slate-500">Mon–Sun log</span>
@@ -524,7 +524,7 @@ function buildWeeklyStripHtml(attStats, primaryColor, title = "This Week's Worko
         ${attStats.weekDays.map(d => `
           <div class="flex flex-col items-center gap-1">
             <span class="text-[9px] font-bold ${d.isToday ? 'text-emerald-400' : 'text-slate-500'}">${d.label}</span>
-            <div class="w-8 h-8 rounded-xl flex items-center justify-center text-[11px] font-extrabold transition-all ${d.visited ? 'text-slate-950 shadow-sm' : d.isToday ? 'bg-slate-950 border border-emerald-500/40 text-emerald-400' : 'bg-slate-950/70 border border-white/5 text-slate-600'}" ${d.visited ? `style="background:${primaryColor};"` : ''}>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold transition-all ${d.visited ? 'brand-accent-btn shadow-sm' : d.isToday ? 'bg-slate-950 border border-emerald-500/40 text-emerald-400' : 'bg-slate-950/70 border border-white/5 text-slate-600'}">
               ${d.visited ? '<span class="material-symbols-outlined text-sm font-black">check</span>' : '·'}
             </div>
           </div>
@@ -595,7 +595,7 @@ function renderStatusBadge(subStatus, theme = 'dark') {
   if (subStatus === 'expiring_soon') {
     return theme === 'light'
       ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300 whitespace-nowrap shrink-0 inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>EXPIRING</span>'
-      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>EXPIRING</span>';
+      : '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>EXPIRING</span>';
   }
   if (subStatus === 'none') {
     return theme === 'light'
@@ -604,7 +604,7 @@ function renderStatusBadge(subStatus, theme = 'dark') {
   }
   return theme === 'light'
     ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>ACTIVE</span>'
-    : '<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>ACTIVE</span>';
+    : '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>ACTIVE</span>';
 }
 
 export function renderMemberPortal() {
@@ -810,7 +810,7 @@ export function renderMemberPortal() {
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="min-w-0">
                 <div class="text-[11px] font-semibold text-slate-400">${getTimeGreeting()},</div>
-                <div class="text-base sm:text-lg font-extrabold text-white tracking-tight truncate">${escapeHtml((member.fullName || 'Athlete').split(' ')[0])} 👋</div>
+                <div class="text-base sm:text-lg font-semibold text-white tracking-tight truncate">${escapeHtml((member.fullName || 'Athlete').split(' ')[0])}</div>
               </div>
               <span id="portal-home-today-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${attStats.checkedInToday ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-slate-900 text-slate-300 border border-white/10'}">
                 <span class="material-symbols-outlined text-xs">${attStats.checkedInToday ? 'verified' : 'fitness_center'}</span>
@@ -822,7 +822,7 @@ export function renderMemberPortal() {
               <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-[11px] text-amber-200 min-w-0">
                 <div class="min-w-0 flex-1">
                   <span class="font-bold text-amber-300">Email unverified:</span>
-                  <span class="truncate block text-amber-200/80">${escapeHtml(currentUser.email)}</span>
+                  <span class="truncate block text-slate-300">${escapeHtml(currentUser.email)}</span>
                 </div>
                 <button type="button" id="btn-resend-member-verify-home" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-bold whitespace-nowrap shrink-0">
                   Verify Now
@@ -835,7 +835,7 @@ export function renderMemberPortal() {
                 <span class="material-symbols-outlined text-sky-400 text-lg shrink-0 mt-0.5">ac_unit</span>
                 <div class="min-w-0">
                   <div class="font-bold text-sky-300">Membership Paused (Frozen)</div>
-                  <div class="text-[11px] text-sky-200/80 mt-0.5 break-words">
+                  <div class="text-[11px] text-slate-300 mt-0.5 break-words">
                     Paused until <strong>${escapeHtml(sub.frozenUntil || 'desk resume')}</strong>${sub.freezeReason ? ` • ${escapeHtml(sub.freezeReason)}` : ''}. Your expiry date has been extended fairly.
                   </div>
                 </div>
@@ -863,7 +863,6 @@ export function renderMemberPortal() {
 
             <!-- Digital Access Pass Preview Card -->
             <div class="member-pass-hero-card p-4 sm:p-5 rounded-2xl relative overflow-hidden shadow-xl border border-white/10">
-              <div class="absolute -top-12 -right-12 w-36 h-36 rounded-full blur-2xl pointer-events-none" style="background: ${primaryColor}25;"></div>
 
               <div class="flex items-start justify-between gap-2 mb-3.5">
                 <div class="min-w-0 flex-1">
@@ -976,7 +975,7 @@ export function renderMemberPortal() {
                   <span class="material-symbols-outlined text-amber-400 text-xl shrink-0 mt-0.5">warning</span>
                   <div class="min-w-0">
                     <div class="font-bold text-xs">Pending Balance: ${formatRupees(member.totalOutstandingBalance)}</div>
-                    <div class="text-[11px] text-amber-200/80 mt-0.5">Settle via Gym UPI QR or at the front desk.</div>
+                    <div class="text-[11px] text-slate-300 mt-0.5">Settle via Gym UPI QR or at the front desk.</div>
                   </div>
                 </div>
                 <button type="button" id="btn-home-pay-dues" class="px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-[11px] whitespace-nowrap shrink-0">
@@ -1304,7 +1303,7 @@ export function renderMemberPortal() {
                   <div class="text-[10px] text-slate-400">All-Time Visits</div>
                 </div>
                 <div class="p-3 rounded-2xl bg-slate-900 border border-white/5 text-center min-w-0">
-                  <div class="text-xs font-bold text-emerald-400 truncate mt-1">${attStats.streakDays > 0 ? `${attStats.streakDays} Days 🔥` : (memberAttendance[0] ? escapeHtml(memberAttendance[0].dateString) : '—')}</div>
+                  <div class="text-xs font-bold text-emerald-400 truncate mt-1">${attStats.streakDays > 0 ? `${attStats.streakDays}d Streak` : (memberAttendance[0] ? escapeHtml(memberAttendance[0].dateString) : '—')}</div>
                   <div class="text-[10px] text-slate-400 mt-0.5">${attStats.streakDays > 0 ? 'Current Streak' : 'Last Visit'}</div>
                 </div>
               </div>
@@ -1534,7 +1533,7 @@ export function renderMemberPortal() {
                   <div class="flex items-center gap-2 flex-wrap">
                     ${personalRecords.slice(0, 6).map(pr => `
                       <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-amber-500/20 flex items-center gap-1.5 text-[11px]">
-                        <span class="text-amber-400 font-bold">🏆</span>
+                        <span class="material-symbols-outlined text-xs text-amber-400">emoji_events</span>
                         <span class="text-white font-semibold">${escapeHtml(pr.exercise)}</span>
                         <span class="font-mono font-extrabold text-emerald-400">${pr.weightKg}kg × ${pr.reps}</span>
                       </div>
@@ -1789,7 +1788,7 @@ export function renderMemberPortal() {
             ` : ''}
             ${pendingPlanReq ? `
               <div class="text-[10px] font-bold text-amber-300">
-                ⚠ Request already sent for ${escapeHtml(pendingPlanReq.planName)} (${escapeHtml(pendingPlanReq.createdAt)}) — awaiting gym desk confirmation.
+                Request already sent for ${escapeHtml(pendingPlanReq.planName)} (${escapeHtml(pendingPlanReq.createdAt)}) — awaiting gym desk confirmation.
               </div>
             ` : ''}
           </div>
@@ -2235,7 +2234,7 @@ export function initMemberPortalEvents() {
       });
       if (isNewPr) {
         playSuccessChime();
-        showToast(`🏆 New Personal Record! ${record.exercise}: ${record.weightKg} kg × ${record.reps}`, 'success', 4500);
+        showToast(`New Personal Record: ${record.exercise}: ${record.weightKg} kg × ${record.reps}`, 'success', 4500);
       } else {
         showToast(`Logged ${record.exercise} (${record.weightKg} kg × ${record.sets}×${record.reps})`, 'success');
       }
@@ -2284,7 +2283,7 @@ export function initMemberPortalEvents() {
       const rec = await store.checkInMember(m.memberId, '', { selfService: true, method });
       playSuccessChime();
       const limitMsg = rec.plannedDurationMinutes > 0 ? ` (${rec.plannedDurationMinutes}m timer started)` : '';
-      showToast(`✅ Checked in at ${rec.checkInTime}${limitMsg}!`, 'success');
+      showToast(`Checked in at ${rec.checkInTime}${limitMsg}.`, 'success');
       window.fitpulseRefreshView?.();
     } catch (err) {
       showToast(err.message || 'Could not self check in.', 'error');
@@ -2303,7 +2302,7 @@ export function initMemberPortalEvents() {
       try {
         const closed = await store.checkOutMember(attId, { checkedOutBy: auth.getLinkedMember()?.fullName || 'Member' });
         playSuccessChime();
-        showToast(`🏁 Workout finished! Logged ${formatDurationCompact(closed.durationMinutes || 1)} session.`, 'success');
+        showToast(`Workout finished — logged ${formatDurationCompact(closed.durationMinutes || 1)} session.`, 'success');
         window.fitpulseRefreshView?.();
       } catch (err) {
         showToast(err.message || 'Could not check out.', 'error');
@@ -2332,7 +2331,7 @@ export function initMemberPortalEvents() {
             store.checkOutMember(activeOpen.attendanceId, { checkedOutBy: initMember.fullName })
               .then(closed => {
                 playSuccessChime();
-                showToast(`🏁 Gate Exit scanned — logged ${formatDurationCompact(closed.durationMinutes || 1)} workout!`, 'success');
+                showToast(`Gate Exit scanned — logged ${formatDurationCompact(closed.durationMinutes || 1)} workout.`, 'success');
                 window.fitpulseRefreshView?.();
               })
               .catch(err => showToast(err.message, 'error'));
@@ -2378,7 +2377,7 @@ export function initMemberPortalEvents() {
     } else if (timer.phase === 'overstay' && !_portalWarnedOverstayIds.has(alertKey)) {
       _portalWarnedOverstayIds.add(alertKey);
       playSoftWarningChime();
-      showToast(`🔔 Your ${timer.totalAllowedMinutes}m gym session slot has finished. Tap Finish Workout when exiting!`, 'info', 5500);
+      showToast(`Your ${timer.totalAllowedMinutes}m gym session slot has finished. Tap Finish Workout when exiting.`, 'info', 5500);
     }
   };
 

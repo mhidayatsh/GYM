@@ -61,7 +61,7 @@ export function renderMembers() {
                 <span>Temp Passwords</span>
               </button>
             ` : ''}
-            <button id="btn-open-add-member-modal" class="flex-1 sm:flex-none justify-center flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-950 ${atLimit ? 'bg-amber-500 hover:bg-amber-400' : 'bg-emerald-500 hover:bg-emerald-400'} shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">
+            <button id="btn-open-add-member-modal" class="flex-1 sm:flex-none justify-center flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold ${atLimit ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'brand-accent-btn'} shadow-sm active:scale-95 transition-all">
               <span class="material-symbols-outlined text-lg">${atLimit ? 'lock' : 'person_add'}</span>
               <span>${atLimit ? 'Member Limit Reached' : 'Enroll New Member'}</span>
             </button>
@@ -108,14 +108,14 @@ export function renderMembers() {
             const upcomingCount = Array.isArray(m.upcomingSubscriptions) ? m.upcomingSubscriptions.length : 0;
             const subStatus = m.currentSubscription ? m.currentSubscription.status : 'no_plan';
             const badgeHtml = !m.currentSubscription
-              ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>'
+              ? '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>'
               : m.currentSubscription.status === 'frozen'
-                ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>'
+                ? '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN</span>'
                 : (m.currentSubscription.status === 'expired' || m.currentSubscription.status === 'cancelled')
-                  ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED 🔴'}</span>`
+                  ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED'}</span>`
                   : m.currentSubscription.status === 'expiring_soon'
-                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">${m.currentSubscription.daysRemaining}d LEFT ⚠️</span>`
-                    : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">ACTIVE 🟢</span>';
+                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">${m.currentSubscription.daysRemaining}d LEFT</span>`
+                    : '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">ACTIVE</span>';
             return `
             <div class="p-3.5 space-y-2.5 member-row" data-name="${escapeHtml(m.fullName.toLowerCase())}" data-phone="${escapeHtml(m.phone)}" data-id="${escapeHtml(m.memberId.toLowerCase())}" data-status="${escapeHtml(subStatus)}">
               <div class="flex items-start justify-between gap-2.5">
@@ -130,7 +130,7 @@ export function renderMembers() {
                       <div class="flex items-center gap-1.5 flex-wrap mt-1">
                         ${m.lockerNumber ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 text-[9px] font-mono font-bold">Locker #${escapeHtml(m.lockerNumber)}</span>` : ''}
                         ${(m.ptSessionsTotal || 0) > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 text-[9px] font-mono font-bold">PT ${m.ptSessionsRemaining || 0}/${m.ptSessionsTotal}</span>` : ''}
-                        ${m.trainerName ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px] font-semibold">🏋️ ${escapeHtml(m.trainerName)}</span>` : ''}
+                        ${m.trainerName ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px] font-medium">Coach: ${escapeHtml(m.trainerName)}</span>` : ''}
                       </div>
                     ` : ''}
                   </div>
@@ -213,18 +213,18 @@ export function renderMembers() {
                   </td>
                   <td class="py-3.5 px-4">
                     ${!m.currentSubscription ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-800 text-slate-400 whitespace-nowrap">NO PLAN</span>
                     ` : m.currentSubscription.status === 'frozen' ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN ❄</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 whitespace-nowrap">FROZEN</span>
                     ` : (m.currentSubscription.status === 'expired' || m.currentSubscription.status === 'cancelled') ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED 🔴'}</span>
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 whitespace-nowrap">${m.currentSubscription.status === 'cancelled' ? 'CANCELLED' : 'EXPIRED'}</span>
                     ` : m.currentSubscription.status === 'expiring_soon' ? `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 whitespace-nowrap">
-                        ${m.currentSubscription.daysRemaining}d LEFT ⚠️
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                        ${m.currentSubscription.daysRemaining}d LEFT
                       </span>
                     ` : `
-                      <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
-                        ACTIVE 🟢
+                      <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                        ACTIVE
                       </span>
                     `}
                   </td>
@@ -348,12 +348,12 @@ export function renderMembers() {
                   <input type="number" id="input-freeze-days" min="1" max="180" value="14" class="w-16 px-2 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white font-mono text-xs" title="Freeze days" />
                   <input type="text" id="input-freeze-reason" maxlength="150" placeholder="Reason (e.g. Travel / Medical)" class="flex-1 min-w-[140px] px-2.5 py-1.5 bg-slate-900 border border-white/10 rounded-lg text-white text-xs" />
                   <button type="button" id="btn-freeze-membership" class="px-3 py-1.5 rounded-lg font-bold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 whitespace-nowrap">
-                    ❄ Freeze Plan
+                    Freeze Plan
                   </button>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                   <button type="button" id="btn-resume-membership" class="hidden px-3.5 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap">
-                    ▶ Resume Membership
+                    Resume Membership
                   </button>
                   <button type="button" id="btn-profile-cancel-current" class="hidden px-3 py-1.5 rounded-lg font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 whitespace-nowrap">
                     Stop / Cancel Plan
@@ -488,7 +488,7 @@ export function renderMembers() {
                   Collect Fee / Renew
                 </a>
               `}
-              <a id="btn-profile-checkin-link" href="#/checkin" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-md shadow-emerald-500/20">
+              <a id="btn-profile-checkin-link" href="#/checkin" class="px-4 py-2 rounded-xl text-xs font-bold brand-accent-btn transition-colors">
                 Check In Gate
               </a>
             </div>
@@ -874,7 +874,7 @@ export function renderMembers() {
               <button type="button" id="btn-cancel-modal" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition-colors">
                 Cancel
               </button>
-              <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20 transition-colors">
+              <button type="submit" class="px-5 py-2 rounded-lg brand-accent-btn font-bold transition-colors">
                 Enroll & Save
               </button>
             </div>
@@ -1115,38 +1115,38 @@ export function initMembersEvents() {
 
         if (sub.status === 'frozen') {
           if (badge) {
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30';
-            badge.textContent = 'FROZEN ❄';
+            badge.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            badge.textContent = 'FROZEN';
           }
           if (planStatus) {
-            planStatus.className = 'text-xs font-bold text-sky-300';
+            planStatus.className = 'text-xs font-semibold text-sky-300';
             planStatus.textContent = `FROZEN until ${sub.frozenUntil || 'Resume'}`;
           }
         } else if (sub.status === 'expired') {
           if (badge) {
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
-            badge.textContent = 'EXPIRED 🔴';
+            badge.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+            badge.textContent = 'EXPIRED';
           }
           if (planStatus) {
-            planStatus.className = 'text-xs font-bold text-rose-400';
+            planStatus.className = 'text-xs font-semibold text-rose-400';
             planStatus.textContent = 'EXPIRED';
           }
         } else if (sub.status === 'expiring_soon') {
           if (badge) {
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-            badge.textContent = `${sub.daysRemaining}d LEFT ⚠️`;
+            badge.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            badge.textContent = `${sub.daysRemaining}d LEFT`;
           }
           if (planStatus) {
-            planStatus.className = 'text-xs font-bold text-amber-400';
+            planStatus.className = 'text-xs font-semibold text-amber-400';
             planStatus.textContent = 'EXPIRING SOON';
           }
         } else {
           if (badge) {
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-            badge.textContent = 'ACTIVE 🟢';
+            badge.className = 'px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            badge.textContent = 'ACTIVE';
           }
           if (planStatus) {
-            planStatus.className = 'text-xs font-bold text-emerald-400';
+            planStatus.className = 'text-xs font-semibold text-emerald-400';
             planStatus.textContent = 'ACTIVE';
           }
         }
@@ -1664,7 +1664,7 @@ export function initMembersEvents() {
     const editWarn = document.getElementById('edit-member-locker-warn');
     if (editWarn) {
       const conflicts = member.lockerNumber ? store.findLockerConflicts(member.lockerNumber, member.memberId) : [];
-      editWarn.textContent = conflicts.length ? `⚠️ Locker "${member.lockerNumber}" also assigned to ${conflicts.map(c => c.fullName).join(', ')}` : '';
+      editWarn.textContent = conflicts.length ? `Conflict: Locker "${member.lockerNumber}" also assigned to ${conflicts.map(c => c.fullName).join(', ')}` : '';
       editWarn.classList.toggle('hidden', conflicts.length === 0);
     }
     closeProfile();
@@ -1716,7 +1716,7 @@ export function initMembersEvents() {
     const val = e.target.value.trim();
     const excludeId = document.getElementById('edit-member-id')?.value || '';
     const conflicts = val ? store.findLockerConflicts(val, excludeId) : [];
-    warn.textContent = conflicts.length ? `⚠️ Locker "${val}" currently assigned to ${conflicts.map(c => c.fullName).join(', ')}` : '';
+    warn.textContent = conflicts.length ? `Conflict: Locker "${val}" currently assigned to ${conflicts.map(c => c.fullName).join(', ')}` : '';
     warn.classList.toggle('hidden', conflicts.length === 0);
   });
 
@@ -1725,7 +1725,7 @@ export function initMembersEvents() {
     if (!warn) return;
     const val = e.target.value.trim();
     const conflicts = val ? store.findLockerConflicts(val) : [];
-    warn.textContent = conflicts.length ? `⚠️ In use by ${conflicts.map(c => c.fullName).join(', ')}` : '';
+    warn.textContent = conflicts.length ? `In use by ${conflicts.map(c => c.fullName).join(', ')}` : '';
     warn.classList.toggle('hidden', conflicts.length === 0);
   });
 

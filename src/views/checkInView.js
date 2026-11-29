@@ -2,7 +2,7 @@ import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { playSuccessChime, playAlertChime, playSoftWarningChime } from '../utils/audio.js';
-import { escapeHtml, getAvatarFallbackDataUrl } from '../utils/media.js';
+import { escapeHtml, getAvatarFallbackDataUrl, getContrastTextColor } from '../utils/media.js';
 import { generateQrDataUrl } from '../utils/qr.js';
 import {
   getAttendanceTimerState,
@@ -46,7 +46,7 @@ function getTimerStyling(timer) {
   if (timer.phase === 'overstay') {
     return {
       cardCls: 'border-rose-500/40 bg-rose-950/25',
-      badgeCls: 'bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse',
+      badgeCls: 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
       barCls: 'bg-rose-500',
       clockCls: 'text-rose-400'
     };
@@ -133,13 +133,13 @@ export function renderCheckIn() {
             <span>Gate QR Poster</span>
           </button>
           ${sessionMode !== 'off' ? `
-            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border ${occPillCls}">
-              <span class="w-2 h-2 rounded-full bg-current animate-pulse"></span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${occPillCls}">
+              <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
               <span>On Floor: <strong id="desk-on-floor-count">${activeFloor.length}</strong>${maxCapacity > 0 ? ` / ${maxCapacity}` : ''}</span>
             </span>
           ` : `
             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span>Live Gate Active</span>
             </span>
           `}
@@ -277,11 +277,11 @@ export function renderCheckIn() {
             return `
             <button 
               type="button" 
-              class="btn-select-member px-3 py-1 rounded-lg text-xs font-semibold ${onFloor ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : doneToday ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-white/5 hover:border-emerald-500/40'} border transition-all inline-flex items-center gap-1.5"
+              class="btn-select-member px-3 py-1 rounded-lg text-xs font-medium ${onFloor ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : doneToday ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-white/10'} border transition-colors inline-flex items-center gap-1.5"
               data-id="${escapeHtml(m.memberId)}"
             >
               <span>${escapeHtml(m.fullName)} (${escapeHtml(m.memberId)})</span>
-              ${onFloor ? '<span class="text-[10px] font-black text-emerald-400">⏱ On Floor</span>' : doneToday ? '<span class="text-[10px] font-black text-cyan-400">✓ Done</span>' : ''}
+              ${onFloor ? '<span class="text-[10px] font-semibold text-emerald-400">On Floor</span>' : doneToday ? '<span class="text-[10px] font-semibold text-cyan-400">Done</span>' : ''}
             </button>
           `; }).join('')}
         </div>
@@ -298,8 +298,7 @@ export function renderCheckIn() {
       ` : `
       <div id="member-verification-card" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         <!-- Dynamic First Member Preview -->
-        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-xl p-4 sm:p-6 flex flex-col justify-between relative overflow-hidden">
 
           <div>
             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
@@ -307,14 +306,14 @@ export function renderCheckIn() {
                 <img 
                   id="target-member-photo"
                   src="${escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor))}" 
-                  class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-emerald-500/30 shrink-0"
+                  class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-white/10 shrink-0"
                   alt="${escapeHtml(firstMember.fullName)}"
                 />
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h2 id="target-member-name" class="text-xl sm:text-2xl font-bold text-white tracking-tight">${escapeHtml(firstMember.fullName)}</h2>
-                    <span id="target-member-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold ${firstMember.currentSubscription?.status === 'frozen' ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30' : firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'}">
-                      ${firstMember.currentSubscription?.status === 'frozen' ? 'FROZEN ❄' : firstMember.currentSubscription?.status === 'expired' ? 'EXPIRED 🔴' : 'ACTIVE 🟢'}
+                    <span id="target-member-badge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide ${firstMember.currentSubscription?.status === 'frozen' ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30' : firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}">
+                      ${firstMember.currentSubscription?.status === 'frozen' ? 'FROZEN' : firstMember.currentSubscription?.status === 'expired' ? 'EXPIRED' : 'ACTIVE'}
                     </span>
                   </div>
                   <div class="text-xs sm:text-sm font-mono text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -337,7 +336,7 @@ export function renderCheckIn() {
               <span class="material-symbols-outlined text-emerald-400 text-2xl shrink-0">verified</span>
               <div>
                 <div class="text-sm font-bold text-emerald-300">Member Ready For Check-In</div>
-                <div class="text-xs text-emerald-400/80">Click below or press Enter to verify check-in at ${escapeHtml(gym.gymName)}.</div>
+                <div class="text-xs text-slate-300 mt-0.5">Click below or press Enter to verify check-in at ${escapeHtml(gym.gymName)}.</div>
               </div>
             </div>
           </div>
@@ -347,7 +346,7 @@ export function renderCheckIn() {
             <button 
               id="btn-confirm-checkin"
               data-id="${escapeHtml(firstMember.memberId)}"
-              class="w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110"
+              class="w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-bold text-slate-950 flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-all hover:brightness-110"
               style="background: ${primaryColor};"
             >
               <span class="material-symbols-outlined text-xl">bolt</span>
@@ -358,7 +357,7 @@ export function renderCheckIn() {
               id="btn-confirm-checkout"
               data-id="${escapeHtml(firstMember.memberId)}"
               data-att-id=""
-              class="hidden w-full sm:w-auto px-5 py-3.5 sm:py-4 rounded-xl text-sm font-extrabold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors items-center justify-center gap-1.5 shadow-lg shadow-cyan-500/20"
+              class="hidden w-full sm:w-auto px-5 py-3.5 sm:py-4 rounded-xl text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors items-center justify-center gap-1.5 shadow-sm"
             >
               <span class="material-symbols-outlined text-lg">logout</span>
               <span>CHECK OUT NOW</span>
@@ -513,16 +512,16 @@ export function renderCheckIn() {
                         Check Out
                       </button>
                     ` : att.overrideUsed ? `
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        OVERRIDE ⚠️
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        OVERRIDE
                       </span>
                     ` : att.status === 'auto_closed' ? `
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-white/10">
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 border border-white/10">
                         AUTO CLOSED
                       </span>
                     ` : `
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                        COMPLETED 🟢
+                      <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        COMPLETED
                       </span>
                     `}
                   </td>
@@ -973,11 +972,11 @@ export function initCheckInEvents() {
       if (timer.phase === 'ending_soon' && !_warnedLeadIds.has(key)) {
         _warnedLeadIds.add(key);
         playSoftWarningChime();
-        showToast(`⏱ ${att.memberName}: ${timer.remainingMinutes}m left in gym slot`, 'warning', 4500);
+        showToast(`${att.memberName}: ${timer.remainingMinutes}m left in gym slot`, 'warning', 4500);
       } else if (timer.phase === 'overstay' && !_warnedOverstayIds.has(key)) {
         _warnedOverstayIds.add(key);
         playSoftWarningChime();
-        showToast(`🔔 ${att.memberName}'s ${timer.totalAllowedMinutes}m workout slot finished (+${timer.overstayMinutes}m)`, 'warning', 5000);
+        showToast(`${att.memberName}'s ${timer.totalAllowedMinutes}m workout slot finished (+${timer.overstayMinutes}m)`, 'warning', 5000);
       }
     }
   };
@@ -1009,16 +1008,19 @@ function setConfirmBtnState(btnConfirm, accent, { disabled, label, icon = 'bolt'
   if (!btnConfirm) return;
   btnConfirm.disabled = Boolean(disabled);
   if (variant === 'ready') {
-    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold text-slate-950 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 active:scale-98 transition-all hover:brightness-110';
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 active:scale-98 transition-all hover:brightness-105';
     btnConfirm.style.background = accent;
+    btnConfirm.style.color = getContrastTextColor(accent);
   } else if (variant === 'checked_in') {
-    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-extrabold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 cursor-not-allowed';
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 flex items-center justify-center gap-2 cursor-not-allowed';
     btnConfirm.style.background = '';
+    btnConfirm.style.color = '';
   } else {
-    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm sm:text-base font-bold bg-slate-800 text-slate-400 border border-white/10 flex items-center justify-center gap-2 cursor-not-allowed';
+    btnConfirm.className = 'w-full sm:flex-1 py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-sm font-semibold bg-slate-800 text-slate-400 border border-white/10 flex items-center justify-center gap-2 cursor-not-allowed';
     btnConfirm.style.background = '';
+    btnConfirm.style.color = '';
   }
-  btnConfirm.innerHTML = `<span class="material-symbols-outlined text-xl">${icon}</span><span>${escapeHtml(label)}</span>`;
+  btnConfirm.innerHTML = `<span class="material-symbols-outlined text-lg">${icon}</span><span>${escapeHtml(label)}</span>`;
 }
 
 function selectMember(member) {
@@ -1107,8 +1109,8 @@ function selectMember(member) {
       banner.innerHTML = `
         <span class="material-symbols-outlined text-rose-400 text-2xl">person_off</span>
         <div>
-          <div class="text-sm font-bold text-rose-300">Member Profile Inactive</div>
-          <div class="text-xs text-rose-400/80">Reactivate member in Members Directory before checking in.</div>
+          <div class="text-sm font-semibold text-rose-300">Member Profile Inactive</div>
+          <div class="text-xs text-slate-300 mt-0.5">Reactivate member in Members Directory before checking in.</div>
         </div>
       `;
     }
@@ -1124,7 +1126,7 @@ function selectMember(member) {
       expiry.textContent = 'Needs Enrollment';
     }
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-white/10';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-400 border border-white/10';
       badge.textContent = 'NO PLAN';
     }
     if (banner) {
@@ -1132,8 +1134,8 @@ function selectMember(member) {
       banner.innerHTML = `
         <span class="material-symbols-outlined text-amber-400 text-2xl">warning</span>
         <div>
-          <div class="text-sm font-bold text-amber-300">No Active Plan Attached</div>
-          <div class="text-xs text-amber-400/80">Assign a plan in POS Billing before gate check-in.</div>
+          <div class="text-sm font-semibold text-amber-300">No Active Plan Attached</div>
+          <div class="text-xs text-slate-300 mt-0.5">Assign a plan in POS Billing before gate check-in.</div>
         </div>
       `;
     }
@@ -1159,16 +1161,16 @@ function selectMember(member) {
 
   if (sub.status === 'frozen') {
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30';
-      badge.textContent = 'FROZEN ❄';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30';
+      badge.textContent = 'FROZEN';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-sky-950/40 border border-sky-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-sky-400 text-2xl">ac_unit</span>
         <div>
-          <div class="text-sm font-bold text-sky-300">Membership Paused (Frozen)</div>
-          <div class="text-xs text-sky-300/80">Check-in blocked until ${escapeHtml(sub.frozenUntil || 'manual resume')}. Resume in Members Directory if returning early.</div>
+          <div class="text-sm font-semibold text-sky-300">Membership Paused (Frozen)</div>
+          <div class="text-xs text-slate-300 mt-0.5">Check-in blocked until ${escapeHtml(sub.frozenUntil || 'manual resume')}. Resume in Members Directory if returning early.</div>
         </div>
       `;
     }
@@ -1176,16 +1178,16 @@ function selectMember(member) {
   } else if (sub.status === 'expired' || sub.status === 'cancelled') {
     const isCancel = sub.status === 'cancelled';
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
-      badge.textContent = isCancel ? 'CANCELLED 🔴' : 'EXPIRED 🔴';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+      badge.textContent = isCancel ? 'CANCELLED' : 'EXPIRED';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-rose-400 text-2xl">error</span>
         <div>
-          <div class="text-sm font-bold text-rose-300">${isCancel ? 'Membership Was Cancelled' : 'Membership Has Expired'}</div>
-          <div class="text-xs text-rose-400/80">Check-in blocked. Renew plan in POS Billing or authorize 1-day override on the right.</div>
+          <div class="text-sm font-semibold text-rose-300">${isCancel ? 'Membership Was Cancelled' : 'Membership Has Expired'}</div>
+          <div class="text-xs text-slate-300 mt-0.5">Check-in blocked. Renew plan in POS Billing or authorize 1-day override on the right.</div>
         </div>
       `;
     }
@@ -1193,16 +1195,16 @@ function selectMember(member) {
   } else if (activeOpenSession) {
     const timer = getAttendanceTimerState(activeOpenSession, gym, Date.now());
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-      badge.textContent = 'ON FLOOR ⏱';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      badge.textContent = 'ON FLOOR';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-cyan-400 text-2xl">timer</span>
         <div>
-          <div class="text-sm font-bold text-cyan-300">Currently Working Out Since ${escapeHtml(activeOpenSession.checkInTime)} (${escapeHtml(timer.elapsedCompact)} elapsed)</div>
-          <div class="text-xs text-cyan-400/80">${timer.totalAllowedMinutes > 0 ? `Slot limit: ${timer.totalAllowedMinutes}m • Status: ${escapeHtml(timer.badgeText)}.` : 'Click "CHECK OUT NOW" when member leaves the facility.'}</div>
+          <div class="text-sm font-semibold text-cyan-300">Currently Working Out Since ${escapeHtml(activeOpenSession.checkInTime)} (${escapeHtml(timer.elapsedCompact)} elapsed)</div>
+          <div class="text-xs text-slate-300 mt-0.5">${timer.totalAllowedMinutes > 0 ? `Slot limit: ${timer.totalAllowedMinutes}m • Status: ${escapeHtml(timer.badgeText)}.` : 'Click "CHECK OUT NOW" when member leaves the facility.'}</div>
         </div>
       `;
     }
@@ -1210,32 +1212,32 @@ function selectMember(member) {
   } else if (alreadyToday && !allowMulti) {
     const durBadge = alreadyToday.durationMinutes > 0 ? ` · ${formatDurationCompact(alreadyToday.durationMinutes)}` : '';
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
-      badge.textContent = 'DONE TODAY ✓';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+      badge.textContent = 'DONE TODAY';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-cyan-400 text-2xl">check_circle</span>
         <div>
-          <div class="text-sm font-bold text-cyan-300">Workout Completed Today (${escapeHtml(alreadyToday.checkInTime)}${alreadyToday.checkOutTime ? ` → ${escapeHtml(alreadyToday.checkOutTime)}` : ''}${escapeHtml(durBadge)})</div>
-          <div class="text-xs text-cyan-400/80">Daily check-in limit is 1 visit/day (enable Multi Daily Check-Ins in Gym Settings for morning + evening splits).</div>
+          <div class="text-sm font-semibold text-cyan-300">Workout Completed Today (${escapeHtml(alreadyToday.checkInTime)}${alreadyToday.checkOutTime ? ` → ${escapeHtml(alreadyToday.checkOutTime)}` : ''}${escapeHtml(durBadge)})</div>
+          <div class="text-xs text-slate-300 mt-0.5">Daily check-in limit is 1 visit/day (enable Multi Daily Check-Ins in Gym Settings for morning + evening splits).</div>
         </div>
       `;
     }
     setConfirmBtnState(btnConfirm, accent, { disabled: true, label: `COMPLETED TODAY (${alreadyToday.checkInTime})`, icon: 'check_circle', variant: 'checked_in' });
   } else {
     if (badge) {
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-      badge.textContent = alreadyToday ? 'ACTIVE • MULTI' : 'ACTIVE 🟢';
+      badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      badge.textContent = alreadyToday ? 'ACTIVE • MULTI' : 'ACTIVE';
     }
     if (banner) {
       banner.className = 'p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-3 mb-6';
       banner.innerHTML = `
         <span class="material-symbols-outlined text-emerald-400 text-2xl">verified</span>
         <div>
-          <div class="text-sm font-bold text-emerald-300">${alreadyToday ? `Checked in earlier (${escapeHtml(alreadyToday.checkInTime)}) — Multi-Visit Allowed` : 'Member Eligible For Check-In'}</div>
-          <div class="text-xs text-emerald-400/80">Membership is active and clear for floor entry.</div>
+          <div class="text-sm font-semibold text-emerald-300">${alreadyToday ? `Checked in earlier (${escapeHtml(alreadyToday.checkInTime)}) — Multi-Visit Allowed` : 'Member Eligible For Check-In'}</div>
+          <div class="text-xs text-slate-300 mt-0.5">Membership is active and clear for floor entry.</div>
         </div>
       `;
     }
@@ -1257,13 +1259,13 @@ async function triggerCheckIn(memberId, overrideReason = '', method = '') {
     const record = await store.checkInMember(memberId, overrideReason, { method });
     playSuccessChime();
     const limitNote = record.plannedDurationMinutes > 0 ? ` (${record.plannedDurationMinutes}m timer started)` : '';
-    showToast(`✅ Check-In recorded for ${record.memberName} at ${record.checkInTime}${limitNote}`, 'success');
+    showToast(`Check-In recorded for ${record.memberName} at ${record.checkInTime}${limitNote}`, 'success');
     const searchInput = document.getElementById('input-member-search');
     if (searchInput) searchInput.value = '';
     setTimeout(() => { window.fitpulseRefreshView?.(); }, 350);
   } catch (err) {
     playAlertChime();
-    showToast(`⚠️ ${err.message}`, 'error');
+    showToast(err.message, 'error');
     const found = store.getMembers().find(m => m.memberId === memberId);
     if (found) selectMember(found);
     if (btnOverride) btnOverride.disabled = false;
@@ -1274,10 +1276,10 @@ async function triggerCheckOut(attOrMemberId) {
   try {
     const att = await store.checkOutMember(attOrMemberId);
     playSuccessChime();
-    showToast(`🏁 ${att.memberName} checked out (${formatDurationCompact(att.durationMinutes || 1)} workout logged)`, 'success');
+    showToast(`${att.memberName} checked out (${formatDurationCompact(att.durationMinutes || 1)} workout logged)`, 'success');
     setTimeout(() => { window.fitpulseRefreshView?.(); }, 250);
   } catch (err) {
     playAlertChime();
-    showToast(`⚠️ ${err.message}`, 'error');
+    showToast(err.message, 'error');
   }
 }

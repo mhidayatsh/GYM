@@ -72,7 +72,7 @@ export function renderSuperAdmin() {
               <span>+ Add Super Admin (Team)</span>
             </button>
           ` : ''}
-          <button id="btn-provision-gym" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all shadow-lg shadow-violet-500/20">
+          <button id="btn-provision-gym" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold brand-accent-btn transition-all shadow-sm">
             <span class="material-symbols-outlined text-base">add_business</span>
             Provision New Gym
           </button>
@@ -90,7 +90,7 @@ export function renderSuperAdmin() {
               Load the 3 starter gyms (Iron Forge, Metro Fitness, Apex) into Firestore to test immediately, or click <strong>Provision New Gym</strong> above.
             </p>
           </div>
-          <button id="btn-seed-firestore-gyms" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shrink-0 shadow-md shadow-emerald-500/20">
+          <button id="btn-seed-firestore-gyms" class="px-4 py-2.5 rounded-xl text-xs font-bold brand-accent-btn transition-all shrink-0">
             Load Starter Gyms to Firestore
           </button>
         </div>
@@ -331,7 +331,7 @@ export function renderSuperAdmin() {
         </form>
         <div class="p-4 sm:p-5 border-t border-white/5 flex flex-wrap gap-3">
           <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl text-sm font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
-          <button type="button" id="btn-submit-provision" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white transition-all">
+          <button type="button" id="btn-submit-provision" class="flex-1 py-2.5 rounded-xl text-sm font-bold brand-accent-btn transition-all">
             Create Workspace
           </button>
         </div>
@@ -521,7 +521,7 @@ export function renderSuperAdmin() {
           </div>
 
           <div class="flex items-center gap-3">
-            <button type="submit" id="btn-run-bulk-logins" class="px-5 py-2.5 rounded-xl font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20">
+            <button type="submit" id="btn-run-bulk-logins" class="px-5 py-2.5 rounded-xl font-bold brand-accent-btn transition-all">
               Generate Temporary Logins Now
             </button>
             <button type="button" id="btn-copy-bulk-results" class="hidden px-4 py-2.5 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 text-white border border-white/10">

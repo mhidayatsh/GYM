@@ -33,48 +33,48 @@ export function renderDashboard() {
   return `
     <div class="flex flex-col w-full gap-6 pb-12 animate-fadeIn">
       <!-- Operational Header & Facility Status -->
-      <div class="dashboard-hero-banner flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 sm:p-6 rounded-2xl relative overflow-hidden shadow-lg border border-white/5">
-        <div class="flex flex-col gap-1 z-10 min-w-0">
-          <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <h1 class="text-xl sm:text-2xl xl:text-3xl font-extrabold text-white tracking-tight">Good Day, ${escapeHtml(store.data.currentUser?.fullName || 'Team')} 👋</h1>
-            <span class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-wider" style="background: rgba(16, 185, 129, 0.15); color: ${primaryColor};">
-              <span class="w-2 h-2 rounded-full animate-pulse" style="background: ${primaryColor};"></span>
-              <span>Terminal #01 Active</span>
+      <div class="dashboard-hero-banner flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-4 sm:p-6 rounded-xl relative overflow-hidden border border-white/10">
+        <div class="flex flex-col gap-1.5 z-10 min-w-0">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">Welcome back, ${escapeHtml(store.data.currentUser?.fullName || 'Team')}</h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide border border-white/10 bg-slate-800 text-slate-300">
+              <span class="w-1.5 h-1.5 rounded-full" style="background: ${primaryColor};"></span>
+              <span>Desk #01 Active</span>
             </span>
-            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${escapeHtml(tierInfo.label)}</span>
+            <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md border ${getTierBadge(sub.tier)}">${escapeHtml(tierInfo.label)}</span>
           </div>
-          <p class="text-xs sm:text-sm text-slate-400">Managing <strong class="text-white">${escapeHtml(gym.gymName)}</strong> (${escapeHtml(gym.address?.city || 'Cloud')}).</p>
+          <p class="text-xs sm:text-sm text-slate-400">Managing <strong class="text-white font-semibold">${escapeHtml(gym.gymName)}</strong> (${escapeHtml(gym.address?.city || 'Cloud')}).</p>
         </div>
 
         ${!isSuspended ? `
-          <div class="flex items-center gap-2 sm:gap-2.5 z-10 flex-wrap">
-            <a href="#/checkin" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-950 transition-all transform active:scale-95 shadow-md shadow-emerald-500/20" style="background: ${primaryColor};">
-              <span class="material-symbols-outlined text-base sm:text-lg">bolt</span>
+          <div class="flex items-center gap-2 z-10 flex-wrap">
+            <a href="#/checkin" class="brand-accent-btn flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all hover:brightness-105">
+              <span class="material-symbols-outlined text-base">qr_code_scanner</span>
               <span>Fast Check-In Desk</span>
             </a>
-            <a href="#/leads" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-white/10 transition-colors">
-              <span class="material-symbols-outlined text-base sm:text-lg">person_search</span>
+            <a href="#/leads" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base text-slate-400">person_search</span>
               <span>Enquiries (${kpis.openLeadsCount || 0})</span>
             </a>
             ${!isTrainer ? `
-              <a href="#/billing" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-                <span class="material-symbols-outlined text-base sm:text-lg">point_of_sale</span>
+              <a href="#/billing" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+                <span class="material-symbols-outlined text-base text-slate-400">point_of_sale</span>
                 <span>Record Payment</span>
               </a>
             ` : ''}
-            <a href="#/communications" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-white/10 transition-colors">
-              <span class="material-symbols-outlined text-base sm:text-lg">forum</span>
+            <a href="#/communications" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+              <span class="material-symbols-outlined text-base text-slate-400">forum</span>
               <span>Notices &amp; Chat</span>
             </a>
             ${isOwner ? `
-              <a href="#/members" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-white/10 transition-colors">
-                <span class="material-symbols-outlined text-base sm:text-lg">person_add</span>
+              <a href="#/members" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+                <span class="material-symbols-outlined text-base text-slate-400">person_add</span>
                 <span>New Member</span>
               </a>
             ` : ''}
             ${isLive && isOwner && gym.gymId ? `
-              <button id="btn-open-staff-modal" class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-500/30 transition-colors">
-                <span class="material-symbols-outlined text-base sm:text-lg">manage_accounts</span>
+              <button id="btn-open-staff-modal" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition-colors">
+                <span class="material-symbols-outlined text-base text-slate-400">manage_accounts</span>
                 <span>Team Logins</span>
               </button>
             ` : ''}
@@ -84,89 +84,89 @@ export function renderDashboard() {
 
       <!-- Top KPI Stat Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" data-nav-hash="#/members">
+        <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="#/members">
           <div class="flex items-start justify-between">
             <div>
-              <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Total Active Members</span>
-              <h2 class="text-3xl font-extrabold text-white mt-1">${kpis.activeMembersCount}</h2>
+              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Active Members</span>
+              <h2 class="text-3xl font-bold text-white mt-1 tabular-nums">${kpis.activeMembersCount}</h2>
             </div>
-            <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 group-hover:scale-110 transition-transform">
-              <span class="material-symbols-outlined">group</span>
+            <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+              <span class="material-symbols-outlined text-xl">group</span>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 mt-4 text-xs text-emerald-400 font-semibold">
-            <span class="material-symbols-outlined text-sm">trending_up</span>
+          <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400 font-medium">
+            <span class="material-symbols-outlined text-sm text-emerald-400">trending_up</span>
             <span>${kpis.totalMembers} total registered records</span>
           </div>
         </div>
 
-        <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-cyan-500/30 transition-all group cursor-pointer" data-nav-hash="#/checkin">
+        <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="#/checkin">
           <div class="flex items-start justify-between">
             <div>
-              <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Today's Check-ins</span>
-              <h2 class="text-3xl font-extrabold text-white mt-1">${kpis.todayAttendanceCount}</h2>
+              <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Today's Check-Ins</span>
+              <h2 class="text-3xl font-bold text-white mt-1 tabular-nums">${kpis.todayAttendanceCount}</h2>
             </div>
-            <div class="p-3 rounded-xl bg-cyan-500/10 text-cyan-400 group-hover:scale-110 transition-transform">
-              <span class="material-symbols-outlined">badge</span>
+            <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+              <span class="material-symbols-outlined text-xl">badge</span>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 mt-4 text-xs text-cyan-400 font-semibold">
-            <span class="material-symbols-outlined text-sm">${showFloorOccupancy ? 'sensors' : 'schedule'}</span>
-            <span>${showFloorOccupancy ? `${kpis.activeFloorCount || 0}${maxFloorCap > 0 ? ` / ${maxFloorCap}` : ''} On Gym Floor Now` : 'Peak front desk hours active'}</span>
+          <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400 font-medium">
+            <span class="material-symbols-outlined text-sm text-cyan-400">${showFloorOccupancy ? 'sensors' : 'schedule'}</span>
+            <span>${showFloorOccupancy ? `${kpis.activeFloorCount || 0}${maxFloorCap > 0 ? ` / ${maxFloorCap}` : ''} on gym floor now` : 'Peak front-desk hours active'}</span>
           </div>
         </div>
 
         ${isTrainer ? `
-          <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group cursor-pointer" data-nav-hash="#/members">
+          <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="#/members">
             <div class="flex items-start justify-between">
               <div>
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Active PT Credits</span>
-                <h2 class="text-3xl font-extrabold text-amber-400 mt-1">${ptSessionsLeftTotal}</h2>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Active PT Credits</span>
+                <h2 class="text-3xl font-bold text-white mt-1 tabular-nums">${ptSessionsLeftTotal}</h2>
               </div>
-              <div class="p-3 rounded-xl bg-amber-500/10 text-amber-400 group-hover:scale-110 transition-transform">
-                <span class="material-symbols-outlined">fitness_center</span>
+              <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+                <span class="material-symbols-outlined text-xl">fitness_center</span>
               </div>
             </div>
             <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400"><span>${ptActiveMembersCount} member${ptActiveMembersCount !== 1 ? 's' : ''} with PT packs</span></div>
           </div>
 
-          <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-rose-500/30 transition-all group cursor-pointer" data-nav-hash="#/communications">
+          <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="#/communications">
             <div class="flex items-start justify-between">
               <div>
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">14-Day Absent Radar</span>
-                <h2 class="text-3xl font-extrabold text-rose-400 mt-1">${atRiskMembers.length}</h2>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">14-Day Absent Radar</span>
+                <h2 class="text-3xl font-bold ${atRiskMembers.length > 0 ? 'text-rose-400' : 'text-white'} mt-1 tabular-nums">${atRiskMembers.length}</h2>
               </div>
-              <div class="p-3 rounded-xl bg-rose-500/10 text-rose-400 group-hover:scale-110 transition-transform">
-                <span class="material-symbols-outlined">person_alert</span>
+              <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+                <span class="material-symbols-outlined text-xl">person_alert</span>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 mt-4 text-xs text-rose-300 font-semibold"><span>Athletes due for check-in nudge</span></div>
+            <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400 font-medium"><span>Athletes due for check-in nudge</span></div>
           </div>
         ` : `
-          <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-emerald-500/30 transition-all group cursor-pointer" data-nav-hash="${isOwner ? '#/reports' : '#/billing'}">
+          <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="${isOwner ? '#/reports' : '#/billing'}">
             <div class="flex items-start justify-between">
               <div>
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Confirmed Collections</span>
-                <h2 class="text-3xl font-extrabold text-white mt-1">₹${kpis.monthlyCollectionsRupees.toLocaleString('en-IN')}</h2>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Confirmed Collections</span>
+                <h2 class="text-3xl font-bold text-white mt-1 tabular-nums">₹${kpis.monthlyCollectionsRupees.toLocaleString('en-IN')}</h2>
               </div>
-              <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400 group-hover:scale-110 transition-transform">
-                <span class="material-symbols-outlined">payments</span>
+              <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+                <span class="material-symbols-outlined text-xl">payments</span>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400"><span>${isOwner ? 'Reconciled source receipts' : 'Open POS Billing Desk'}</span></div>
+            <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400"><span>${isOwner ? 'Reconciled source receipts' : 'Open POS billing desk'}</span></div>
           </div>
 
-          <div class="bg-slate-900/90 border border-white/5 p-5 rounded-2xl flex flex-col justify-between hover:border-amber-500/30 transition-all group cursor-pointer" data-nav-hash="#/billing">
+          <div class="bg-slate-900 border border-white/10 p-5 rounded-xl flex flex-col justify-between hover:border-white/20 transition-all group cursor-pointer" data-nav-hash="#/billing">
             <div class="flex items-start justify-between">
               <div>
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Pending Dues Balance</span>
-                <h2 class="text-3xl font-extrabold text-amber-400 mt-1">₹${kpis.pendingDuesRupees.toLocaleString('en-IN')}</h2>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Pending Dues Balance</span>
+                <h2 class="text-3xl font-bold ${kpis.pendingDuesRupees > 0 ? 'text-amber-400' : 'text-white'} mt-1 tabular-nums">₹${kpis.pendingDuesRupees.toLocaleString('en-IN')}</h2>
               </div>
-              <div class="p-3 rounded-xl bg-amber-500/10 text-amber-400 group-hover:scale-110 transition-transform">
-                <span class="material-symbols-outlined">pending_actions</span>
+              <div class="p-2.5 rounded-lg bg-slate-800 text-slate-400 border border-white/5">
+                <span class="material-symbols-outlined text-xl">pending_actions</span>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 mt-4 text-xs text-amber-300 font-semibold"><span>Members with fee balance</span></div>
+            <div class="flex items-center gap-1.5 mt-4 text-xs text-slate-400 font-medium"><span>Members with fee balance</span></div>
           </div>
         `}
       </div>
@@ -174,45 +174,45 @@ export function renderDashboard() {
       <!-- Main Operational Split Section -->
       <!-- Subscription Alert Banners -->
       ${isSuspended ? `
-      <div class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-3">
+      <div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-3">
         <span class="material-symbols-outlined text-rose-400 text-2xl">block</span>
         <div>
-          <div class="font-bold text-rose-400 text-sm">Account Suspended</div>
-          <div class="text-xs text-rose-300/70 mt-0.5">${escapeHtml(sub.suspendedReason || 'Contact FitPulse support.')} — <a href="mailto:support@fitpulse.app" class="underline">support@fitpulse.app</a></div>
+          <div class="font-semibold text-rose-400 text-sm">Account Suspended</div>
+          <div class="text-xs text-slate-300 mt-0.5">${escapeHtml(sub.suspendedReason || 'Contact FitPulse support.')} — <a href="mailto:support@fitpulse.app" class="underline">support@fitpulse.app</a></div>
         </div>
       </div>` : ''}
 
       ${isTrialMode && sub.trialEndsAt ? `
-      <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
+      <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
         <div class="flex items-center gap-3">
           <span class="material-symbols-outlined text-amber-400 text-2xl">schedule</span>
           <div>
-            <div class="font-bold text-amber-400 text-sm">Free Trial Active — ${Math.max(0, Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000*60*60*24)))} days remaining</div>
-            <div class="text-xs text-amber-300/70 mt-0.5">Trial ends on ${escapeHtml(sub.trialEndsAt)}. Upgrade to keep your data and unlock all features.</div>
+            <div class="font-semibold text-amber-400 text-sm">Free Trial Active — ${Math.max(0, Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000*60*60*24)))} days remaining</div>
+            <div class="text-xs text-slate-300 mt-0.5">Trial ends on <span class="font-mono">${escapeHtml(sub.trialEndsAt)}</span>. Upgrade to keep your data and unlock all features.</div>
           </div>
         </div>
-        <a href="mailto:sales@fitpulse.app?subject=Upgrade from Trial" class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0">Upgrade Now</a>
+        <a href="mailto:sales@fitpulse.app?subject=Upgrade from Trial" class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0">Upgrade Now</a>
       </div>` : ''}
 
       ${!isTrialMode && !isSuspended && atLimit ? `
-      <div class="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-between gap-3 flex-wrap">
+      <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
         <div class="flex items-center gap-3">
-          <span class="material-symbols-outlined text-orange-400 text-2xl">group_off</span>
+          <span class="material-symbols-outlined text-amber-400 text-2xl">group_off</span>
           <div>
-            <div class="font-bold text-orange-400 text-sm">Member Limit Reached (${kpis.totalMembers}/${tierInfo.maxMembers})</div>
-            <div class="text-xs text-orange-300/70 mt-0.5">Your ${tierInfo.label} plan allows up to ${tierInfo.maxMembers} members. Upgrade to add more.</div>
+            <div class="font-semibold text-amber-400 text-sm">Member Limit Reached (${kpis.totalMembers}/${tierInfo.maxMembers})</div>
+            <div class="text-xs text-slate-300 mt-0.5">Your ${tierInfo.label} plan allows up to ${tierInfo.maxMembers} members. Upgrade to add more.</div>
           </div>
         </div>
-        <a href="mailto:sales@fitpulse.app?subject=Upgrade Plan - Member Limit" class="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-400 text-slate-950 transition-colors shrink-0">Upgrade Plan</a>
+        <a href="mailto:sales@fitpulse.app?subject=Upgrade Plan - Member Limit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0">Upgrade Plan</a>
       </div>` : ''}
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-        <div class="lg:col-span-7 bg-slate-900/80 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md flex flex-col">
+        <div class="lg:col-span-7 bg-slate-900 border border-white/10 rounded-xl p-4 sm:p-6 flex flex-col">
           <div class="flex items-center justify-between gap-2 flex-wrap pb-4 border-b border-white/5 mb-4">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full animate-ping bg-emerald-400 shrink-0"></span>
-              <h3 class="text-base sm:text-lg font-bold text-white">Today's Check-In Log</h3>
-              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">${todayAttendance.length} visits</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+              <h3 class="text-base font-semibold text-white">Today's Check-In Log</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-white/5">${todayAttendance.length} visits</span>
             </div>
             <a href="#/checkin" class="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1">
               Open Terminal <span class="material-symbols-outlined text-sm">arrow_forward</span>
@@ -242,10 +242,10 @@ export function renderDashboard() {
                     <div class="text-right shrink-0">
                       <div class="text-slate-200 font-mono font-semibold">${escapeHtml(att.checkInTime)}</div>
                       ${att.status === 'active'
-                        ? '<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ON FLOOR ⏱</span>'
+                        ? '<span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ON FLOOR</span>'
                         : att.overrideUsed
-                          ? '<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
-                          : `<span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">${att.durationMinutes > 0 ? `${att.durationMinutes}m OUT` : 'VERIFIED'}</span>`}
+                          ? '<span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
+                          : `<span class="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">${att.durationMinutes > 0 ? `${att.durationMinutes}m OUT` : 'VERIFIED'}</span>`}
                     </div>
                   </div>
                 `).join('')}
@@ -273,10 +273,10 @@ export function renderDashboard() {
                         <td class="py-3 px-3 text-slate-300 font-medium">${escapeHtml(att.checkInTime)}${att.checkOutTime && att.status !== 'active' ? ` → ${escapeHtml(att.checkOutTime)}` : ''}</td>
                         <td class="py-3 px-3">
                           ${att.status === 'active'
-                            ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ON FLOOR ⏱</span>'
+                            ? '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ON FLOOR</span>'
                             : att.overrideUsed
-                              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
-                              : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">${att.durationMinutes > 0 ? `${att.durationMinutes}m WORKOUT ✓` : 'VERIFIED 🟢'}</span>`}
+                              ? '<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">OVERRIDE</span>'
+                              : `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">${att.durationMinutes > 0 ? `${att.durationMinutes}m WORKOUT` : 'VERIFIED'}</span>`}
                         </td>
                       </tr>
                     `).join('')}
@@ -340,7 +340,7 @@ export function renderDashboard() {
             </div>
             <div class="space-y-2.5">
               ${atRiskMembers.length === 0 ? `
-                <div class="py-4 text-center text-xs text-slate-500">All active members checked in within the last 14 days 🎉</div>
+                <div class="py-4 text-center text-xs text-slate-500">All active members checked in within the last 14 days.</div>
               ` : atRiskMembers.slice(0, 5).map(({ member: m, daysAbsent, lastVisitDate }) => {
                 const waMissYou = buildWhatsAppLink(m.phone, `Hi ${m.fullName}! We noticed you haven't trained at ${gym.gymName} in ${daysAbsent} days. Everything okay? Drop in for a workout today or ping us if you need a fresh routine!`);
                 return `
@@ -362,22 +362,22 @@ export function renderDashboard() {
           </div>
 
           ${isOwner ? `
-            <div class="p-4 sm:p-6 rounded-2xl border border-white/10 relative overflow-hidden" style="background: radial-gradient(circle at top right, rgba(6,182,212,0.15), transparent 70%), #0f172a;">
-              <div class="flex items-center gap-3 mb-2">
-                <span class="material-symbols-outlined text-cyan-400 text-2xl">verified_user</span>
-                <h4 class="text-base font-bold text-white">White-Label Brand Edition</h4>
+            <div class="p-4 sm:p-6 rounded-xl bg-slate-900 border border-white/10">
+              <div class="flex items-center gap-2.5 mb-2">
+                <span class="material-symbols-outlined text-slate-400 text-xl">verified_user</span>
+                <h4 class="text-base font-semibold text-white">White-Label Brand Edition</h4>
               </div>
-              <p class="text-xs text-slate-300 leading-relaxed mb-4">
+              <p class="text-xs text-slate-400 leading-relaxed mb-4">
                 ${gym.branding.isWhiteLabelActive
-                  ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are fully active.'
-                  : 'Upgrade to White-Label Pro to display your own custom logo, custom colors, and provide members with a branded mobile app.'}
+                  ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are active.'
+                  : 'Upgrade to White-Label Pro to display your own custom logo, brand colors, and branded member portal.'}
               </p>
               <div class="flex items-center gap-4 flex-wrap">
-                <a href="#/whitelabel" class="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 hover:underline">
+                <a href="#/whitelabel" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:underline">
                   <span>White-Label Studio</span>
                   <span class="material-symbols-outlined text-sm">arrow_forward</span>
                 </a>
-                <a href="#/settings?tab=gym" class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:underline">
+                <a href="#/settings?tab=gym" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:underline">
                   <span>Gym Hours, Address &amp; UPI Settings</span>
                   <span class="material-symbols-outlined text-sm">settings</span>
                 </a>

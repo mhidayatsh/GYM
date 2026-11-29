@@ -16,7 +16,7 @@ import { renderLogin, initLoginEvents } from './views/loginView.js';
 import { renderCommunications, initCommunicationsEvents, syncCommunicationsLive } from './views/communicationsView.js';
 import { renderSettings, initSettingsEvents } from './views/settingsView.js';
 import { renderLeads, initLeadsEvents } from './views/leadsView.js';
-import { escapeHtml, sanitizeHexColor } from './utils/media.js';
+import { escapeHtml, sanitizeHexColor, getContrastTextColor } from './utils/media.js';
 import { initTheme, toggleTheme, applyTheme } from './utils/theme.js';
 
 // ─── Reusable Confirmation Modal Helper ─────────────────────────────────
@@ -159,7 +159,7 @@ function renderUpgradeCard(featureName, gym) {
       </p>
       <div class="flex flex-col sm:flex-row gap-3">
         <a href="mailto:sales@fitpulse.app?subject=${encodeURIComponent(`Upgrade Request: ${info.featureLabel}`)}" 
-          class="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-lg shadow-emerald-500/20 flex items-center gap-2">
+          class="px-6 py-3 rounded-xl text-sm font-bold brand-accent-btn transition-all flex items-center gap-2">
           <span class="material-symbols-outlined text-base">upgrade</span>
           Upgrade to ${escapeHtml(info.requiredTier)}
         </a>
@@ -228,7 +228,7 @@ function render404() {
       <span class="material-symbols-outlined text-slate-600 text-7xl mb-4">explore_off</span>
       <h2 class="text-2xl font-bold text-white mb-2">Page Not Found</h2>
       <p class="text-sm text-slate-400 max-w-md mb-6">The page you're looking for doesn't exist or has been moved.</p>
-      <a href="#/dashboard" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors shadow-md shadow-emerald-500/20">
+      <a href="#/dashboard" class="px-5 py-2.5 rounded-xl text-sm font-bold brand-accent-btn transition-colors">
         Return to Dashboard
       </a>
     </div>
@@ -452,9 +452,11 @@ function applyBranding() {
   const sub = gym.subscriptionTier;
   const isWhiteLabelEffective = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
   const primary = sanitizeHexColor(isWhiteLabelEffective ? branding.primaryColor : '#10b981', '#10b981');
+  const primaryFg = getContrastTextColor(primary);
   const secondary = sanitizeHexColor(isWhiteLabelEffective ? branding.secondaryColor : '#06b6d4', '#06b6d4');
 
   document.documentElement.style.setProperty('--primary-accent', primary);
+  document.documentElement.style.setProperty('--primary-accent-fg', primaryFg);
   document.documentElement.style.setProperty('--primary-accent-rgb', hexToRgbTuple(primary));
   document.documentElement.style.setProperty('--secondary-accent', secondary);
 
@@ -474,6 +476,7 @@ function applyBranding() {
 
   if (logoIcon) {
     logoIcon.style.backgroundColor = primary;
+    logoIcon.style.color = primaryFg;
     const initials = (gym.gymName || 'FP').substring(0, 2).toUpperCase();
     if (isWhiteLabelEffective && branding.logoUrl) {
       logoIcon.innerHTML = `<img src="${escapeHtml(branding.logoUrl)}" class="w-full h-full object-cover rounded-lg" alt="${escapeHtml(initials)}" />`;
@@ -508,11 +511,11 @@ function applyBranding() {
   if (userNameEl) userNameEl.textContent = currentUser.fullName;
   if (userRoleEl) {
     const roleDisplay = {
-      super_admin: '⚡ Super Admin',
-      gym_owner: '👑 Gym Owner',
-      receptionist: '🖥 Receptionist',
-      trainer: '🏋️‍♂️ Coach / Trainer',
-      member: '🏋️ Member'
+      super_admin: 'Super Admin',
+      gym_owner: 'Gym Owner',
+      receptionist: 'Receptionist',
+      trainer: 'Coach / Trainer',
+      member: 'Member'
     };
     userRoleEl.textContent = roleDisplay[currentUser.role] || currentUser.role.replace('_', ' ').toUpperCase();
   }
@@ -533,6 +536,7 @@ function applyBranding() {
 
   if (topbarCheckIn) {
     topbarCheckIn.style.backgroundColor = primary;
+    topbarCheckIn.style.color = primaryFg;
   }
 
   if (currentRole === ROLES.MEMBER) {

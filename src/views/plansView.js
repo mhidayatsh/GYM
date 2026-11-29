@@ -46,7 +46,7 @@ export function renderPlans() {
             <span class="material-symbols-outlined text-base">confirmation_number</span>
             <span>Create Promo Code</span>
           </button>
-          <button type="button" id="btn-open-add-plan" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-md shadow-emerald-500/20 active:scale-95 transition-all">
+          <button type="button" id="btn-open-add-plan" class="flex-1 sm:flex-none justify-center flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold brand-accent-btn shadow-sm active:scale-95 transition-all">
             <span class="material-symbols-outlined text-base">add_circle</span>
             <span>Create New Plan</span>
           </button>
@@ -296,7 +296,7 @@ export function renderPlans() {
               <button type="button" id="btn-cancel-plan-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>
-              <button type="submit" id="btn-submit-plan" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
+              <button type="submit" id="btn-submit-plan" class="px-5 py-2 rounded-lg brand-accent-btn font-bold">
                 Create Plan
               </button>
             </div>
@@ -391,7 +391,7 @@ export function renderPlans() {
               <button type="button" id="btn-cancel-promo-modal" class="px-4 py-2 rounded-lg bg-slate-800 text-slate-300 font-semibold">
                 Cancel
               </button>
-              <button type="submit" id="btn-submit-promo" class="px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shadow-md shadow-emerald-500/20">
+              <button type="submit" id="btn-submit-promo" class="px-5 py-2 rounded-lg brand-accent-btn font-bold">
                 Save Promo Code
               </button>
             </div>

@@ -21,6 +21,28 @@ export function sanitizeHexColor(value, fallback = '#10b981') {
 }
 
 /**
+ * Computes WCAG-friendly foreground ink (#09090b dark or #ffffff light)
+ * for any 3- or 6-digit hex button/badge fill color.
+ */
+export function getContrastTextColor(hexColor, fallback = '#09090b') {
+  const clean = sanitizeHexColor(hexColor, '');
+  if (!clean) return fallback;
+  let hex = clean.slice(1);
+  if (hex.length === 3) {
+    hex = hex.split('').map(c => c + c).join('');
+  }
+  if (hex.length < 6) return fallback;
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const ratioDark = (L + 0.05) / (0.0029 + 0.05);
+  const ratioLight = (1.0 + 0.05) / (L + 0.05);
+  return ratioDark >= ratioLight ? '#09090b' : '#ffffff';
+}
+
+/**
  * Validates that an image reference is empty, a safe HTTP(S) URL (<= 1500 chars),
  * or a compressed raster base64 data URI (png/jpeg/webp, <= 120KB).
  */
@@ -141,7 +163,7 @@ export function getInitials(name = 'FP') {
 export function getAvatarFallbackDataUrl(name = 'FP', accent = '#10b981') {
   const safeInitials = getInitials(name).replace(/[^A-Z0-9]/g, '') || 'FP';
   const safeBg = /^#[0-9a-fA-F]{6}$/.test(String(accent || '')) ? accent : '#10b981';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#0f172a"/><rect x="2" y="2" width="76" height="76" rx="38" fill="${safeBg}" fill-opacity="0.16" stroke="${safeBg}" stroke-opacity="0.45" stroke-width="2"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="800">${safeInitials}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#18181b"/><rect x="2" y="2" width="76" height="76" rx="38" fill="${safeBg}" fill-opacity="0.16" stroke="${safeBg}" stroke-opacity="0.45" stroke-width="2"/><text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#fafafa" font-family="Inter,system-ui,-apple-system,sans-serif" font-size="27" font-weight="600">${safeInitials}</text></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 

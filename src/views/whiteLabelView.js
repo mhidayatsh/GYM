@@ -2,7 +2,7 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
-import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, sanitizeHexColor } from '../utils/media.js';
+import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, sanitizeHexColor, getContrastTextColor } from '../utils/media.js';
 
 export function renderWhiteLabel() {
   const gym = store.getActiveGym();
@@ -22,12 +22,12 @@ export function renderWhiteLabel() {
           <div class="flex items-center gap-3 flex-wrap">
             <h1 class="text-2xl font-bold text-white tracking-tight">White-Label Branding &amp; Customizer</h1>
             ${isWhiteLabelEffective ? `
-              <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                 <span>WHITE-LABEL PRO ACTIVE</span>
               </span>
             ` : `
-              <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
                 STANDARD TIER
               </span>
             `}
@@ -39,8 +39,8 @@ export function renderWhiteLabel() {
 
         <div class="z-10 flex items-center gap-3">
           ${canTogglePlanHere ? `
-            <button id="btn-toggle-whitelabel-tier" class="px-4 py-2.5 rounded-xl text-xs font-bold ${isWhiteLabelEffective ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30' : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20'} transition-all">
-              ${isWhiteLabelEffective ? 'Downgrade to Standard' : '⚡ Activate White-Label Pro (+₹2,499/mo)'}
+            <button id="btn-toggle-whitelabel-tier" class="px-4 py-2 rounded-lg text-xs font-semibold ${isWhiteLabelEffective ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25' : 'brand-accent-btn hover:brightness-105'} transition-all">
+              ${isWhiteLabelEffective ? 'Downgrade to Standard' : 'Activate White-Label Pro (+₹2,499/mo)'}
             </button>
           ` : `
             <span class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
@@ -180,7 +180,7 @@ export function renderWhiteLabel() {
           <!-- Save Button -->
           <div class="pt-4 border-t border-white/5 flex items-center justify-between flex-wrap gap-3">
             <span class="text-xs text-slate-400">Updates sidebar, topbar, receipts, and Member Portal immediately.</span>
-            <button id="btn-save-whitelabel" class="px-6 py-3 rounded-xl text-sm font-bold text-slate-950 brand-accent-btn shadow-lg active:scale-95 transition-all">
+            <button id="btn-save-whitelabel" class="px-6 py-3 rounded-xl text-sm font-bold brand-accent-btn shadow-sm active:scale-95 transition-all">
               Save &amp; Deploy Branding
             </button>
           </div>
@@ -190,8 +190,8 @@ export function renderWhiteLabel() {
         <div class="lg:col-span-5 flex flex-col gap-4">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Member Phone Mockup</span>
-            <span class="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs text-emerald-400 font-semibold flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               Live Synced
             </span>
           </div>
@@ -221,7 +221,7 @@ export function renderWhiteLabel() {
                   <div class="text-base font-bold text-white">${escapeHtml(sampleMember?.fullName || 'Gym Athlete')}</div>
                   <div class="text-[10px] font-mono text-slate-400">ID: ${escapeHtml(sampleMember?.memberId || `${branding.memberIdPrefix || 'FP-'}00001`)}</div>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ACTIVE 🟢</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">ACTIVE</span>
               </div>
 
               <div class="p-2.5 rounded-xl bg-slate-950/75 border border-white/5 flex items-center justify-between mb-3">
@@ -270,11 +270,18 @@ export function initWhiteLabelEvents() {
     const thumbWrap = document.getElementById('brand-logo-thumb-wrap');
     const daysEl = document.getElementById('mockup-plan-days');
     const colorPicker = document.getElementById('brand-color-picker');
-    if (badge) badge.style.backgroundColor = primary;
-    if (thumbWrap) thumbWrap.style.backgroundColor = primary;
-    if (daysEl) daysEl.style.color = primary;
-    if (colorPicker && colorPicker.value !== primary) colorPicker.value = primary;
-    document.documentElement.style.setProperty('--primary-accent', primary);
+    const safePrimary = sanitizeHexColor(primary, '#10b981');
+    const safeFg = getContrastTextColor(safePrimary, '#09090b');
+    const r = parseInt(safePrimary.slice(1, 3), 16) || 16;
+    const g = parseInt(safePrimary.slice(3, 5), 16) || 185;
+    const b = parseInt(safePrimary.slice(5, 7), 16) || 129;
+    if (badge) { badge.style.backgroundColor = safePrimary; badge.style.color = safeFg; }
+    if (thumbWrap) { thumbWrap.style.backgroundColor = safePrimary; thumbWrap.style.color = safeFg; }
+    if (daysEl) daysEl.style.color = safePrimary;
+    if (colorPicker && colorPicker.value !== safePrimary) colorPicker.value = safePrimary;
+    document.documentElement.style.setProperty('--primary-accent', safePrimary);
+    document.documentElement.style.setProperty('--primary-accent-fg', safeFg);
+    document.documentElement.style.setProperty('--primary-accent-rgb', `${r}, ${g}, ${b}`);
     document.documentElement.style.setProperty('--secondary-accent', selectedSecondary);
   };
 
