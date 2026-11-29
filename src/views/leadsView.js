@@ -27,6 +27,7 @@ function filterLeadList(leads) {
 export function renderLeads() {
   const gym = store.getActiveGym();
   const isOwner = auth.isOwner();
+  const isTrainer = auth.isTrainer();
   const allLeads = store.getLeads();
   const plans = store.getPlans().filter(p => p.active !== false);
   const filtered = filterLeadList(allLeads);
@@ -165,7 +166,7 @@ export function renderLeads() {
                   </div>
 
                   <div class="flex items-center gap-1.5">
-                    ${l.status !== 'converted' ? `
+                    ${l.status !== 'converted' && !isTrainer ? `
                       <button type="button" class="btn-convert-lead px-3 py-1.5 rounded-lg font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 whitespace-nowrap" data-id="${escapeHtml(l.leadId)}" data-name="${escapeHtml(l.fullName)}">
                         Convert →
                       </button>

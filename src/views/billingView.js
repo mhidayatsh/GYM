@@ -5,6 +5,8 @@ import { playCashChime } from '../utils/audio.js';
 import { escapeHtml } from '../utils/media.js';
 import { generateQrDataUrl } from '../utils/qr.js';
 import { formatMemberAddress } from '../utils/kyc.js';
+import { computeGstBreakdown } from '../utils/sessionTimer.js';
+import { POS_ADDON_PRESETS } from '../utils/workoutPresets.js';
 
 export function renderBilling() {
   const gym = store.getActiveGym();
@@ -42,20 +44,25 @@ export function renderBilling() {
   const initialMember = preselectedMember || members[0];
   const matchedPlan = (requestedPlanId && plans.find((p) => p.planId === requestedPlanId)) || plans.find((p) => p.planId === initialMember.currentSubscription?.planId) || plans[0] || null;
   const hasPrefillRequest = Boolean(preselectedMember && (requestedPlanId || requestedPromo || requestedRef));
-  const isDuesDefault = (requestedMode === 'dues' && (initialMember.totalOutstandingBalance || 0) > 0) || plans.length === 0;
+  const isAddonDefault = requestedMode === 'addon' || (!requestedPlanId && plans.length === 0 && (initialMember.totalOutstandingBalance || 0) <= 0);
+  const isDuesDefault = !isAddonDefault && ((requestedMode === 'dues' && (initialMember.totalOutstandingBalance || 0) > 0) || plans.length === 0);
   const initialDuesRupees = Math.round((initialMember.totalOutstandingBalance || 0) / 100);
-  const firstFeeRupees = isDuesDefault
-    ? (initialDuesRupees > 0 ? initialDuesRupees : 2500)
-    : matchedPlan
-      ? Math.round(matchedPlan.price / 100)
-      : initialMember.currentSubscription?.fee
-        ? Math.round(initialMember.currentSubscription.fee / 100)
-        : 2500;
-  const firstPlanTitle = isDuesDefault
-    ? 'Pending Dues Settlement'
-    : matchedPlan
-      ? `${matchedPlan.name} Renewal`
-      : 'Membership Pass Renewal';
+  const firstFeeRupees = isAddonDefault
+    ? POS_ADDON_PRESETS[0].priceRupees
+    : isDuesDefault
+      ? (initialDuesRupees > 0 ? initialDuesRupees : 2500)
+      : matchedPlan
+        ? Math.round(matchedPlan.price / 100)
+        : initialMember.currentSubscription?.fee
+          ? Math.round(initialMember.currentSubscription.fee / 100)
+          : 2500;
+  const firstPlanTitle = isAddonDefault
+    ? POS_ADDON_PRESETS[0].name
+    : isDuesDefault
+      ? 'Pending Dues Settlement'
+      : matchedPlan
+        ? `${matchedPlan.name} Renewal`
+        : 'Membership Pass Renewal';
   const maxSeq = payments.reduce((max, p) => {
     const m = String(p.receiptNo || '').match(/(\d+)$/);
     const seq = m ? parseInt(m[1], 10) : 0;
@@ -142,17 +149,18 @@ export function renderBilling() {
             </select>
           </div>
 
-          <!-- Transaction Type & Plan Selection -->
+          <!-- Transaction Type & Plan / Add-On Selection -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Transaction Purpose</label>
               <select id="billing-tx-type" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-semibold">
-                <option value="renew" ${!isDuesDefault && plans.length > 0 ? 'selected' : ''}>Renew / Assign Membership Plan</option>
+                <option value="renew" ${!isDuesDefault && !isAddonDefault && plans.length > 0 ? 'selected' : ''} ${plans.length === 0 ? 'disabled' : ''}>Renew / Assign Membership Plan${plans.length === 0 ? ' (No Plans Yet)' : ''}</option>
+                <option value="addon" ${isAddonDefault ? 'selected' : ''}>PT Pack / Day Pass / Locker / Retail</option>
                 <option value="dues" ${isDuesDefault ? 'selected' : ''}>Settle Pending Dues Only</option>
               </select>
             </div>
 
-            <div id="billing-plan-wrap" class="${isDuesDefault || plans.length === 0 ? 'hidden' : ''}">
+            <div id="billing-plan-wrap" class="${isDuesDefault || isAddonDefault || plans.length === 0 ? 'hidden' : ''}">
               <label class="block text-xs uppercase tracking-wider text-slate-400 font-bold mb-1.5">Plan to Renew / Assign</label>
               <select id="billing-plan-select" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500 font-semibold">
                 ${plans.map((p) => `
@@ -162,6 +170,36 @@ export function renderBilling() {
                 `).join('')}
               </select>
             </div>
+
+            <div id="billing-addon-wrap" class="hidden">
+              <label class="block text-xs uppercase tracking-wider text-cyan-400 font-bold mb-1.5">Select Add-On / Retail Item</label>
+              <select id="billing-addon-preset" class="w-full px-3 py-2.5 bg-slate-950 border border-cyan-500/30 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-500 font-semibold">
+                ${POS_ADDON_PRESETS.map((item) => `
+                  <option value="${escapeHtml(item.id)}" data-name="${escapeHtml(item.name)}" data-price="${item.priceRupees}" data-pt="${item.ptCredits}" data-locker="${item.lockerPrompt ? '1' : '0'}">
+                    ${escapeHtml(item.name)} — ₹${item.priceRupees.toLocaleString('en-IN')}
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div id="billing-addon-details" class="hidden p-3 rounded-xl bg-cyan-500/5 border border-cyan-500/20 space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="sm:col-span-1">
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">Invoice Item Name *</label>
+                <input type="text" id="input-pos-addon-name" maxlength="100" value="${escapeHtml(POS_ADDON_PRESETS[0].name)}" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-cyan-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">PT Sessions to Credit</label>
+                <input type="number" id="input-pos-addon-pt" min="0" max="200" step="1" value="${POS_ADDON_PRESETS[0].ptCredits}" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-xs text-white font-mono focus:outline-none focus:border-cyan-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold mb-1">Assign Locker # (Optional)</label>
+                <input type="text" id="input-pos-addon-locker" maxlength="16" placeholder="e.g. L-24" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-xs text-white font-mono focus:outline-none focus:border-cyan-500" />
+              </div>
+            </div>
+            <p id="billing-addon-locker-warn" class="hidden text-[11px] font-semibold text-amber-400"></p>
+            <p class="text-[11px] text-slate-400">Credits PT sessions or assigns the member's locker automatically upon payment verification.</p>
           </div>
 
           <!-- Early Renewal / Queue Guardrail -->
@@ -438,6 +476,18 @@ export function renderBilling() {
                       -₹0.00
                     </td>
                   </tr>
+                  <tr id="receipt-taxable-row" class="hidden text-[11px] text-slate-600">
+                    <td class="py-1 pr-2">Taxable Value</td>
+                    <td class="py-1 text-right font-mono whitespace-nowrap" id="receipt-taxable-amt">₹0.00</td>
+                  </tr>
+                  <tr id="receipt-cgst-row" class="hidden text-[11px] text-slate-600">
+                    <td class="py-1 pr-2" id="receipt-cgst-label">CGST (0%)</td>
+                    <td class="py-1 text-right font-mono whitespace-nowrap" id="receipt-cgst-amt">₹0.00</td>
+                  </tr>
+                  <tr id="receipt-sgst-row" class="hidden text-[11px] text-slate-600">
+                    <td class="py-1 pr-2" id="receipt-sgst-label">SGST (0%)</td>
+                    <td class="py-1 text-right font-mono whitespace-nowrap" id="receipt-sgst-amt">₹0.00</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -455,7 +505,7 @@ export function renderBilling() {
 
               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 text-[10px] text-slate-500 flex-wrap">
                 <span>Verified by: ${escapeHtml(store.data.currentUser?.fullName || 'Operator')}</span>
-                <span class="font-bold text-emerald-800">● PAID &amp; VERIFIED</span>
+                <span id="receipt-status-badge" class="font-bold text-emerald-800">● PAID &amp; VERIFIED</span>
               </div>
               ${gym.settings?.invoiceFooter ? `<div class="text-[10px] text-center text-slate-400 italic mt-2">${escapeHtml(gym.settings.invoiceFooter)}</div>` : ''}
             </div>
@@ -647,6 +697,13 @@ export function initBillingEvents() {
   const selectTxType = document.getElementById('billing-tx-type');
   const selectPlan = document.getElementById('billing-plan-select');
   const planWrap = document.getElementById('billing-plan-wrap');
+  const addonWrap = document.getElementById('billing-addon-wrap');
+  const addonDetails = document.getElementById('billing-addon-details');
+  const selectAddonPreset = document.getElementById('billing-addon-preset');
+  const addonNameInput = document.getElementById('input-pos-addon-name');
+  const addonPtInput = document.getElementById('input-pos-addon-pt');
+  const addonLockerInput = document.getElementById('input-pos-addon-locker');
+  const addonLockerWarn = document.getElementById('billing-addon-locker-warn');
   const inputAmount = document.getElementById('input-pos-amount');
   const btnSubmit = document.getElementById('btn-submit-payment');
   let selectedMode = 'UPI';
@@ -728,7 +785,37 @@ export function initBillingEvents() {
     };
   };
 
-  const syncPosSummary = () => {
+  const syncAddonFieldsFromPreset = () => {
+    const opt = selectAddonPreset?.selectedOptions[0];
+    if (!opt) return;
+    const itemName = opt.getAttribute('data-name') || '';
+    const priceRupees = parseInt(opt.getAttribute('data-price') || '0', 10) || 0;
+    const ptCredits = parseInt(opt.getAttribute('data-pt') || '0', 10) || 0;
+    const lockerPrompt = opt.getAttribute('data-locker') === '1';
+    if (addonNameInput) addonNameInput.value = itemName;
+    if (addonPtInput) addonPtInput.value = ptCredits;
+    if (inputAmount && selectTxType?.value === 'addon') inputAmount.value = priceRupees;
+    if (addonLockerInput && lockerPrompt && !addonLockerInput.value.trim()) {
+      const selM = store.getMembers().find(m => m.memberId === selectMember.value);
+      if (selM?.lockerNumber) addonLockerInput.value = selM.lockerNumber;
+    }
+  };
+
+  const syncAddonLockerWarning = () => {
+    if (!addonLockerWarn) return;
+    const lockerVal = addonLockerInput?.value?.trim() || '';
+    const conflicts = lockerVal ? store.findLockerConflicts(lockerVal, selectMember.value) : [];
+    if (conflicts.length > 0) {
+      addonLockerWarn.textContent = `⚠️ Locker "${lockerVal}" is currently assigned to ${conflicts.map(c => c.fullName).join(', ')}. Saving will reassign only this member unless cleared.`;
+      addonLockerWarn.classList.remove('hidden');
+    } else {
+      addonLockerWarn.textContent = '';
+      addonLockerWarn.classList.add('hidden');
+    }
+  };
+
+  const syncPosSummary = (opts) => {
+    const preserveAmount = Boolean(opts && typeof opts === 'object' && opts.preserveAmount === true);
     const member = store.getMembers().find((m) => m.memberId === selectMember.value);
     const guardNameEl = document.getElementById('pos-guard-name');
     const guardIdEl = document.getElementById('pos-guard-id');
@@ -838,6 +925,8 @@ export function initBillingEvents() {
 
     if (txType === 'renew' && selectPlan?.options.length) {
       planWrap?.classList.remove('hidden');
+      addonWrap?.classList.add('hidden');
+      addonDetails?.classList.add('hidden');
       discountControlsWrap?.classList.remove('hidden');
       const opt = selectPlan.selectedOptions[0];
       const pPaise = parseInt(opt?.getAttribute('data-price'), 10) || 250000;
@@ -879,8 +968,31 @@ export function initBillingEvents() {
       feeRupees = Math.max(0, baseItemRupees - discRupees) + (includeDues ? priorDuesRupees : 0);
       title = `${opt.text.split('—')[0].trim()} Renewal${includeDues ? ' + Prior Dues' : ''}`;
       if (basePriceEl) basePriceEl.textContent = `₹${baseItemRupees.toLocaleString('en-IN')}`;
+    } else if (txType === 'addon') {
+      planWrap?.classList.add('hidden');
+      addonWrap?.classList.remove('hidden');
+      addonDetails?.classList.remove('hidden');
+      discountControlsWrap?.classList.add('hidden');
+      if (priorDuesRow) priorDuesRow.classList.add('hidden');
+      if (priorDuesCb) priorDuesCb.checked = false;
+      const presetOpt = selectAddonPreset?.selectedOptions[0];
+      const presetRupees = parseInt(presetOpt?.getAttribute('data-price') || '500', 10) || 500;
+      const enteredRupees = preserveAmount
+        ? Math.max(0, parseFloat(inputAmount?.value || String(presetRupees)) || 0)
+        : presetRupees;
+      baseItemRupees = enteredRupees;
+      feeRupees = enteredRupees;
+      const itemLabel = addonNameInput?.value?.trim() || presetOpt?.getAttribute('data-name') || 'Add-On / Retail Item';
+      const ptVal = Math.max(0, parseInt(addonPtInput?.value || '0', 10) || 0);
+      const lockerVal = addonLockerInput?.value?.trim() || '';
+      const metaTags = [ptVal > 0 ? `+${ptVal} PT` : '', lockerVal ? `Locker #${lockerVal}` : ''].filter(Boolean);
+      title = metaTags.length > 0 ? `${itemLabel} (${metaTags.join(' • ')})` : itemLabel;
+      if (basePriceEl) basePriceEl.textContent = `₹${feeRupees.toLocaleString('en-IN')}`;
+      syncAddonLockerWarning();
     } else {
       planWrap?.classList.add('hidden');
+      addonWrap?.classList.add('hidden');
+      addonDetails?.classList.add('hidden');
       discountControlsWrap?.classList.add('hidden');
       if (priorDuesRow) priorDuesRow.classList.add('hidden');
       if (priorDuesCb) priorDuesCb.checked = false;
@@ -908,12 +1020,34 @@ export function initBillingEvents() {
 
     if (planNameEl) planNameEl.textContent = title;
     if (netPayableEl) netPayableEl.textContent = `₹${feeRupees.toLocaleString('en-IN')}`;
-    if (inputAmount) inputAmount.value = feeRupees;
+    if (inputAmount && !preserveAmount) inputAmount.value = feeRupees;
     if (rItemName) rItemName.textContent = title;
     if (rItemPrice) rItemPrice.textContent = `₹${baseItemRupees.toLocaleString('en-IN')}.00`;
     if (rTotal) rTotal.textContent = `₹${feeRupees.toLocaleString('en-IN')}.00`;
+    updateGstReceiptRows(Math.round(feeRupees * 100), gym.settings?.taxRatePercent || 0);
     updateQrAmount(feeRupees);
   };
+
+  function updateGstReceiptRows(totalPaise, taxRatePercent) {
+    const gst = computeGstBreakdown(totalPaise, taxRatePercent);
+    const fmt = (p) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const taxRow = document.getElementById('receipt-taxable-row');
+    const taxAmt = document.getElementById('receipt-taxable-amt');
+    const cgstRow = document.getElementById('receipt-cgst-row');
+    const cgstLbl = document.getElementById('receipt-cgst-label');
+    const cgstAmt = document.getElementById('receipt-cgst-amt');
+    const sgstRow = document.getElementById('receipt-sgst-row');
+    const sgstLbl = document.getElementById('receipt-sgst-label');
+    const sgstAmt = document.getElementById('receipt-sgst-amt');
+    [taxRow, cgstRow, sgstRow].forEach(r => r?.classList.toggle('hidden', !gst.enabled));
+    if (gst.enabled) {
+      if (taxAmt) taxAmt.textContent = fmt(gst.taxablePaise);
+      if (cgstLbl) cgstLbl.textContent = `CGST (${gst.halfRatePercent}%)`;
+      if (cgstAmt) cgstAmt.textContent = fmt(gst.cgstPaise);
+      if (sgstLbl) sgstLbl.textContent = `SGST (${gst.halfRatePercent}%)`;
+      if (sgstAmt) sgstAmt.textContent = fmt(gst.sgstPaise);
+    }
+  }
 
   // Mode Buttons
   document.querySelectorAll('.btn-pos-mode').forEach((btn) => {
@@ -1034,7 +1168,7 @@ export function initBillingEvents() {
         matchCountEl.classList.add('hidden');
       }
     }
-    syncPosSummary();
+    syncPosSummary({ preserveAmount: selectTxType?.value === 'addon' && inputAmount?.dataset.userEdited === '1' });
   });
 
   selectMember.addEventListener('change', () => {
@@ -1044,10 +1178,22 @@ export function initBillingEvents() {
     if (member && window.location.hash.includes('?')) {
       window.history.replaceState(null, '', `#/billing?member=${encodeURIComponent(member.memberId)}`);
     }
-    syncPosSummary();
+    syncPosSummary({ preserveAmount: selectTxType?.value === 'addon' && inputAmount?.dataset.userEdited === '1' });
   });
 
-  selectTxType?.addEventListener('change', syncPosSummary);
+  selectTxType?.addEventListener('change', () => {
+    if (inputAmount) delete inputAmount.dataset.userEdited;
+    if (selectTxType.value === 'addon') syncAddonFieldsFromPreset();
+    syncPosSummary();
+  });
+  selectAddonPreset?.addEventListener('change', () => {
+    if (inputAmount) delete inputAmount.dataset.userEdited;
+    syncAddonFieldsFromPreset();
+    syncPosSummary();
+  });
+  addonNameInput?.addEventListener('input', () => syncPosSummary({ preserveAmount: true }));
+  addonPtInput?.addEventListener('input', () => syncPosSummary({ preserveAmount: true }));
+  addonLockerInput?.addEventListener('input', () => syncPosSummary({ preserveAmount: true }));
   selectPlan?.addEventListener('change', syncPosSummary);
   document.getElementById('pos-activation-mode')?.addEventListener('change', syncPosSummary);
   document.getElementById('cb-include-prior-dues')?.addEventListener('change', syncPosSummary);
@@ -1069,15 +1215,24 @@ export function initBillingEvents() {
   if (initPromoParam && selectTxType?.value === 'renew') {
     applyPromoCodeInput(initPromoParam, { silent: true });
   } else {
+    if (selectTxType?.value === 'addon') syncAddonFieldsFromPreset();
     syncPosSummary();
   }
 
   inputAmount?.addEventListener('input', (e) => {
+    inputAmount.dataset.userEdited = '1';
     const val = parseFloat(e.target.value) || 0;
     const receiptTotal = document.getElementById('receipt-total-paid');
+    const netPayableEl = document.getElementById('pos-net-payable');
     if (receiptTotal) {
       receiptTotal.textContent = `₹${val.toLocaleString('en-IN')}.00`;
     }
+    if (netPayableEl && selectTxType?.value === 'addon') {
+      netPayableEl.textContent = `₹${val.toLocaleString('en-IN')}`;
+      const rItemPrice = document.getElementById('receipt-item-price');
+      if (rItemPrice) rItemPrice.textContent = `₹${val.toLocaleString('en-IN')}.00`;
+    }
+    updateGstReceiptRows(Math.round(val * 100), gym.settings?.taxRatePercent || 0);
     updateQrAmount(val);
   });
 
@@ -1119,6 +1274,20 @@ export function initBillingEvents() {
       return;
     }
 
+    const addonItemName = addonNameInput?.value?.trim() || selectAddonPreset?.selectedOptions[0]?.getAttribute('data-name') || '';
+    const addonPtCredits = Math.max(0, Math.min(200, parseInt(addonPtInput?.value || '0', 10) || 0));
+    const addonLockerNumber = addonLockerInput?.value?.trim() || '';
+    if (txType === 'addon') {
+      if (addonItemName.length < 2) {
+        showToast('Enter a valid item name (e.g. Whey Shake, PT Pack, Locker Rental).', 'warning');
+        return;
+      }
+      if (amountRupees <= 0) {
+        showToast('Add-on / Retail billing requires an amount greater than ₹0.', 'warning');
+        return;
+      }
+    }
+
     const reference = document.getElementById('input-pos-reference')?.value?.trim() || 'COUNTER-REC';
     if ((selectedMode === 'UPI' || selectedMode === 'Bank Transfer') && amountRupees > 0) {
       const dupPay = store.findDuplicatePaymentByRef(reference);
@@ -1128,9 +1297,12 @@ export function initBillingEvents() {
       }
     }
     const notes = document.getElementById('input-pos-notes')?.value?.trim() || '';
+    const addonMetaLabel = [addonPtCredits > 0 ? `+${addonPtCredits} PT sessions` : '', addonLockerNumber ? `Locker #${addonLockerNumber}` : ''].filter(Boolean).join(', ');
     const txPurposeLabel = (txType === 'renew' && planId)
       ? `${selectPlan?.selectedOptions[0]?.text.split('—')[0].trim() || 'Membership Plan'} Renewal`
-      : 'Pending Dues Settlement';
+      : txType === 'addon'
+        ? `${addonItemName}${addonMetaLabel ? ` (${addonMetaLabel})` : ''}`
+        : 'Pending Dues Settlement';
     const discConfirmSuffix = discCheck.totalDiscPaise > 0
       ? ` (after ₹${Math.round(discCheck.totalDiscPaise / 100).toLocaleString('en-IN')} discount${effectivePromo ? ` • ${effectivePromo}` : ''})`
       : '';
@@ -1170,6 +1342,17 @@ export function initBillingEvents() {
         });
         receipt = res.receipt;
         wasQueued = Boolean(res.queued);
+      } else if (txType === 'addon') {
+        receipt = await store.recordAddOnSale({
+          memberId,
+          itemName: addonItemName,
+          amountPaise: Math.round(amountRupees * 100),
+          method: selectedMode,
+          reference,
+          notes,
+          ptCredits: addonPtCredits,
+          lockerNumber: addonLockerNumber
+        });
       } else {
         receipt = await store.recordPayment({
           memberId,
@@ -1183,7 +1366,7 @@ export function initBillingEvents() {
       playCashChime();
       showToast(
         receipt
-          ? `✅ ${wasQueued ? 'Plan Queued' : 'Payment Verified'}! Receipt ${receipt.receiptNo} (₹${(receipt.amount / 100).toLocaleString('en-IN')}) — confirmation sent to member chat.`
+          ? `✅ ${txType === 'addon' ? 'Add-On Billed' : wasQueued ? 'Plan Queued' : 'Payment Verified'}! Receipt ${receipt.receiptNo} (₹${(receipt.amount / 100).toLocaleString('en-IN')})${txType === 'addon' && addonMetaLabel ? ` [${addonMetaLabel}]` : ''} — confirmation sent to member chat.`
           : `✅ ${wasQueued ? 'Plan queued' : 'Plan renewed'} & confirmation sent to member chat!`,
         'success',
         4500
@@ -1203,14 +1386,23 @@ export function initBillingEvents() {
 
   document.querySelectorAll('.btn-pos-load-receipt').forEach(btn => {
     btn.addEventListener('click', () => {
-      const p = store.getPayments().find(item => item.paymentId === btn.dataset.id);
+      const p = store.getPayments(null, null, { includeVoided: true }).find(item => item.paymentId === btn.dataset.id);
       if (!p) return;
+      const recMember = store.getMemberById(p.memberId);
       const discPaise = Number(p.discountAmount || 0);
       const grossPaise = (Number(p.amount || 0)) + discPaise;
       document.getElementById('live-receipt-no').textContent = p.receiptNo;
       document.getElementById('live-receipt-date').textContent = p.paidAt;
       document.getElementById('receipt-member-name').textContent = p.memberName;
       document.getElementById('receipt-member-id').textContent = p.memberId;
+      const rPhone = document.getElementById('receipt-member-phone');
+      const rAddr = document.getElementById('receipt-member-address');
+      if (rPhone) rPhone.textContent = recMember?.phone || '—';
+      if (rAddr) {
+        const addrStr = formatMemberAddress(recMember?.address);
+        rAddr.textContent = addrStr;
+        rAddr.classList.toggle('hidden', !addrStr);
+      }
       document.getElementById('receipt-item-name').textContent = p.notes || 'Membership Payment';
       document.getElementById('receipt-item-price').textContent = `₹${(grossPaise / 100).toLocaleString('en-IN')}.00`;
 
@@ -1224,6 +1416,23 @@ export function initBillingEvents() {
       const amtStr = `₹${((p.amount || 0) / 100).toLocaleString('en-IN')}.00`;
       document.getElementById('receipt-total-paid').textContent = amtStr;
       document.getElementById('receipt-payment-mode').textContent = p.method;
+      const rStatusBadge = document.getElementById('receipt-status-badge');
+      if (rStatusBadge) {
+        if (p.status === 'void') {
+          rStatusBadge.textContent = '● VOIDED RECEIPT';
+          rStatusBadge.className = 'font-bold text-rose-700';
+        } else if (p.status === 'refunded') {
+          rStatusBadge.textContent = '● FULL REFUND ISSUED';
+          rStatusBadge.className = 'font-bold text-cyan-700';
+        } else if (p.status === 'partially_refunded') {
+          rStatusBadge.textContent = `● REFUNDED ₹${Math.round((p.refundedAmount || 0) / 100).toLocaleString('en-IN')}`;
+          rStatusBadge.className = 'font-bold text-amber-700';
+        } else {
+          rStatusBadge.textContent = '● PAID & VERIFIED';
+          rStatusBadge.className = 'font-bold text-emerald-800';
+        }
+      }
+      updateGstReceiptRows(Number(p.amount || 0), gym.settings?.taxRatePercent || 0);
       window.print();
     });
   });
@@ -1232,9 +1441,13 @@ export function initBillingEvents() {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.id;
       const rec = btn.dataset.rec;
+      const pObj = store.getPayments(null, null, { includeVoided: true }).find(item => item.paymentId === id);
+      const isAddOnRec = Boolean(pObj && !pObj.subscriptionId && /\(Add-On\)/i.test(pObj.notes || ''));
       const ok = await window.showConfirmModal?.({
         title: `Void Receipt ${rec}?`,
-        message: 'Voiding reverses this collection from the financial ledger and restores pending dues to the member balance.',
+        message: isAddOnRec
+          ? 'Voiding reverses this add-on / retail receipt from your financial ledger without adding membership dues.'
+          : 'Voiding reverses this collection from the financial ledger and restores pending dues to the member balance.',
         confirmLabel: 'Void & Reverse Receipt',
         dangerous: true
       });

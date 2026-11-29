@@ -45,6 +45,7 @@ export const ROLES = {
   SUPER_ADMIN: 'super_admin',
   GYM_OWNER: 'gym_owner',
   RECEPTIONIST: 'receptionist',
+  TRAINER: 'trainer',
   MEMBER: 'member'
 };
 
@@ -442,6 +443,10 @@ class AuthService {
     return this.getCurrentRole() === ROLES.RECEPTIONIST;
   }
 
+  isTrainer() {
+    return this.getCurrentRole() === ROLES.TRAINER;
+  }
+
   isMember() {
     return this.getCurrentRole() === ROLES.MEMBER;
   }
@@ -797,8 +802,8 @@ class AuthService {
     if (!actor || (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.GYM_OWNER)) {
       throw new Error('Only Super Admins or Gym Owners can provision accounts.');
     }
-    if (actor.role === ROLES.GYM_OWNER && role !== ROLES.RECEPTIONIST && role !== ROLES.MEMBER) {
-      throw new Error('Gym Owners can only provision Receptionist or Member accounts.');
+    if (actor.role === ROLES.GYM_OWNER && role !== ROLES.RECEPTIONIST && role !== ROLES.TRAINER && role !== ROLES.MEMBER) {
+      throw new Error('Gym Owners can only provision Receptionist, Trainer/Coach, or Member accounts.');
     }
 
     const resolvedGymId = role === ROLES.SUPER_ADMIN ? 'platform' : gymId;
@@ -1048,6 +1053,18 @@ class AuthService {
           phone: '+91 98765 00002'
         }
       };
+    } else if (roleName === ROLES.TRAINER) {
+      this.session = {
+        isAuthenticated: true,
+        user: {
+          uid: 'user_arjun_coach',
+          fullName: 'Coach Arjun',
+          email: 'coach@ironforge.com',
+          role: ROLES.TRAINER,
+          gymId: store.data.activeGymId,
+          phone: '+91 98765 00003'
+        }
+      };
     } else if (roleName === ROLES.MEMBER) {
       const member = memberId
         ? store.getMembers().find((m) => m.memberId === memberId)
@@ -1103,7 +1120,9 @@ class AuthService {
     }
 
     if (email && password) {
-      if (email.includes('desk') || email.includes('staff')) {
+      if (email.includes('coach') || email.includes('trainer')) {
+        return this.switchPersona(ROLES.TRAINER);
+      } else if (email.includes('desk') || email.includes('staff')) {
         return this.switchPersona(ROLES.RECEPTIONIST);
       } else if (email.includes('admin') || email.includes('founder')) {
         return this.switchPersona(ROLES.SUPER_ADMIN);

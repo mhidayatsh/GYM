@@ -1,6 +1,7 @@
 import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
+import { hasFeature } from '../config/features.js';
 import { escapeHtml, compressImageFileToDataUrl, isValidImageReference } from '../utils/media.js';
 
 let _activeSettingsTab = 'profile';
@@ -259,9 +260,70 @@ export function renderSettings() {
               </div>
             </div>
 
-            <div>
-              <label class="block text-slate-300 font-semibold mb-1">Invoice Footer Message</label>
-              <input type="text" id="gym-set-footer" maxlength="300" value="${escapeHtml(settings.invoiceFooter || 'Thank you for training with us!')}" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1" title="Tax-inclusive CGST + SGST breakup printed on Tax Invoices">GST / Tax Rate (%)</label>
+                <input type="number" id="gym-set-tax-rate" min="0" max="50" step="0.5" value="${settings.taxRatePercent ?? 0}" placeholder="e.g. 18 (0 to hide tax split)" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-300 font-semibold mb-1">Invoice Footer Message</label>
+                <input type="text" id="gym-set-footer" maxlength="300" value="${escapeHtml(settings.invoiceFooter || 'Thank you for training with us!')}" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500" />
+              </div>
+            </div>
+
+            <!-- Live Floor Occupancy, Stay Timer & Self Check-In Settings -->
+            <div class="p-4 rounded-2xl bg-slate-950/60 border border-emerald-500/20 space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <div class="font-bold text-white flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-emerald-400">timer</span>
+                    <span>Workout Stay Timer, Floor Occupancy &amp; Self Check-In</span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">Track how long members work out, enforce optional batch limits, and prevent ghost occupancy with auto check-out.</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="sm:col-span-2 lg:col-span-2">
+                  <label class="block text-slate-300 font-semibold mb-1">Session &amp; Timer Mode</label>
+                  <select id="gym-set-session-mode" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-emerald-500">
+                    <option value="stopwatch" ${(settings.sessionTrackingMode || 'stopwatch') === 'stopwatch' ? 'selected' : ''}>Live Stopwatch + Occupancy (No Time Limit)</option>
+                    <option value="timed" ${settings.sessionTrackingMode === 'timed' ? 'selected' : ''}>Timed Batch Slots (Countdown + Pre-End Alert)</option>
+                    <option value="off" ${settings.sessionTrackingMode === 'off' ? 'selected' : ''}>Off (Entry Check-In Log Only)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Default Slot (Mins)</label>
+                  <input type="number" id="gym-set-session-mins" min="15" max="480" value="${settings.defaultSessionMinutes ?? 60}" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Warn Before (Mins)</label>
+                  <input type="number" id="gym-set-session-lead" min="1" max="60" value="${settings.sessionAlertLeadMinutes ?? 10}" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-slate-300 font-semibold mb-1">Floor Capacity / Auto-Out</label>
+                  <div class="flex gap-2">
+                    <input type="number" id="gym-set-max-capacity" min="0" max="5000" title="Max gym floor capacity (0 = unlimited)" value="${settings.gymMaxCapacity ?? 60}" class="w-1/2 px-2.5 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono focus:outline-none focus:border-emerald-500" />
+                    <input type="number" id="gym-set-auto-hours" min="1" max="24" title="Auto check-out timeout in hours" value="${settings.autoCheckoutHours ?? 4}" class="w-1/2 px-2.5 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-cyan-300 font-mono focus:outline-none focus:border-emerald-500" />
+                  </div>
+                </div>
+              </div>
+
+              <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/70 border border-white/5 ${hasFeature('memberSelfCheckIn', gym) ? 'cursor-pointer' : 'opacity-60'}">
+                <input type="checkbox" id="gym-set-self-checkin" ${settings.allowMemberSelfCheckIn && hasFeature('memberSelfCheckIn', gym) ? 'checked' : ''} ${hasFeature('memberSelfCheckIn', gym) ? '' : 'disabled'} class="mt-0.5" />
+                <div>
+                  <div class="font-bold text-white flex items-center gap-2 flex-wrap">
+                    <span>Enable Gate QR Self Check-In &amp; Portal Entry</span>
+                    ${!hasFeature('memberSelfCheckIn', gym) ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Professional Plan</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-400">Print a reception Gate QR poster so active members can scan and clock themselves in &amp; out directly from their portal.</div>
+                </div>
+              </label>
+
+              <div>
+                <label class="block text-slate-300 font-semibold mb-1">Group Classes &amp; Daily Batch Schedule (Visible in Member Portal)</label>
+                <textarea id="gym-set-class-schedule" rows="3" maxlength="1200" placeholder="One batch per line: Time | Class Name | Coach | Capacity&#10;06:30 AM | Morning HIIT | Coach Arjun | 20 slots&#10;06:00 PM | Powerlifting Club | Rahul | 15 slots" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-xl text-white font-mono text-[11px] focus:outline-none focus:border-emerald-500">${escapeHtml(settings.classSchedule || '')}</textarea>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -436,7 +498,17 @@ export function initSettingsEvents() {
     const staffMaxDiscountPercent = maxDiscInput !== undefined && maxDiscInput !== ''
       ? Math.max(0, Math.min(100, parseInt(maxDiscInput, 10) || 0))
       : 15;
+    const rawTax = parseFloat(document.getElementById('gym-set-tax-rate')?.value || '0');
+    const taxRatePercent = Number.isFinite(rawTax) ? Math.max(0, Math.min(50, rawTax)) : 0;
     const invoiceFooter = document.getElementById('gym-set-footer')?.value?.trim() || '';
+    const sessionTrackingMode = document.getElementById('gym-set-session-mode')?.value || 'stopwatch';
+    const defaultSessionMinutes = Math.max(15, Math.min(480, parseInt(document.getElementById('gym-set-session-mins')?.value, 10) || 60));
+    const sessionAlertLeadMinutes = Math.max(1, Math.min(60, parseInt(document.getElementById('gym-set-session-lead')?.value, 10) || 10));
+    const rawCap = document.getElementById('gym-set-max-capacity')?.value;
+    const gymMaxCapacity = rawCap !== undefined && rawCap !== '' ? Math.max(0, Math.min(5000, parseInt(rawCap, 10) || 0)) : 60;
+    const autoCheckoutHours = Math.max(1, Math.min(24, parseInt(document.getElementById('gym-set-auto-hours')?.value, 10) || 4));
+    const allowMemberSelfCheckIn = Boolean(document.getElementById('gym-set-self-checkin')?.checked);
+    const classSchedule = document.getElementById('gym-set-class-schedule')?.value?.trim() || '';
     const allowMultipleDailyCheckIns = Boolean(document.getElementById('gym-set-multi-checkin')?.checked);
     const allowExpiredCheckInOverride = Boolean(document.getElementById('gym-set-override-rule')?.checked);
 
@@ -465,7 +537,15 @@ export function initSettingsEvents() {
           operatingHours,
           expiringAlertDays,
           staffMaxDiscountPercent,
+          taxRatePercent,
           invoiceFooter,
+          sessionTrackingMode,
+          defaultSessionMinutes,
+          sessionAlertLeadMinutes,
+          gymMaxCapacity,
+          autoCheckoutHours,
+          allowMemberSelfCheckIn,
+          classSchedule,
           allowMultipleDailyCheckIns,
           allowExpiredCheckInOverride
         },

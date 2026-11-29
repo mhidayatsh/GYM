@@ -3,9 +3,15 @@ import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
-import { playSuccessChime } from '../utils/audio.js';
+import { playSuccessChime, playSoftWarningChime } from '../utils/audio.js';
 import { generateQrDataUrl } from '../utils/qr.js';
 import { calculateAgeYears, formatMemberAddress } from '../utils/kyc.js';
+import { POPULAR_EXERCISES, parseClassScheduleLines } from '../utils/workoutPresets.js';
+import {
+  getAttendanceTimerState,
+  formatDurationCompact,
+  computeGstBreakdown
+} from '../utils/sessionTimer.js';
 
 let _portalActiveTab = 'home';
 let _portalFitnessSubTab = 'attendance'; // 'attendance' | 'fitness'
@@ -13,6 +19,10 @@ let _portalKnownAnnIds = new Set();
 let _portalKnownMsgIds = new Set();
 let _portalScopeKey = '';
 let _portalSubSig = '';
+let _portalAttSig = '';
+let _portalAutoGateKey = '';
+const _portalWarnedLeadIds = new Set();
+const _portalWarnedOverstayIds = new Set();
 
 function parsePosRequestTag(rawBody) {
   const str = String(rawBody || '');
@@ -157,6 +167,33 @@ function buildPortalChatMessagesHtml(chatMessages, gymName) {
   }).join('');
 }
 
+function getPortalStateSig(member, gym) {
+  if (!member) return '';
+  const allMemberPayments = store.getPayments(member.memberId, null, { includeVoided: true });
+  const paySig = allMemberPayments.map(p => `${p.paymentId}:${p.status}:${p.refundedAmount || 0}`).join(',');
+  const upcomingSig = (member.upcomingSubscriptions || []).map(u => `${u.subscriptionId}:${u.startDate}:${u.status}`).join(',');
+  const workoutCount = store.getWorkoutLogs(member.memberId).length;
+  return [
+    member.currentSubscription?.subscriptionId || '',
+    member.currentSubscription?.planId || '',
+    member.currentSubscription?.status || '',
+    member.currentSubscription?.endDate || '',
+    member.currentSubscription?.freezeDays || 0,
+    upcomingSig,
+    member.totalOutstandingBalance || 0,
+    member.lockerNumber || '',
+    member.ptSessionsRemaining || 0,
+    member.ptSessionsTotal || 0,
+    member.trainerName || '',
+    member.goal || '',
+    String(member.workoutPlan || '').length,
+    String(member.dietPlan || '').length,
+    String(gym?.settings?.classSchedule || '').length,
+    workoutCount,
+    paySig
+  ].join(':');
+}
+
 export function syncMemberPortalLive() {
   const noticesEl = document.getElementById('portal-notices-list');
   const chatScrollEl = document.getElementById('portal-chat-scroll');
@@ -240,10 +277,7 @@ export function syncMemberPortalLive() {
     navBadgeEl.classList.toggle('hidden', unreadReplies <= 0);
   }
 
-  const allMemberPayments = store.getPayments(member.memberId, null, { includeVoided: true });
-  const paySig = allMemberPayments.map(p => `${p.paymentId}:${p.status}:${p.refundedAmount || 0}`).join(',');
-  const upcomingSig = (member.upcomingSubscriptions || []).map(u => `${u.subscriptionId}:${u.startDate}:${u.status}`).join(',');
-  const subSig = `${member.currentSubscription?.subscriptionId || ''}:${member.currentSubscription?.planId || ''}:${member.currentSubscription?.status || ''}:${member.currentSubscription?.endDate || ''}:${member.currentSubscription?.freezeDays || 0}:${upcomingSig}:${member.totalOutstandingBalance || 0}:${paySig}`;
+  const subSig = getPortalStateSig(member, gym);
   const isModalClosed = document.getElementById('modal-portal-renew')?.classList.contains('hidden') !== false &&
     document.getElementById('modal-portal-cancel-req')?.classList.contains('hidden') !== false &&
     document.getElementById('modal-portal-single-receipt')?.classList.contains('hidden') !== false;
@@ -256,14 +290,26 @@ export function syncMemberPortalLive() {
   _portalSubSig = subSig;
 
   const memberAttendance = store.getAttendanceHistory(member.memberId);
+  const attSig = memberAttendance.slice(0, 6).map(a => `${a.attendanceId}:${a.status || ''}:${a.extendedMinutes || 0}:${a.checkOutTime || ''}`).join(',');
+  if (_portalAttSig && _portalAttSig !== attSig && isModalClosed && !isTypingInPortal) {
+    _portalAttSig = attSig;
+    window.fitpulseRefreshView?.();
+    return;
+  }
+  _portalAttSig = attSig;
+
   const attStats = computeAttendanceStats(memberAttendance);
   const primaryColor = gym.branding?.primaryColor || '#10b981';
 
   const todayBadgeEl = document.getElementById('portal-home-today-badge');
   if (todayBadgeEl) {
-    if (attStats.checkedInToday) {
+    if (attStats.activeSession) {
+      todayBadgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 whitespace-nowrap shrink-0';
+      todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs">timer</span><span>On Floor • ${escapeHtml(attStats.activeSession.checkInTime || 'Today')}</span>`;
+    } else if (attStats.checkedInToday) {
+      const durText = attStats.checkedInToday.durationMinutes > 0 ? ` · ${formatDurationCompact(attStats.checkedInToday.durationMinutes)}` : '';
       todayBadgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap shrink-0';
-      todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs">verified</span><span>Checked In • ${escapeHtml(attStats.checkedInToday.checkInTime || 'Today')}</span>`;
+      todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs">verified</span><span>Checked In • ${escapeHtml(attStats.checkedInToday.checkInTime || 'Today')}${escapeHtml(durText)}</span>`;
     } else {
       todayBadgeEl.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-900 text-slate-400 border border-white/10 whitespace-nowrap shrink-0';
       todayBadgeEl.innerHTML = `<span class="material-symbols-outlined text-xs text-slate-500">qr_code_2</span><span>Not Checked In Today</span>`;
@@ -317,16 +363,17 @@ function getTimeGreeting() {
 
 function computeAttendanceStats(memberAttendance) {
   const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
+  const todayStr = store._getLocalTodayYMD();
   const dateSet = new Set(memberAttendance.map(a => String(a.dateString || '').slice(0, 10)).filter(Boolean));
-  const checkedInToday = memberAttendance.find(a => String(a.dateString || '').slice(0, 10) === todayStr) || null;
+  const activeSession = memberAttendance.find(a => a.status === 'active') || null;
+  const checkedInToday = activeSession || memberAttendance.find(a => String(a.dateString || '').slice(0, 10) === todayStr) || null;
 
-  // Mon–Sun current week strip (UTC to match dateString format)
-  const utcDay = now.getUTCDay(); // 0=Sun..6=Sat
-  const offsetFromMonday = (utcDay + 6) % 7;
+  // Mon–Sun current week strip aligned with gym local calendar date
+  const localDay = now.getDay(); // 0=Sun..6=Sat
+  const offsetFromMonday = (localDay + 6) % 7;
   const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const weekDays = labels.map((label, idx) => {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - offsetFromMonday + idx));
+    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - offsetFromMonday + idx));
     const dateStr = d.toISOString().split('T')[0];
     return { label, dateStr, visited: dateSet.has(dateStr), isToday: dateStr === todayStr };
   });
@@ -334,7 +381,7 @@ function computeAttendanceStats(memberAttendance) {
 
   // Current daily streak ending today or yesterday
   let streakDays = 0;
-  let cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  let cursor = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   if (!dateSet.has(todayStr)) {
     cursor = new Date(cursor.getTime() - 86400000);
   }
@@ -343,7 +390,117 @@ function computeAttendanceStats(memberAttendance) {
     cursor = new Date(cursor.getTime() - 86400000);
   }
 
-  return { todayStr, checkedInToday, weekDays, weekVisits, streakDays };
+  return { todayStr, activeSession, checkedInToday, weekDays, weekVisits, streakDays };
+}
+
+function getPortalSessionStyling(timer) {
+  if (timer.phase === 'overstay') {
+    return {
+      wrapCls: 'bg-rose-950/35 border-rose-500/40',
+      badgeCls: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+      barCls: 'bg-rose-500',
+      clockCls: 'text-rose-400',
+      noteText: `Your ${timer.totalAllowedMinutes}m slot finished (+${timer.overstayMinutes}m). Please cool down and check out when ready.`
+    };
+  }
+  if (timer.phase === 'ending_soon') {
+    return {
+      wrapCls: 'bg-amber-950/30 border-amber-500/40',
+      badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+      barCls: 'bg-amber-400',
+      clockCls: 'text-amber-300',
+      noteText: `Heads up: ${timer.remainingMinutes} min left in your ${timer.totalAllowedMinutes}m workout slot — time for cooldown & stretch!`
+    };
+  }
+  if (timer.phase === 'normal') {
+    return {
+      wrapCls: 'bg-emerald-950/25 border-emerald-500/35',
+      badgeCls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+      barCls: 'bg-emerald-500',
+      clockCls: 'text-emerald-400',
+      noteText: `Checked in! Enjoy your ${timer.totalAllowedMinutes}m session. You'll get a gentle reminder ${timer.leadMinutes}m before wrap-up.`
+    };
+  }
+  return {
+    wrapCls: 'bg-cyan-950/25 border-cyan-500/35',
+    badgeCls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+    barCls: 'bg-cyan-400',
+    clockCls: 'text-cyan-300',
+    noteText: 'Live workout timer running — tap Finish Workout when you exit.'
+  };
+}
+
+function buildPortalWorkoutSessionCardHtml(member, gym, attStats, selfCheckInEnabled, subStatus, primaryColor) {
+  const active = attStats.activeSession;
+  if (active) {
+    const timer = getAttendanceTimerState(active, gym, Date.now());
+    const sty = getPortalSessionStyling(timer);
+    return `
+      <div class="p-4 rounded-2xl border ${sty.wrapCls} space-y-3 text-xs shadow-lg" data-portal-session-card="${escapeHtml(active.attendanceId)}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] uppercase font-extrabold tracking-wider text-slate-400 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Active Workout Session</span>
+            </div>
+            <div class="text-xs font-bold text-white mt-0.5">
+              Checked In @ ${escapeHtml(active.checkInTime)}${timer.totalAllowedMinutes > 0 ? ` • ${timer.totalAllowedMinutes}m Slot` : ''}
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${sty.badgeCls}" data-portal-session-badge="${escapeHtml(active.attendanceId)}">
+            ${escapeHtml(timer.badgeText)}
+          </span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/75 border border-white/10 space-y-2">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-[11px] text-slate-400 font-semibold">${timer.totalAllowedMinutes > 0 ? (timer.phase === 'overstay' ? 'Slot Overtime:' : 'Time Remaining:') : 'Workout Elapsed:'}</span>
+            <span class="text-2xl font-black font-mono tracking-tight ${sty.clockCls}" data-portal-session-clock="${escapeHtml(active.attendanceId)}">
+              ${timer.totalAllowedMinutes > 0 ? escapeHtml(timer.remainingClock) : escapeHtml(timer.elapsedClock)}
+            </span>
+          </div>
+          ${timer.totalAllowedMinutes > 0 ? `
+            <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-white/5">
+              <div class="h-full rounded-full transition-all ${sty.barCls}" data-portal-session-bar="${escapeHtml(active.attendanceId)}" style="width:${timer.progressPct}%;"></div>
+            </div>
+          ` : ''}
+          <div class="text-[11px] text-slate-300 leading-relaxed" data-portal-session-note="${escapeHtml(active.attendanceId)}">
+            ${escapeHtml(sty.noteText)}
+          </div>
+        </div>
+
+        <button type="button" class="btn-portal-checkout w-full py-2.5 px-4 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-all flex items-center justify-center gap-1.5 shadow" data-att-id="${escapeHtml(active.attendanceId)}">
+          <span class="material-symbols-outlined text-base">logout</span>
+          <span>Finish Workout &amp; Check Out</span>
+        </button>
+      </div>
+    `;
+  }
+
+  const allowMulti = Boolean(gym.settings?.allowMultipleDailyCheckIns);
+  const canSelfCheckIn = selfCheckInEnabled &&
+    member.status === 'active' &&
+    (subStatus === 'active' || subStatus === 'expiring_soon') &&
+    (!attStats.checkedInToday || allowMulti);
+
+  if (canSelfCheckIn) {
+    return `
+      <div class="p-3.5 rounded-2xl bg-slate-900 border border-emerald-500/25 flex items-center justify-between gap-3 text-xs">
+        <div class="min-w-0">
+          <div class="font-bold text-white flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-base text-emerald-400">sensors</span>
+            <span>At the Gym Gate?</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Tap to clock in &amp; start your workout stay timer now.</div>
+        </div>
+        <button type="button" class="btn-portal-self-checkin px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-950 shrink-0 shadow hover:brightness-110 transition-all" style="background:${primaryColor};">
+          Check In Now
+        </button>
+      </div>
+    `;
+  }
+
+  return '';
 }
 
 function buildWeeklyStripHtml(attStats, primaryColor, title = "This Week's Workouts") {
@@ -544,6 +701,7 @@ export function renderMemberPortal() {
   const progress = computePlanProgress(sub);
   const memberAttendance = store.getAttendanceHistory(member.memberId);
   const attStats = computeAttendanceStats(memberAttendance);
+  const selfCheckInEnabled = hasFeature('memberSelfCheckIn', gym) && Boolean(gym.settings?.allowMemberSelfCheckIn);
   const nowDate = new Date();
   const currentMonthPrefix = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
   const thisMonthVisits = memberAttendance.filter(a => String(a.dateString || '').startsWith(currentMonthPrefix)).length;
@@ -581,6 +739,12 @@ export function renderMemberPortal() {
   const firstAsm = assessments.length >= 2 ? assessments[assessments.length - 1] : null;
   const weightDeltaKg = (latestAsm && firstAsm) ? Number((latestAsm.weightKg - firstAsm.weightKg).toFixed(1)) : null;
   const bmiMeta = getBmiCategory(latestAsm?.bmi);
+  const workoutLogs = store.getWorkoutLogs(member.memberId);
+  const personalRecords = store.getPersonalRecords(member.memberId);
+  const prMaxByExercise = new Map(personalRecords.map(pr => [String(pr.exercise || '').trim().toLowerCase(), pr.weightKg]));
+  const classScheduleItems = parseClassScheduleLines(gym.settings?.classSchedule);
+  const ptTotalVal = Math.max(0, Number(member.ptSessionsTotal || 0));
+  const ptRemVal = Math.max(0, Number(member.ptSessionsRemaining || 0));
 
   const gymAddressText = formatGymAddress(gym.address);
   const gymOperatingHours = String(gym.settings?.operatingHours || '').trim();
@@ -742,6 +906,8 @@ export function renderMemberPortal() {
                 <span class="material-symbols-outlined text-base">arrow_forward</span>
               </button>
             </div>
+
+            ${buildPortalWorkoutSessionCardHtml(member, gym, attStats, selfCheckInEnabled, subStatus, primaryColor)}
 
             ${upcomingSubs.length > 0 ? `
               <!-- Scheduled / Upcoming Queued Subscriptions -->
@@ -943,6 +1109,18 @@ export function renderMemberPortal() {
                     ` : ''}
                   </div>
                 ` : ''}
+                ${(member.lockerNumber || ptTotalVal > 0) ? `
+                  <div class="grid grid-cols-2 gap-2.5 text-[11px]">
+                    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-cyan-500/20 flex items-center justify-between gap-2">
+                      <span class="text-slate-400">Locker #:</span>
+                      <span class="font-mono font-bold text-cyan-400">${member.lockerNumber ? escapeHtml(member.lockerNumber) : '—'}</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-950/70 border border-amber-500/20 flex items-center justify-between gap-2">
+                      <span class="text-slate-400">PT Pack:</span>
+                      <span class="font-mono font-bold text-amber-300">${ptTotalVal > 0 ? `${ptRemVal}/${ptTotalVal} left` : 'None'}</span>
+                    </div>
+                  </div>
+                ` : ''}
                 ${(member.trainerName || member.goal) ? `
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 text-[11px] flex items-center justify-between gap-2">
                     <span class="text-slate-400 shrink-0">Coach / Goal:</span>
@@ -963,6 +1141,36 @@ export function renderMemberPortal() {
                 ` : ''}
               </div>
             </div>
+
+            ${classScheduleItems.length > 0 ? `
+              <!-- Group Classes & Daily Batches -->
+              <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-cyan-400">event_available</span>
+                    <span>Today's Group Classes &amp; Batches</span>
+                  </span>
+                  <span class="text-[10px] font-semibold text-cyan-400">${classScheduleItems.length} Batch${classScheduleItems.length !== 1 ? 'es' : ''}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                  ${classScheduleItems.map(cls => `
+                    <div class="p-3 rounded-xl bg-slate-950/70 border border-white/5 flex flex-col justify-between gap-2">
+                      <div>
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px] font-bold">${escapeHtml(cls.time)}</span>
+                          <span class="text-[10px] text-slate-400 truncate">${escapeHtml(cls.slots)}</span>
+                        </div>
+                        <div class="font-bold text-white mt-1.5 truncate">${escapeHtml(cls.title)}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${escapeHtml(cls.coach)}</div>
+                      </div>
+                      <button type="button" class="btn-portal-book-class w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-bold border border-white/10 transition-colors" data-class="${escapeHtml(`${cls.title} (${cls.time})`)}">
+                        Request Spot →
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <!-- TAB 2: PASS TAB (FULL SCREEN TURNSTILE QR) -->
@@ -1036,6 +1244,7 @@ export function renderMemberPortal() {
               </div>
 
               <!-- 2-Step Check-In Explainer -->
+              ${buildPortalWorkoutSessionCardHtml(member, gym, attStats, selfCheckInEnabled, subStatus, primaryColor)}
               <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 text-[11px] space-y-2">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-sm text-cyan-400">verified_user</span>
@@ -1067,7 +1276,7 @@ export function renderMemberPortal() {
                 Check-Ins &amp; Plans
               </button>
               <button type="button" class="btn-fitness-subtab flex-1 py-2 rounded-lg font-bold transition-all ${_portalFitnessSubTab === 'fitness' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-400 hover:text-white'}" data-sub="fitness">
-                Routine &amp; Body BMI
+                Routine, PRs &amp; BMI
               </button>
             </div>
 
@@ -1106,22 +1315,25 @@ export function renderMemberPortal() {
                     <span class="material-symbols-outlined text-3xl block mb-2 text-slate-600">fitness_center</span>
                     No workouts logged yet. Check in at the front desk terminal!
                   </div>
-                ` : memberAttendance.map(att => `
-                  <div class="p-3.5 rounded-2xl bg-slate-900 border border-white/5 flex items-center justify-between gap-2 min-w-0">
+                ` : memberAttendance.map(att => {
+                  const isActiveAtt = att.status === 'active';
+                  const durLabel = att.durationMinutes > 0 ? formatDurationCompact(att.durationMinutes) : '';
+                  return `
+                  <div class="p-3.5 rounded-2xl bg-slate-900 border ${isActiveAtt ? 'border-emerald-500/30' : 'border-white/5'} flex items-center justify-between gap-2 min-w-0">
                     <div class="flex items-center gap-3 min-w-0 flex-1">
-                      <div class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-lg">check_circle</span>
+                      <div class="w-9 h-9 rounded-xl ${isActiveAtt ? 'bg-cyan-500/15 text-cyan-400' : 'bg-emerald-500/10 text-emerald-400'} flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-lg">${isActiveAtt ? 'timer' : 'check_circle'}</span>
                       </div>
                       <div class="min-w-0 flex-1">
-                        <div class="text-xs font-bold text-white">${escapeHtml(att.dateString)}</div>
-                        <div class="text-[10px] text-slate-400 truncate">${escapeHtml(att.method || 'Gate Terminal')} • ${escapeHtml(att.recordedBy || 'Front Desk')}</div>
+                        <div class="text-xs font-bold text-white">${escapeHtml(att.dateString)}${durLabel ? ` <span class="text-cyan-400 font-mono">• ${escapeHtml(durLabel)}</span>` : ''}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${escapeHtml(att.method || 'Gate Terminal')} • ${isActiveAtt ? 'Currently On Floor' : (att.checkOutTime ? `Out @ ${escapeHtml(att.checkOutTime)}` : escapeHtml(att.recordedBy || 'Front Desk'))}</div>
                       </div>
                     </div>
-                    <span class="font-mono text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 whitespace-nowrap shrink-0">
+                    <span class="font-mono text-xs font-bold ${isActiveAtt ? 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30' : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'} px-2.5 py-1 rounded-lg border whitespace-nowrap shrink-0">
                       ${escapeHtml(att.checkInTime)}
                     </span>
                   </div>
-                `).join('')}
+                `; }).join('')}
               </div>
 
               ${upcomingSubs.length > 0 ? `
@@ -1186,6 +1398,8 @@ export function renderMemberPortal() {
                     Coach Routine &amp; Nutrition
                   </span>
                   <div class="flex items-center gap-1.5 flex-wrap">
+                    ${member.lockerNumber ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-200 border border-white/10 whitespace-nowrap">Locker #${escapeHtml(member.lockerNumber)}</span>` : ''}
+                    ${ptTotalVal > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">PT ${ptRemVal}/${ptTotalVal}</span>` : ''}
                     ${member.goal ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">Goal: ${escapeHtml(member.goal)}</span>` : ''}
                     ${member.trainerName ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-400 whitespace-nowrap">Coach: ${escapeHtml(member.trainerName)}</span>` : ''}
                   </div>
@@ -1302,6 +1516,82 @@ export function renderMemberPortal() {
                     `).join('')}
                   </div>
                 ` : ''}
+              </div>
+
+              <!-- Exercise PRs & Workout Set Logger -->
+              <div class="p-4 rounded-2xl bg-slate-900 border border-white/5 space-y-3 text-xs">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-bold text-white flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-amber-400">emoji_events</span>
+                    Exercise PRs &amp; Workout Log
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                    ${personalRecords.length} Tracked PR${personalRecords.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+
+                ${personalRecords.length > 0 ? `
+                  <div class="flex items-center gap-2 flex-wrap">
+                    ${personalRecords.slice(0, 6).map(pr => `
+                      <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-amber-500/20 flex items-center gap-1.5 text-[11px]">
+                        <span class="text-amber-400 font-bold">🏆</span>
+                        <span class="text-white font-semibold">${escapeHtml(pr.exercise)}</span>
+                        <span class="font-mono font-extrabold text-emerald-400">${pr.weightKg}kg × ${pr.reps}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <form id="form-member-log-workout" class="p-3 rounded-xl bg-slate-950/70 border border-white/10 space-y-2.5">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">+ Log Exercise Set / Personal Record</div>
+                  <datalist id="popular-exercises-list">
+                    ${POPULAR_EXERCISES.map(ex => `<option value="${escapeHtml(ex)}"></option>`).join('')}
+                  </datalist>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <input type="text" id="wlog-exercise" list="popular-exercises-list" required maxlength="80" placeholder="Exercise (e.g. Bench Press)" class="col-span-2 sm:col-span-2 px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white text-xs focus:outline-none focus:border-emerald-500" />
+                    <input type="number" step="0.5" min="0" max="1000" id="wlog-weight" required placeholder="Weight kg" class="px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono text-xs focus:outline-none focus:border-emerald-500" />
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <input type="number" min="1" max="50" id="wlog-sets" required value="3" placeholder="Sets" title="Sets" class="px-2 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono text-xs focus:outline-none focus:border-emerald-500" />
+                      <input type="number" min="1" max="500" id="wlog-reps" required value="10" placeholder="Reps" title="Reps" class="px-2 py-2 bg-slate-900 border border-white/10 rounded-lg text-white font-mono text-xs focus:outline-none focus:border-emerald-500" />
+                    </div>
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="wlog-notes" maxlength="250" placeholder="Optional note (e.g. Clean form, RPE 8)" class="flex-1 px-2.5 py-2 bg-slate-900 border border-white/10 rounded-lg text-white text-xs" />
+                    <button type="submit" class="px-3.5 py-2 rounded-lg font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs whitespace-nowrap transition-colors">
+                      + Save Set
+                    </button>
+                  </div>
+                </form>
+
+                ${workoutLogs.length > 0 ? `
+                  <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    ${workoutLogs.slice(0, 10).map(l => {
+                      const isPrMatch = Number(l.weightKg || 0) > 0 && prMaxByExercise.get(String(l.exercise || '').trim().toLowerCase()) === Number(l.weightKg);
+                      return `
+                        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 flex items-center justify-between gap-2 text-[11px]">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="font-bold text-white truncate">${escapeHtml(l.exercise)}</span>
+                              ${isPrMatch ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold text-[9px]">PR TOP</span>` : ''}
+                              <span class="text-[10px] font-mono text-slate-500">${escapeHtml(l.dateString)}</span>
+                            </div>
+                            ${l.notes ? `<div class="text-slate-400 truncate mt-0.5">${escapeHtml(l.notes)}</div>` : ''}
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-mono font-bold text-emerald-400">${l.weightKg}kg × ${l.sets}×${l.reps}</span>
+                            <button type="button" class="btn-delete-workout-log p-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors" data-id="${escapeHtml(l.logId)}" title="Remove Set Log">
+                              <span class="material-symbols-outlined text-xs">delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="text-center py-3 text-[11px] text-slate-500">
+                    Log your lifts above to track progressive overload and personal records.
+                  </div>
+                `}
               </div>
             </div>
           </div>
@@ -1718,6 +2008,18 @@ export function renderMemberPortal() {
             <span class="text-slate-500">Discount / Promo:</span>
             <span class="font-mono font-bold text-emerald-700 text-right" id="receipt-modal-discount"></span>
           </div>
+          <div id="receipt-modal-taxable-row" class="hidden justify-between gap-2 text-[11px]">
+            <span class="text-slate-500">Taxable Value:</span>
+            <span class="font-mono text-slate-700 text-right" id="receipt-modal-taxable"></span>
+          </div>
+          <div id="receipt-modal-cgst-row" class="hidden justify-between gap-2 text-[11px]">
+            <span class="text-slate-500" id="receipt-modal-cgst-label">CGST:</span>
+            <span class="font-mono text-slate-700 text-right" id="receipt-modal-cgst"></span>
+          </div>
+          <div id="receipt-modal-sgst-row" class="hidden justify-between gap-2 text-[11px]">
+            <span class="text-slate-500" id="receipt-modal-sgst-label">SGST:</span>
+            <span class="font-mono text-slate-700 text-right" id="receipt-modal-sgst"></span>
+          </div>
           <div id="receipt-modal-refund-row" class="hidden justify-between gap-2">
             <span class="text-slate-500">Refunded:</span>
             <span class="font-mono font-bold text-cyan-700 text-right" id="receipt-modal-refund"></span>
@@ -1909,14 +2211,180 @@ export function initMemberPortalEvents() {
     }
   });
 
+  // Member logs Exercise / PR Set
+  document.getElementById('form-member-log-workout')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const member = auth.getLinkedMember();
+    if (!member) return;
+    const submitBtn = e.currentTarget?.querySelector('button[type="submit"]');
+    const origText = submitBtn?.textContent;
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+    try {
+      const exercise = document.getElementById('wlog-exercise')?.value?.trim() || '';
+      const weightKg = document.getElementById('wlog-weight')?.value || '0';
+      const sets = document.getElementById('wlog-sets')?.value || '3';
+      const reps = document.getElementById('wlog-reps')?.value || '10';
+      const notes = document.getElementById('wlog-notes')?.value?.trim() || '';
+      const { record, isNewPr } = await store.addWorkoutLog({
+        memberId: member.memberId,
+        exercise,
+        weightKg,
+        sets,
+        reps,
+        notes
+      });
+      if (isNewPr) {
+        playSuccessChime();
+        showToast(`🏆 New Personal Record! ${record.exercise}: ${record.weightKg} kg × ${record.reps}`, 'success', 4500);
+      } else {
+        showToast(`Logged ${record.exercise} (${record.weightKg} kg × ${record.sets}×${record.reps})`, 'success');
+      }
+      _portalActiveTab = 'history';
+      _portalFitnessSubTab = 'fitness';
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not log exercise set.', 'error');
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+    }
+  });
+
+  document.querySelectorAll('.btn-delete-workout-log').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const logId = btn.getAttribute('data-id');
+      if (!logId) return;
+      btn.disabled = true;
+      try {
+        await store.deleteWorkoutLog(logId);
+        showToast('Workout log entry removed.', 'info');
+        _portalActiveTab = 'history';
+        _portalFitnessSubTab = 'fitness';
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message || 'Could not delete workout log.', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
+
   const initMember = auth.getLinkedMember();
   const initGym = store.getActiveGym();
   if (initMember) {
     _portalScopeKey = `${initGym.gymId || ''}:${initMember.memberId}`;
     _portalKnownAnnIds = new Set(store.getAnnouncements({ member: initMember }).map(a => a.annId));
     _portalKnownMsgIds = new Set(store.getMessages(initMember.memberId).map(m => m.msgId));
-    _portalSubSig = `${initMember.currentSubscription?.planId || ''}:${initMember.currentSubscription?.status || ''}:${initMember.currentSubscription?.endDate || ''}:${initMember.totalOutstandingBalance || 0}`;
+    _portalSubSig = getPortalStateSig(initMember, initGym);
+    _portalAttSig = store.getAttendanceHistory(initMember.memberId).slice(0, 6).map(a => `${a.attendanceId}:${a.status || ''}:${a.extendedMinutes || 0}:${a.checkOutTime || ''}`).join(',');
   }
+
+  // Self Check-In & Check-Out Handlers
+  const triggerSelfCheckIn = async (method = 'Member Portal') => {
+    const m = auth.getLinkedMember();
+    if (!m) return;
+    try {
+      const rec = await store.checkInMember(m.memberId, '', { selfService: true, method });
+      playSuccessChime();
+      const limitMsg = rec.plannedDurationMinutes > 0 ? ` (${rec.plannedDurationMinutes}m timer started)` : '';
+      showToast(`✅ Checked in at ${rec.checkInTime}${limitMsg}!`, 'success');
+      window.fitpulseRefreshView?.();
+    } catch (err) {
+      showToast(err.message || 'Could not self check in.', 'error');
+    }
+  };
+
+  document.querySelectorAll('.btn-portal-self-checkin').forEach(btn => {
+    btn.addEventListener('click', () => triggerSelfCheckIn('Member Portal'));
+  });
+
+  document.querySelectorAll('.btn-portal-checkout').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const attId = btn.getAttribute('data-att-id');
+      if (!attId) return;
+      btn.disabled = true;
+      try {
+        const closed = await store.checkOutMember(attId, { checkedOutBy: auth.getLinkedMember()?.fullName || 'Member' });
+        playSuccessChime();
+        showToast(`🏁 Workout finished! Logged ${formatDurationCompact(closed.durationMinutes || 1)} session.`, 'success');
+        window.fitpulseRefreshView?.();
+      } catch (err) {
+        showToast(err.message || 'Could not check out.', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
+
+  // Auto-handle Gate Self-Scan QR link (?gate=checkin&clubId=...)
+  const hashQuery = window.location.hash.split('?')[1] || '';
+  if (hashQuery && initMember && initGym?.gymId) {
+    const gateParams = new URLSearchParams(hashQuery);
+    if (gateParams.get('gate') === 'checkin') {
+      const targetClubId = gateParams.get('clubId') || '';
+      const gateRunKey = `${initGym.gymId}:${initMember.memberId}:${targetClubId}:${hashQuery}`;
+      if (_portalAutoGateKey !== gateRunKey) {
+        _portalAutoGateKey = gateRunKey;
+        if (window.history?.replaceState) {
+          window.history.replaceState(null, '', '#/member-portal');
+        }
+        if (targetClubId && targetClubId !== initGym.gymId) {
+          showToast('Scanned Gate QR belongs to a different gym club.', 'error');
+        } else {
+          const activeOpen = store.getAttendanceHistory(initMember.memberId).find(a => a.status === 'active');
+          if (activeOpen) {
+            store.checkOutMember(activeOpen.attendanceId, { checkedOutBy: initMember.fullName })
+              .then(closed => {
+                playSuccessChime();
+                showToast(`🏁 Gate Exit scanned — logged ${formatDurationCompact(closed.durationMinutes || 1)} workout!`, 'success');
+                window.fitpulseRefreshView?.();
+              })
+              .catch(err => showToast(err.message, 'error'));
+          } else {
+            triggerSelfCheckIn('Self Check-In QR');
+          }
+        }
+      }
+    }
+  }
+
+  // Live 1s Workout Timer & Pre-End Polite Alert Updater
+  const tickPortalSessionTimer = () => {
+    const m = auth.getLinkedMember();
+    const g = store.getActiveGym();
+    if (!m || !g) return;
+    const active = store.getAttendanceHistory(m.memberId).find(a => a.status === 'active');
+    if (!active) return;
+
+    const timer = getAttendanceTimerState(active, g, Date.now());
+    const sty = getPortalSessionStyling(timer);
+    document.querySelectorAll(`[data-portal-session-clock="${active.attendanceId}"]`).forEach(el => {
+      el.textContent = timer.totalAllowedMinutes > 0 ? timer.remainingClock : timer.elapsedClock;
+      el.className = `text-2xl font-black font-mono tracking-tight ${sty.clockCls}`;
+    });
+    document.querySelectorAll(`[data-portal-session-badge="${active.attendanceId}"]`).forEach(el => {
+      el.textContent = timer.badgeText;
+      el.className = `px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap shrink-0 ${sty.badgeCls}`;
+    });
+    document.querySelectorAll(`[data-portal-session-bar="${active.attendanceId}"]`).forEach(el => {
+      el.style.width = `${timer.progressPct}%`;
+      el.className = `h-full rounded-full transition-all ${sty.barCls}`;
+    });
+    document.querySelectorAll(`[data-portal-session-note="${active.attendanceId}"]`).forEach(el => {
+      el.textContent = sty.noteText;
+    });
+
+    const alertKey = `${active.attendanceId}:${timer.totalAllowedMinutes}`;
+    if (timer.phase === 'ending_soon' && !_portalWarnedLeadIds.has(alertKey)) {
+      _portalWarnedLeadIds.add(alertKey);
+      playSoftWarningChime();
+      showToast(`⏱ ${timer.remainingMinutes} min left in your workout slot — start your cooldown!`, 'warning', 5000);
+    } else if (timer.phase === 'overstay' && !_portalWarnedOverstayIds.has(alertKey)) {
+      _portalWarnedOverstayIds.add(alertKey);
+      playSoftWarningChime();
+      showToast(`🔔 Your ${timer.totalAllowedMinutes}m gym session slot has finished. Tap Finish Workout when exiting!`, 'info', 5500);
+    }
+  };
+
+  tickPortalSessionTimer();
+  const portalTimerInterval = window.setInterval(tickPortalSessionTimer, 1000);
+  window.setFitpulseViewCleanup?.(() => window.clearInterval(portalTimerInterval));
 
   if (_portalActiveTab === 'messages') {
     const chatScroll = document.getElementById('portal-chat-scroll');
@@ -1936,6 +2404,18 @@ export function initMemberPortalEvents() {
       chatInput.value = 'Hi Coach, please share a customized workout and diet routine for my fitness goal.';
       chatInput.focus();
     }
+  });
+
+  document.querySelectorAll('.btn-portal-book-class').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const clsLabel = btn.getAttribute('data-class') || 'Group Class';
+      switchTab('messages');
+      const chatInput = document.getElementById('portal-chat-input');
+      if (chatInput) {
+        chatInput.value = `Hi Coach / Desk, please reserve my spot in the ${clsLabel} batch.`;
+        chatInput.focus();
+      }
+    });
   });
 
   document.getElementById('btn-copy-gate-token')?.addEventListener('click', async (e) => {
@@ -2261,6 +2741,23 @@ export function initMemberPortalEvents() {
         discEl.textContent = `${promoCode ? `${promoCode} ` : ''}${discountPaise > 0 ? `-₹${(discountPaise / 100).toLocaleString('en-IN')}.00` : ''}`.trim();
         discRow.classList.toggle('hidden', !hasDisc);
         discRow.classList.toggle('flex', hasDisc);
+      }
+
+      const gst = computeGstBreakdown(amountPaise, store.getActiveGym()?.settings?.taxRatePercent || 0);
+      const fmtPaise = (p) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const rTaxRow = document.getElementById('receipt-modal-taxable-row');
+      const rCgstRow = document.getElementById('receipt-modal-cgst-row');
+      const rSgstRow = document.getElementById('receipt-modal-sgst-row');
+      [rTaxRow, rCgstRow, rSgstRow].forEach(r => {
+        r?.classList.toggle('hidden', !gst.enabled);
+        r?.classList.toggle('flex', gst.enabled);
+      });
+      if (gst.enabled) {
+        document.getElementById('receipt-modal-taxable').textContent = fmtPaise(gst.taxablePaise);
+        document.getElementById('receipt-modal-cgst-label').textContent = `CGST (${gst.halfRatePercent}%):`;
+        document.getElementById('receipt-modal-cgst').textContent = fmtPaise(gst.cgstPaise);
+        document.getElementById('receipt-modal-sgst-label').textContent = `SGST (${gst.halfRatePercent}%):`;
+        document.getElementById('receipt-modal-sgst').textContent = fmtPaise(gst.sgstPaise);
       }
 
       const refundRow = document.getElementById('receipt-modal-refund-row');

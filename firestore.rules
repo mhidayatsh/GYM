@@ -20,7 +20,9 @@ rules_version = '2';
 // 12. leads/{leadId}
 // 13. assessments/{assessmentId}
 // 14. promos/{promoId}
+// 15. workoutLogs/{logId}
 //
+// Roles: super_admin (platform), gym_owner, receptionist, trainer (floor coach), member
 // ===============================================================
 
 service cloud.firestore {
@@ -153,11 +155,11 @@ service cloud.firestore {
     }
 
     function isGymStaffUser(u, gymId) {
-      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist'];
+      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist', 'trainer'];
     }
 
     function isGymMemberOrStaffUser(u, gymId) {
-      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist', 'member'];
+      return hasActiveGymUser(u, gymId) && u.get('role', '') in ['gym_owner', 'receptionist', 'trainer', 'member'];
     }
 
     function isGymDocNotSuspended(gym) {
@@ -178,6 +180,19 @@ service cloud.firestore {
     }
 
     function canStaffUserMutateGym(u, gymId) {
+      return isUserDocActive(u) && (
+        u.role == 'super_admin' ||
+        (u.role in ['gym_owner', 'receptionist', 'trainer'] &&
+         u.get('gymId', '') == gymId &&
+         isGymNotSuspended(gymId))
+      );
+    }
+
+    function canDeskMutateGym(gymId) {
+      return userDocExists() && canDeskUserMutateGym(getUserData(), gymId);
+    }
+
+    function canDeskUserMutateGym(u, gymId) {
       return isUserDocActive(u) && (
         u.role == 'super_admin' ||
         (u.role in ['gym_owner', 'receptionist'] &&
@@ -228,7 +243,7 @@ service cloud.firestore {
           isSuperAdminUser(u) ||
           (isGymOwnerUser(u, data.gymId) &&
            isGymNotSuspended(data.gymId) &&
-           data.role in ['receptionist', 'member'] &&
+           data.role in ['receptionist', 'trainer', 'member'] &&
            data.status == 'active')
         );
     }
@@ -239,7 +254,7 @@ service cloud.firestore {
          isGymNotSuspended(oldData.gymId) &&
          oldData.role != 'super_admin' &&
          newData.gymId == oldData.gymId &&
-         (newData.role in ['receptionist', 'member'] ||
+         (newData.role in ['receptionist', 'trainer', 'member'] ||
           (newData.role == 'gym_owner' && oldData.role == 'gym_owner')));
     }
 
@@ -247,7 +262,7 @@ service cloud.firestore {
       return isSuperAdminUser(u) ||
         (isGymOwnerUser(u, data.gymId) &&
          isGymNotSuspended(data.gymId) &&
-         data.role in ['receptionist', 'member']);
+         data.role in ['receptionist', 'trainer', 'member']);
     }
 
     function canStaffUpdateInviteWithUser(u, oldData, newData) {
@@ -257,9 +272,9 @@ service cloud.firestore {
               (newData.createdAt == oldData.createdAt || newData.createdAt == request.time)) ||
         (isGymOwnerUser(u, oldData.gymId) &&
          isGymNotSuspended(oldData.gymId) &&
-         oldData.role in ['receptionist', 'member'] &&
+         oldData.role in ['receptionist', 'trainer', 'member'] &&
          newData.gymId == oldData.gymId &&
-         newData.role in ['receptionist', 'member'] &&
+         newData.role in ['receptionist', 'trainer', 'member'] &&
          newData.used == false &&
          newData.invitedByUid == request.auth.uid &&
          (newData.createdAt == oldData.createdAt || newData.createdAt == request.time));
@@ -269,14 +284,14 @@ service cloud.firestore {
       return isSuperAdminUser(u) ||
         (isGymOwnerUser(u, data.gymId) &&
          isGymNotSuspended(data.gymId) &&
-         data.role in ['receptionist', 'member']);
+         data.role in ['receptionist', 'trainer', 'member']);
     }
 
     function canReadMemberScopedWithUser(u, gymId, memberId) {
       return isUserDocActive(u) && 'role' in u && (
         u.role == 'super_admin' || (
           hasActiveGymUser(u, gymId) && (
-            u.role in ['gym_owner', 'receptionist'] ||
+            u.role in ['gym_owner', 'receptionist', 'trainer'] ||
             (u.role == 'member' && u.get('memberId', '') != '' && u.get('memberId', '') == memberId)
           )
         )
@@ -305,28 +320,30 @@ service cloud.firestore {
     }
 
     function canUpdateMemberWithUser(u, oldData, newData) {
+      let role = u.get('role', '');
       return isUserDocActive(u) && (
-        u.role == 'super_admin' || (
-          u.get('gymId', '') == oldData.gymId && (
-            u.role == 'gym_owner' ||
-            (u.role == 'receptionist' &&
+        role == 'super_admin' || (
+          hasActiveGymUser(u, oldData.gymId) && (
+            role == 'gym_owner' ||
+            (role == 'receptionist' &&
              (areImmutableFieldsUnchanged(newData, oldData, ['currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory']) ||
               isNotCancelledByReceptionist(oldData, newData))) ||
-            (u.role == 'member' &&
-             oldData.gymId is string && oldData.gymId != '' && oldData.gymId != 'platform' &&
+            (role == 'trainer' &&
+             newData.diff(oldData).affectedKeys().hasOnly([
+               'lockerNumber', 'trainerName', 'goal', 'workoutPlan', 'dietPlan',
+               'notes', 'ptSessionsTotal', 'ptSessionsRemaining', 'emergencyContact', 'address'
+             ])) ||
+            (role == 'member' &&
              'memberId' in u && u.memberId is string && u.memberId != '' &&
              u.memberId == oldData.memberId &&
              newData.diff(oldData).affectedKeys().hasOnly(['photoUrl']))
-          ) && (
-            !exists(/databases/$(database)/documents/gyms/$(oldData.gymId)) ||
-            isGymDocNotSuspended(get(/databases/$(database)/documents/gyms/$(oldData.gymId)).data)
-          )
+          ) && isGymNotSuspended(oldData.gymId)
         )
       );
     }
 
     function canCreateMember(newData, memberDocId) {
-      return canStaffMutateGym(newData.gymId) &&
+      return canDeskMutateGym(newData.gymId) &&
         isValidMember(newData, memberDocId);
     }
 
@@ -350,7 +367,7 @@ service cloud.firestore {
         u.role == 'super_admin' || (
           hasActiveGymUser(u, data.gymId) &&
           isGymNotSuspended(data.gymId) && (
-            (u.role in ['gym_owner', 'receptionist'] && data.senderRole == u.role) ||
+            (u.role in ['gym_owner', 'receptionist', 'trainer'] && data.senderRole == u.role) ||
             (u.role == 'member' && u.get('memberId', '') == data.memberId && data.senderRole == 'member')
           )
         )
@@ -362,7 +379,7 @@ service cloud.firestore {
         u.role == 'super_admin' || (
           hasActiveGymUser(u, oldData.gymId) &&
           isGymNotSuspended(oldData.gymId) && (
-            (u.role in ['gym_owner', 'receptionist'] && newData.diff(oldData).affectedKeys().hasOnly(['readByStaff'])) ||
+            (u.role in ['gym_owner', 'receptionist', 'trainer'] && newData.diff(oldData).affectedKeys().hasOnly(['readByStaff'])) ||
             (u.role == 'member' && u.get('memberId', '') == oldData.memberId && newData.diff(oldData).affectedKeys().hasOnly(['readByMember']))
           )
         )
@@ -374,10 +391,20 @@ service cloud.firestore {
         u.role == 'super_admin' || (
           hasActiveGymUser(u, data.gymId) &&
           isGymNotSuspended(data.gymId) && (
-            u.role in ['gym_owner', 'receptionist'] ||
+            u.role in ['gym_owner', 'receptionist', 'trainer'] ||
             (u.role == 'member' && u.get('memberId', '') == data.memberId)
           )
         )
+      );
+    }
+
+    function canDeleteWorkoutLogWithUser(u, data) {
+      let mId = u.get('memberId', '');
+      return canOwnerUserMutateGym(u, data.gymId) || (
+        hasActiveGymUser(u, data.gymId) &&
+        u.get('role', '') == 'member' &&
+        mId is string && mId.size() > 0 && mId == data.memberId &&
+        isGymNotSuspended(data.gymId)
       );
     }
 
@@ -385,7 +412,7 @@ service cloud.firestore {
       return isUserDocActive(u) && 'role' in u && (
         u.role == 'super_admin' || (
           hasActiveGymUser(u, data.gymId) && (
-            u.role in ['gym_owner', 'receptionist'] ||
+            u.role in ['gym_owner', 'receptionist', 'trainer'] ||
             (u.role == 'member' && data.showOnPortal == true)
           )
         )
@@ -405,6 +432,71 @@ service cloud.firestore {
              (oldData.maxUses == 0 || newData.usedCount <= oldData.maxUses))
           )
         )
+      );
+    }
+
+    function isGymSelfCheckInDocValid(gymData) {
+      let gs = gymData.get('settings', {});
+      return isGymDocNotSuspended(gymData) &&
+        gs is map &&
+        gs.get('allowMemberSelfCheckIn', false) == true;
+    }
+
+    function isGymSelfCheckInAllowed(gymId) {
+      return exists(/databases/$(database)/documents/gyms/$(gymId)) &&
+        isGymSelfCheckInDocValid(get(/databases/$(database)/documents/gyms/$(gymId)).data);
+    }
+
+    function isMemberDocActiveSubscribed(m) {
+      let sub = m.get('currentSubscription', null);
+      return m.get('status', '') == 'active' &&
+        sub is map &&
+        sub.get('status', '') in ['active', 'expiring_soon'];
+    }
+
+    function isMemberEligibleForSelfCheckIn(gymId, memberId) {
+      return exists(/databases/$(database)/documents/members/$(gymId + '_' + memberId)) &&
+        isMemberDocActiveSubscribed(get(/databases/$(database)/documents/members/$(gymId + '_' + memberId)).data);
+    }
+
+    function canMemberSelfCheckInWithUser(u, data) {
+      let mId = u.get('memberId', '');
+      return isUserDocActive(u) &&
+        u.get('role', '') == 'member' &&
+        hasActiveGymUser(u, data.gymId) &&
+        mId is string && mId.size() > 0 && mId == data.memberId &&
+        data.overrideUsed == false &&
+        data.get('overrideReason', '') == '' &&
+        data.method in ['Self Check-In QR', 'Member Portal'] &&
+        data.get('status', 'active') == 'active' &&
+        isGymSelfCheckInAllowed(data.gymId) &&
+        isMemberEligibleForSelfCheckIn(data.gymId, data.memberId);
+    }
+
+    function canCreateAttendanceWithUser(u, data) {
+      return canStaffUserMutateGym(u, data.gymId) ||
+        canMemberSelfCheckInWithUser(u, data);
+    }
+
+    function canMemberSelfCheckOutWithUser(u, oldData, newData) {
+      let mId = u.get('memberId', '');
+      return u.role == 'member' &&
+        hasActiveGymUser(u, oldData.gymId) &&
+        mId is string && mId.size() > 0 && mId == oldData.memberId &&
+        oldData.get('status', '') == 'active' &&
+        newData.get('status', '') == 'checked_out' &&
+        newData.get('autoClosed', false) == false &&
+        newData.diff(oldData).affectedKeys().hasOnly(['status', 'checkOutTime', 'checkOutTimestamp', 'durationMinutes', 'checkedOutBy', 'autoClosed']) &&
+        isGymNotSuspended(oldData.gymId);
+    }
+
+    function canUpdateAttendanceWithUser(u, oldData, newData) {
+      return isUserDocActive(u) && 'role' in u && (
+        (canOwnerUserMutateGym(u, oldData.gymId) &&
+         areImmutableFieldsUnchanged(newData, oldData, ['attendanceId', 'gymId', 'memberId'])) ||
+        (canStaffUserMutateGym(u, oldData.gymId) &&
+         newData.diff(oldData).affectedKeys().hasOnly(['status', 'checkOutTime', 'checkOutTimestamp', 'durationMinutes', 'extendedMinutes', 'checkedOutBy', 'autoClosed'])) ||
+        canMemberSelfCheckOutWithUser(u, oldData, newData)
       );
     }
 
@@ -452,10 +544,10 @@ service cloud.firestore {
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.email is string && (data.email == '' || isValidEmail(data.email)) &&
         data.phone is string && (data.phone == '' || (data.phone.size() >= 8 && data.phone.size() <= 20)) &&
-        data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.role in ['super_admin', 'gym_owner', 'receptionist', 'trainer', 'member'] &&
         data.gymId is string && data.gymId.size() <= 64 &&
         (data.role != 'super_admin' || data.gymId == 'platform') &&
-        (!(data.role in ['gym_owner', 'receptionist']) || (data.gymId.size() >= 1 && data.gymId != 'platform')) &&
+        (!(data.role in ['gym_owner', 'receptionist', 'trainer']) || (data.gymId.size() >= 1 && data.gymId != 'platform')) &&
         (data.role != 'member' || data.gymId != 'platform') &&
         (!('memberId' in data) || data.memberId == null || (data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64)) &&
         isValidImageRef(data.get('photoUrl', '')) &&
@@ -479,7 +571,7 @@ service cloud.firestore {
       return hasVerifiedEmail() &&
         inv.used == false &&
         data.email.lower() == request.auth.token.email.lower() &&
-        data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.role in ['super_admin', 'gym_owner', 'receptionist', 'trainer', 'member'] &&
         data.role == inv.role &&
         data.gymId == inv.gymId &&
         (((!('memberId' in data) || data.memberId == null) && (!('memberId' in inv) || inv.memberId == null)) ||
@@ -507,7 +599,7 @@ service cloud.firestore {
         data.email is string && data.email == emailKey &&
         data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
         data.phone is string && (data.phone == '' || (data.phone.size() >= 8 && data.phone.size() <= 20)) &&
-        data.role in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.role in ['super_admin', 'gym_owner', 'receptionist', 'trainer', 'member'] &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 &&
         ((data.role == 'super_admin' && data.gymId == 'platform' && data.memberId == null) ||
          (data.role != 'super_admin' && data.gymId != 'platform')) &&
@@ -567,8 +659,15 @@ service cloud.firestore {
     function isValidGymSettings(s) {
       let am = s.get('allowMultipleDailyCheckIns', false);
       let ao = s.get('allowExpiredCheckInOverride', true);
+      let amsc = s.get('allowMemberSelfCheckIn', false);
       return s is map ? (
-        s.keys().hasOnly(['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'invoiceFooter', 'staffMaxDiscountPercent']) &&
+        s.keys().hasOnly([
+          'currency', 'currencySymbol', 'timezone', 'expiringAlertDays',
+          'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId',
+          'operatingHours', 'taxRatePercent', 'invoiceFooter', 'staffMaxDiscountPercent',
+          'sessionTrackingMode', 'defaultSessionMinutes', 'sessionAlertLeadMinutes',
+          'gymMaxCapacity', 'autoCheckoutHours', 'allowMemberSelfCheckIn', 'classSchedule'
+        ]) &&
         isOptStr(s.get('currency', ''), 10) &&
         isOptStr(s.get('currencySymbol', ''), 8) &&
         isOptStr(s.get('timezone', ''), 60) &&
@@ -579,7 +678,14 @@ service cloud.firestore {
         isOptStr(s.get('operatingHours', ''), 150) &&
         isOptNumRange(s.get('taxRatePercent', 0), 0, 50) &&
         isOptInt(s.get('staffMaxDiscountPercent', 15), 100) &&
-        isOptStr(s.get('invoiceFooter', ''), 300)
+        isOptStr(s.get('invoiceFooter', ''), 300) &&
+        s.get('sessionTrackingMode', 'stopwatch') in ['off', 'stopwatch', 'timed'] &&
+        isOptInt(s.get('defaultSessionMinutes', 60), 480) &&
+        isOptInt(s.get('sessionAlertLeadMinutes', 10), 60) &&
+        isOptInt(s.get('gymMaxCapacity', 60), 5000) &&
+        isOptInt(s.get('autoCheckoutHours', 4), 24) &&
+        (amsc is bool || amsc == null) &&
+        isOptStr(s.get('classSchedule', ''), 1200)
       ) : s == null;
     }
 
@@ -619,7 +725,12 @@ service cloud.firestore {
     }
 
     function isValidEmergencyContact(ec) {
-      return ec is map ? ec.keys().hasOnly(['name', 'phone', 'relation']) : ec == null;
+      return ec is map ? (
+        ec.keys().hasOnly(['name', 'phone', 'relation']) &&
+        isOptStr(ec.get('name', ''), 100) &&
+        isOptStr(ec.get('phone', ''), 25) &&
+        isOptStr(ec.get('relation', ''), 50)
+      ) : ec == null;
     }
 
     function isValidIdProofMasked(idType, masked) {
@@ -645,7 +756,7 @@ service cloud.firestore {
     function isValidMemberBody(data) {
       let sh = data.get('subscriptionHistory', []);
       let us = data.get('upcomingSubscriptions', []);
-      return data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'bloodGroup', 'idProofType', 'idProofMasked', 'address']) &&
+      return data.keys().hasOnly(['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'joiningDate', 'status', 'currentSubscription', 'subscriptionHistory', 'upcomingSubscriptions', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'lockerNumber', 'ptSessionsTotal', 'ptSessionsRemaining']) &&
         data.fullName is string && data.fullName.size() <= 100 &&
         data.phone is string && data.phone.size() <= 25 &&
         isOptStr(data.get('phoneE164', ''), 25) &&
@@ -668,7 +779,10 @@ service cloud.firestore {
         data.get('bloodGroup', '') in ['', 'A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', null] &&
         data.get('idProofType', '') in ['', 'Aadhaar', 'PAN', 'Driving License', 'Passport', 'Voter ID', 'Student ID', null] &&
         isValidIdProofMasked(data.get('idProofType', ''), data.get('idProofMasked', '')) &&
-        isValidMemberAddress(data.get('address', null));
+        isValidMemberAddress(data.get('address', null)) &&
+        isOptStr(data.get('lockerNumber', ''), 20) &&
+        isOptInt(data.get('ptSessionsTotal', 0), 1000) &&
+        isOptInt(data.get('ptSessionsRemaining', 0), 1000);
     }
 
     function isValidMember(data, memberDocId) {
@@ -680,8 +794,9 @@ service cloud.firestore {
     }
 
     function isValidPlan(data, planId) {
+      let slm = data.get('sessionLimitMinutes', -1);
       return data.keys().hasAll(['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'description', 'active']) &&
-        data.keys().hasOnly(['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'compareAtPrice', 'offerBadge', 'description', 'active']) &&
+        data.keys().hasOnly(['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'compareAtPrice', 'offerBadge', 'description', 'active', 'sessionLimitMinutes']) &&
         data.planId is string && data.planId == planId && data.planId.size() >= 1 && data.planId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
@@ -691,12 +806,20 @@ service cloud.firestore {
         isOptInt(data.get('compareAtPrice', 0), 100000000) &&
         isOptStr(data.get('offerBadge', ''), 40) &&
         data.description is string && data.description.size() <= 300 &&
-        data.active is bool;
+        data.active is bool &&
+        (slm == null || (slm is int && slm >= -1 && slm <= 480));
     }
 
     function isValidAttendance(data, attId) {
+      let ast = data.get('status', 'checked_out');
+      let aac = data.get('autoClosed', false);
       return data.keys().hasAll(['attendanceId', 'gymId', 'memberId', 'memberName', 'checkInTime', 'dateString', 'recordedBy', 'overrideUsed', 'method']) &&
-        data.keys().hasOnly(['attendanceId', 'gymId', 'memberId', 'memberName', 'checkInTime', 'dateString', 'recordedBy', 'overrideUsed', 'overrideReason', 'method']) &&
+        data.keys().hasOnly([
+          'attendanceId', 'gymId', 'memberId', 'memberName', 'checkInTime', 'dateString',
+          'recordedBy', 'overrideUsed', 'overrideReason', 'method',
+          'status', 'checkInTimestamp', 'checkOutTime', 'checkOutTimestamp',
+          'durationMinutes', 'plannedDurationMinutes', 'extendedMinutes', 'checkedOutBy', 'autoClosed'
+        ]) &&
         data.attendanceId is string && data.attendanceId == attId && data.attendanceId.size() >= 1 && data.attendanceId.size() <= 64 &&
         data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
         data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64 &&
@@ -706,7 +829,16 @@ service cloud.firestore {
         data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 100 &&
         data.overrideUsed is bool &&
         isOptStr(data.get('overrideReason', ''), 300) &&
-        data.method is string && data.method.size() >= 1 && data.method.size() <= 60;
+        data.method is string && data.method.size() >= 1 && data.method.size() <= 60 &&
+        (ast in ['active', 'checked_out', 'auto_closed'] || ast == null) &&
+        isOptInt(data.get('checkInTimestamp', 0), 9999999999999) &&
+        isOptStr(data.get('checkOutTime', ''), 30) &&
+        isOptInt(data.get('checkOutTimestamp', 0), 9999999999999) &&
+        isOptInt(data.get('durationMinutes', 0), 1440) &&
+        isOptInt(data.get('plannedDurationMinutes', 0), 480) &&
+        isOptInt(data.get('extendedMinutes', 0), 240) &&
+        isOptStr(data.get('checkedOutBy', ''), 100) &&
+        (aac is bool || aac == null);
     }
 
     function isValidPayment(data, payId) {
@@ -794,7 +926,7 @@ service cloud.firestore {
         data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 100 &&
         data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
         data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
-        data.senderRole in ['super_admin', 'gym_owner', 'receptionist', 'member'] &&
+        data.senderRole in ['super_admin', 'gym_owner', 'receptionist', 'trainer', 'member'] &&
         data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
         data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 60 &&
         data.createdAtMs is int && data.createdAtMs >= 0 &&
@@ -862,6 +994,23 @@ service cloud.firestore {
         data.usedCount is int && data.usedCount >= 0 && data.usedCount <= 1000000 && (data.maxUses == 0 || data.usedCount <= data.maxUses) &&
         data.showOnPortal is bool && data.active is bool &&
         data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100 &&
+        data.createdAtMs is int && data.createdAtMs >= 0;
+    }
+
+    function isValidWorkoutLog(data, logId) {
+      return data.keys().hasAll(['logId', 'gymId', 'memberId', 'memberName', 'exercise', 'weightKg', 'sets', 'reps', 'dateString', 'recordedBy', 'createdAtMs']) &&
+        data.keys().hasOnly(['logId', 'gymId', 'memberId', 'memberName', 'exercise', 'weightKg', 'sets', 'reps', 'dateString', 'notes', 'recordedBy', 'createdAtMs']) &&
+        data.logId is string && data.logId == logId && data.logId.size() >= 1 && data.logId.size() <= 80 &&
+        data.gymId is string && data.gymId.size() >= 1 && data.gymId.size() <= 64 && data.gymId != 'platform' &&
+        data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 64 &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 100 &&
+        data.exercise is string && data.exercise.size() >= 1 && data.exercise.size() <= 80 &&
+        data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 1000 &&
+        data.sets is int && data.sets >= 1 && data.sets <= 50 &&
+        data.reps is int && data.reps >= 1 && data.reps <= 500 &&
+        isValidDateOnly(data.dateString) &&
+        isOptStr(data.get('notes', ''), 250) &&
+        data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 100 &&
         data.createdAtMs is int && data.createdAtMs >= 0;
     }
 
@@ -990,17 +1139,18 @@ service cloud.firestore {
       allow delete: if false; // Archive only (active = false)
     }
 
-    // 6. Attendance Check-In Records
+    // 6. Attendance Check-In & Workout Stay-Timer Records
     match /attendance/{attId} {
       allow read: if userDocExists() &&
                      canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
-      allow create: if canStaffMutateGym(request.resource.data.gymId) &&
-                       isValidAttendance(request.resource.data, attId);
+      allow create: if isValidAttendance(request.resource.data, attId) &&
+                       userDocExists() &&
+                       canCreateAttendanceWithUser(getUserData(), request.resource.data);
 
-      allow update: if canOwnerMutateGym(resource.data.gymId) &&
-                       areImmutableFieldsUnchanged(request.resource.data, resource.data, ['attendanceId', 'gymId', 'memberId']) &&
-                       isValidAttendance(request.resource.data, attId);
+      allow update: if isValidAttendance(request.resource.data, attId) &&
+                       userDocExists() &&
+                       canUpdateAttendanceWithUser(getUserData(), resource.data, request.resource.data);
 
       allow delete: if canOwnerMutateGym(resource.data.gymId);
     }
@@ -1010,7 +1160,7 @@ service cloud.firestore {
       allow read: if userDocExists() &&
                      canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
 
-      allow create: if canStaffMutateGym(request.resource.data.gymId) &&
+      allow create: if canDeskMutateGym(request.resource.data.gymId) &&
                        isValidPayment(request.resource.data, payId) &&
                        isValidInitialPaymentStatus(request.resource.data);
 
@@ -1084,7 +1234,7 @@ service cloud.firestore {
       allow create: if canStaffMutateGym(request.resource.data.gymId) &&
                        isValidLead(request.resource.data, leadId);
 
-      allow update: if canStaffMutateGym(request.resource.data.gymId) &&
+      allow update: if canStaffMutateGym(resource.data.gymId) &&
                        areImmutableFieldsUnchanged(request.resource.data, resource.data, ['leadId', 'gymId', 'createdAtMs']) &&
                        isValidLead(request.resource.data, leadId);
 
@@ -1120,6 +1270,21 @@ service cloud.firestore {
                        canUpdatePromoWithUser(getUserData(), resource.data, request.resource.data);
 
       allow delete: if canOwnerMutateGym(resource.data.gymId);
+    }
+
+    // 15. Interactive Workout & Personal Record (PR) Logs
+    match /workoutLogs/{logId} {
+      allow read: if userDocExists() &&
+                     canReadMemberScopedWithUser(getUserData(), resource.data.gymId, resource.data.memberId);
+
+      allow create: if isValidWorkoutLog(request.resource.data, logId) &&
+                       userDocExists() &&
+                       canCreateAssessmentWithUser(getUserData(), request.resource.data);
+
+      allow update: if false;
+
+      allow delete: if userDocExists() &&
+                       canDeleteWorkoutLogWithUser(getUserData(), resource.data);
     }
 
     // Default Deny All Other Paths

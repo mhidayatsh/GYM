@@ -177,6 +177,8 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
   }
 
   const plans = store.getPlans();
+  const isOwner = auth.isOwner();
+  const isTrainer = auth.isTrainer();
 
   return threadMessages.map(msg => {
     const isStaffMsg = msg.senderRole !== 'member';
@@ -205,10 +207,16 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
               ${parsed.req.ref ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono text-[10px]">UTR: ${escapeHtml(parsed.req.ref)}</span>` : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">Pay at Desk</span>`}
             </div>
           </div>
-          <a href="${billingHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center gap-1.5 transition-colors">
-            <span class="material-symbols-outlined text-sm">point_of_sale</span>
-            <span>Collect / Activate in POS Billing →</span>
-          </a>
+          ${isTrainer ? `
+            <div class="w-full py-1.5 px-3 rounded-lg text-[11px] font-semibold bg-slate-800 text-amber-300 border border-amber-500/20 text-center">
+              Front-Desk POS Billing Action Required
+            </div>
+          ` : `
+            <a href="${billingHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-sm">point_of_sale</span>
+              <span>Collect / Activate in POS Billing →</span>
+            </a>
+          `}
         </div>
       `;
     } else if (parsed.cancelReq && !isStaffMsg) {
@@ -224,10 +232,16 @@ function renderCommsThreadHtml(threadMessages, selectedMember) {
               ${parsed.cancelReq.upcoming ? 'SCHEDULED PLAN' : 'CURRENT PLAN'}
             </span>
           </div>
-          <a href="${manageHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center gap-1.5 transition-colors">
-            <span class="material-symbols-outlined text-sm">manage_accounts</span>
-            <span>Review, Cancel &amp; Refund in Profile →</span>
-          </a>
+          ${isOwner ? `
+            <a href="${manageHref}" class="w-full py-1.5 px-3 rounded-lg text-[11px] font-extrabold bg-rose-500 hover:bg-rose-400 text-white flex items-center justify-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-sm">manage_accounts</span>
+              <span>Review, Cancel &amp; Refund in Profile →</span>
+            </a>
+          ` : `
+            <div class="w-full py-1.5 px-3 rounded-lg text-[11px] font-semibold bg-slate-800 text-rose-300 border border-rose-500/20 text-center">
+              Gym Owner Approval Required
+            </div>
+          `}
         </div>
       `;
     } else if (parsed.rec && isStaffMsg) {

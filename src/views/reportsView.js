@@ -1,6 +1,7 @@
 import { store } from '../services/store.js';
 import { hasFeature } from '../config/features.js';
 import { escapeHtml } from '../utils/media.js';
+import { formatDurationCompact } from '../utils/sessionTimer.js';
 
 let _reportStart = '';
 let _reportEnd = '';
@@ -12,7 +13,11 @@ export function renderReports() {
   const payments = store.getPayments(null, dateRange);
   const expenses = store.getExpenses(dateRange);
   const attendance = store.getAttendanceHistory(null, dateRange);
+  const attAnalytics = store.getAttendanceAnalytics(dateRange);
+  const atRiskCount = store.getAtRiskMembers(14).length;
   const canExportCSV = hasFeature('csvExport', gym);
+  const hasAdvanced = hasFeature('advancedAnalytics', gym);
+  const maxPeakBucket = Math.max(1, ...attAnalytics.hourlyBuckets.map(b => b.count));
 
   const channelList = [
     { label: 'UPI / QR Scan', val: (report.methodBreakdown.UPI || 0) / 100, color: '#10b981', textCls: 'text-emerald-400' },
@@ -160,6 +165,66 @@ export function renderReports() {
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Workout Stay Duration, Peak Hours & Retention Analytics -->
+      <div class="bg-slate-900 border border-white/5 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/5">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <span class="material-symbols-outlined text-cyan-400">analytics</span>
+              <span>Stay Duration, Peak Hours &amp; Retention Signals</span>
+            </h3>
+            <p class="text-xs text-slate-400">Track average workout length, peak floor rush times, and inactive member churn signals.</p>
+          </div>
+          ${!hasAdvanced ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 self-start sm:self-auto">Peak Heatmap — Professional Plan+</span>' : ''}
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Avg Workout Stay</span>
+            <div class="text-lg font-black text-cyan-400 font-mono mt-1">${attAnalytics.avgDurationMinutes > 0 ? formatDurationCompact(attAnalytics.avgDurationMinutes) : '—'}</div>
+            <div class="text-[11px] text-slate-500 mt-1">${attAnalytics.completedSessions} checked-out sessions</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Active On Floor</span>
+            <div class="text-lg font-black text-emerald-400 font-mono mt-1">${attAnalytics.activeNowCount}</div>
+            <div class="text-[11px] text-slate-500 mt-1">${attAnalytics.autoClosedCount} auto-closed total</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Busiest Peak Window</span>
+            <div class="text-lg font-black text-white font-mono mt-1">${escapeHtml(attAnalytics.peakHourLabel)}</div>
+            <div class="text-[11px] text-slate-500 mt-1">${attAnalytics.peakHourCount} check-ins in slot</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-slate-950/70 border border-white/5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">14d Absent Risk</span>
+            <div class="text-lg font-black ${atRiskCount > 0 ? 'text-rose-400' : 'text-emerald-400'} font-mono mt-1">${atRiskCount}</div>
+            <div class="text-[11px] text-slate-500 mt-1">Active members inactive</div>
+          </div>
+        </div>
+
+        ${hasAdvanced ? `
+          <div class="space-y-2.5 pt-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Check-In Rush Distribution By Time Window</div>
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+              ${attAnalytics.hourlyBuckets.map(b => {
+                const pct = Math.round((b.count / maxPeakBucket) * 100);
+                const isPeak = b.count > 0 && b.count === attAnalytics.peakHourCount;
+                return `
+                  <div class="p-3 rounded-xl bg-slate-950/70 border ${isPeak ? 'border-cyan-500/40' : 'border-white/5'} space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-semibold text-slate-300">${escapeHtml(b.label)}</span>
+                      <span class="font-mono font-bold ${isPeak ? 'text-cyan-400' : 'text-white'}">${b.count}</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+                      <div class="h-full rounded-full ${isPeak ? 'bg-cyan-400' : 'bg-emerald-500/70'}" style="width:${pct}%;"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
 
       <!-- Recent Transactions Audit Log -->

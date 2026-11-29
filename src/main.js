@@ -3,7 +3,7 @@ import { store } from './services/store.js';
 import { auth, ROLES } from './services/auth.js';
 import { hasFeature, getUpgradePrompt, getTierLabel, getTierBadge, SUBSCRIPTION_TIERS } from './config/features.js';
 import { renderDashboard, initDashboardEvents } from './views/dashboardView.js';
-import { renderCheckIn, initCheckInEvents } from './views/checkInView.js';
+import { renderCheckIn, initCheckInEvents, syncCheckInLive } from './views/checkInView.js';
 import { renderMembers, initMembersEvents } from './views/membersView.js';
 import { renderBilling, initBillingEvents } from './views/billingView.js';
 import { renderPlans, initPlansEvents } from './views/plansView.js';
@@ -107,12 +107,12 @@ window.showToast = function(message, type = 'success', duration = 3500) {
 // requiredFeature: feature key from FEATURE_MATRIX; null = always accessible
 // receptionistAllowed: explicitly mark if receptionist can access
 const routes = {
-  'dashboard':     { render: renderDashboard,    init: initDashboardEvents,    requiredRole: 'receptionist',   requiredFeature: null             },
-  'checkin':       { render: renderCheckIn,       init: initCheckInEvents,       requiredRole: 'receptionist',   requiredFeature: 'checkIn'        },
-  'members':       { render: renderMembers,       init: initMembersEvents,       requiredRole: 'receptionist',   requiredFeature: 'memberDirectory' },
+  'dashboard':     { render: renderDashboard,    init: initDashboardEvents,    requiredRole: 'trainer',        requiredFeature: null             },
+  'checkin':       { render: renderCheckIn,       init: initCheckInEvents,       requiredRole: 'trainer',        requiredFeature: 'checkIn'        },
+  'members':       { render: renderMembers,       init: initMembersEvents,       requiredRole: 'trainer',        requiredFeature: 'memberDirectory' },
   'billing':       { render: renderBilling,       init: initBillingEvents,       requiredRole: 'receptionist',   requiredFeature: 'billing'        },
-  'leads':         { render: renderLeads,         init: initLeadsEvents,         requiredRole: 'receptionist',   requiredFeature: null             },
-  'communications':{ render: renderCommunications,init: initCommunicationsEvents,requiredRole: 'receptionist',   requiredFeature: null             },
+  'leads':         { render: renderLeads,         init: initLeadsEvents,         requiredRole: 'trainer',        requiredFeature: null             },
+  'communications':{ render: renderCommunications,init: initCommunicationsEvents,requiredRole: 'trainer',        requiredFeature: null             },
   'plans':         { render: renderPlans,         init: initPlansEvents,         requiredRole: 'gym_owner',      requiredFeature: 'memberPlans'    },
   'expenses':      { render: renderExpenses,      init: initExpensesEvents,      requiredRole: 'gym_owner',      requiredFeature: 'expenses'       },
   'reports':       { render: renderReports,       init: initReportsEvents,       requiredRole: 'gym_owner',      requiredFeature: 'basicReports'   },
@@ -128,6 +128,7 @@ const ROLE_WEIGHT = {
   super_admin: 100,
   gym_owner: 50,
   receptionist: 20,
+  trainer: 18,
   member: 10,
   guest: 0
 };
@@ -200,6 +201,7 @@ function renderSuspendedBlock(gym) {
 // ─── Role Restricted Block ─────────────────────────────────────────────
 function renderRoleRestricted(userRole, requiredRole) {
   const roleLabels = {
+    trainer: 'Coach / Trainer',
     receptionist: 'Front-Desk Receptionist',
     gym_owner: 'Gym Owner',
     super_admin: 'Super Admin',
@@ -293,12 +295,14 @@ function updateNotifications() {
   if (!auth.isAuthenticated() || auth.isMember()) return;
 
   const members = store.getMembers();
+  const isOwner = auth.isOwner();
+  const isTrainer = auth.isTrainer();
   const alerts = [];
 
-  // Gym-level alerts (subscription)
+  // Gym-level alerts (subscription - Owner only)
   const gym = store.getActiveGym();
   const sub = gym?.subscriptionTier;
-  if (sub?.status === 'trial' && sub?.trialEndsAt) {
+  if (isOwner && sub?.status === 'trial' && sub?.trialEndsAt) {
     const daysLeft = Math.ceil((new Date(sub.trialEndsAt) - new Date()) / (1000 * 60 * 60 * 24));
     if (daysLeft >= 0) {
       alerts.push({
@@ -320,8 +324,8 @@ function updateNotifications() {
         type: 'expiring',
         title: `${m.fullName} — Plan Expiring`,
         desc: `${msub.planName} expires in ${msub.daysRemaining} days`,
-        link: `#/billing?member=${encodeURIComponent(m.memberId)}`,
-        action: 'Renew',
+        link: isTrainer ? `#/members?member=${encodeURIComponent(m.memberId)}` : `#/billing?member=${encodeURIComponent(m.memberId)}`,
+        action: isTrainer ? 'Profile' : 'Renew',
         badgeBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
         dotColor: 'bg-amber-400'
       });
@@ -331,12 +335,12 @@ function updateNotifications() {
         title: `${m.fullName} — Expired Membership`,
         desc: `Plan expired. Gate check-in requires override.`,
         link: `#/checkin?member=${encodeURIComponent(m.memberId)}`,
-        action: 'Override',
+        action: 'Check-In',
         badgeBg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
         dotColor: 'bg-rose-400'
       });
     }
-    if (m.totalOutstandingBalance > 0) {
+    if (!isTrainer && m.totalOutstandingBalance > 0) {
       alerts.push({
         type: 'dues',
         title: `${m.fullName} — Outstanding Balance`,
@@ -507,6 +511,7 @@ function applyBranding() {
       super_admin: '⚡ Super Admin',
       gym_owner: '👑 Gym Owner',
       receptionist: '🖥 Receptionist',
+      trainer: '🏋️‍♂️ Coach / Trainer',
       member: '🏋️ Member'
     };
     userRoleEl.textContent = roleDisplay[currentUser.role] || currentUser.role.replace('_', ' ').toUpperCase();
@@ -562,6 +567,7 @@ function updateSidebarNavForRole(role, gym) {
   const isMember = role === ROLES.MEMBER;
   const isSuperAdmin = role === ROLES.SUPER_ADMIN;
   const isReceptionist = role === ROLES.RECEPTIONIST;
+  const isTrainer = role === ROLES.TRAINER;
 
   // ── All nav items categorized ──────────────────────────────────────────
   const memberOnlyRoutes    = ['member-portal'];
@@ -581,7 +587,11 @@ function updateSidebarNavForRole(role, gym) {
   // ── Hide ALL nav items from members except their portal ────────────────
   [...operationalRoutes, ...ownerOnlyRoutes, 'whitelabel'].forEach(routeName => {
     document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
-      el.style.display = isMember ? 'none' : '';
+      if (isMember || (isTrainer && routeName === 'billing')) {
+        el.style.display = 'none';
+      } else {
+        el.style.display = '';
+      }
     });
   });
 
@@ -604,11 +614,11 @@ function updateSidebarNavForRole(role, gym) {
     });
   });
 
-  // ── Owner-only routes: hide from receptionist + show lock icon if tier-locked ──
+  // ── Owner-only routes: hide from receptionist/trainer + show lock icon if tier-locked ──
   ownerOnlyRoutes.forEach(routeName => {
     document.querySelectorAll(`[data-route="${routeName}"]`).forEach(el => {
       if (isMember) return; // already hidden above
-      if (isReceptionist) {
+      if (isReceptionist || isTrainer) {
         el.style.display = 'none';
         return;
       }
@@ -640,8 +650,22 @@ function updateSidebarNavForRole(role, gym) {
   if (subBanner && isMember) subBanner.style.display = 'none';
 }
 
+let _activeViewCleanup = null;
+
+window.setFitpulseViewCleanup = function(fn) {
+  if (typeof _activeViewCleanup === 'function') {
+    try { _activeViewCleanup(); } catch (_) { /* ignore cleanup error */ }
+  }
+  _activeViewCleanup = typeof fn === 'function' ? fn : null;
+};
+
 function handleNavigation() {
   if (!auth.initialized) return;
+
+  if (typeof _activeViewCleanup === 'function') {
+    try { _activeViewCleanup(); } catch (_) { /* ignore cleanup error */ }
+    _activeViewCleanup = null;
+  }
 
   const rawHash = window.location.hash.replace(/^#\/?/, '') || 'dashboard';
   const cleanRoute = rawHash.split('?')[0] || 'dashboard';
@@ -898,6 +922,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         syncCommunicationsLive();
       } else if (cleanRoute === 'member-portal') {
         syncMemberPortalLive();
+      } else if (cleanRoute === 'checkin') {
+        syncCheckInLive();
       }
     }
   });

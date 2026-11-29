@@ -84,6 +84,12 @@ export function renderPlans() {
 
                 <h3 class="text-lg font-black text-white group-hover:text-emerald-400 transition-colors">${escapeHtml(p.name)}</h3>
                 <p class="text-xs text-slate-400 mt-1 min-h-[36px]">${escapeHtml(p.description || 'Full gym facility access')}</p>
+                ${(p.sessionLimitMinutes === 0 || (p.sessionLimitMinutes > 0)) ? `
+                  <div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${p.sessionLimitMinutes === 0 ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                    <span class="material-symbols-outlined text-xs">timer</span>
+                    <span>${p.sessionLimitMinutes === 0 ? 'Unlimited Workout Time' : `${p.sessionLimitMinutes}m Batch Slot Limit`}</span>
+                  </div>
+                ` : ''}
               </div>
 
               <div class="pt-4 border-t border-white/5 mt-4">
@@ -270,6 +276,18 @@ export function renderPlans() {
             </div>
 
             <div>
+              <label class="block text-slate-300 font-semibold mb-1">Workout Session Limit (Per Visit)</label>
+              <select id="new-plan-session-limit" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500">
+                <option value="-1">Use Gym Default Setting</option>
+                <option value="0">Unlimited Open Access (VIP — No Slot Alert)</option>
+                <option value="45">45 Minutes Express Batch</option>
+                <option value="60">60 Minutes Standard Batch</option>
+                <option value="90">90 Minutes Extended Slot</option>
+                <option value="120">120 Minutes Max Slot</option>
+              </select>
+            </div>
+
+            <div>
               <label class="block text-slate-300 font-semibold mb-1">Description</label>
               <input type="text" id="new-plan-desc" maxlength="300" placeholder="e.g. Access to gym floor and morning sauna" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
             </div>
@@ -420,6 +438,17 @@ export function initPlansEvents() {
       document.getElementById('new-plan-price').value = Math.round((plan.price || 0) / 100);
       document.getElementById('new-plan-mrp').value = plan.compareAtPrice > 0 ? Math.round(plan.compareAtPrice / 100) : '';
       document.getElementById('new-plan-badge').value = plan.offerBadge || '';
+      const limitSel = document.getElementById('new-plan-session-limit');
+      if (limitSel) {
+        const curLimit = (plan.sessionLimitMinutes !== undefined && plan.sessionLimitMinutes !== null) ? String(plan.sessionLimitMinutes) : '-1';
+        if (!Array.from(limitSel.options).some(o => o.value === curLimit)) {
+          const opt = document.createElement('option');
+          opt.value = curLimit;
+          opt.textContent = `${curLimit} Minutes Custom Slot`;
+          limitSel.appendChild(opt);
+        }
+        limitSel.value = curLimit;
+      }
       document.getElementById('new-plan-desc').value = plan.description || '';
       const titleEl = document.getElementById('plan-modal-title');
       const submitEl = document.getElementById('btn-submit-plan');
@@ -440,6 +469,8 @@ export function initPlansEvents() {
       const priceRupees = parseFloat(document.getElementById('new-plan-price')?.value) || 0;
       const mrpRupees = parseFloat(document.getElementById('new-plan-mrp')?.value) || 0;
       const offerBadge = document.getElementById('new-plan-badge')?.value?.trim() || '';
+      const rawLimit = parseInt(document.getElementById('new-plan-session-limit')?.value ?? '-1', 10);
+      const sessionLimitMinutes = Number.isFinite(rawLimit) ? rawLimit : -1;
       const desc = document.getElementById('new-plan-desc')?.value?.trim() || '';
 
       if (mrpRupees > 0 && mrpRupees <= priceRupees) {
@@ -454,6 +485,7 @@ export function initPlansEvents() {
         price: Math.round(priceRupees * 100),
         compareAtPrice: mrpRupees > priceRupees ? Math.round(mrpRupees * 100) : 0,
         offerBadge,
+        sessionLimitMinutes,
         description: desc
       };
 

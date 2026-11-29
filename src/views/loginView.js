@@ -361,10 +361,13 @@ export function renderLogin() {
               <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-white/5 flex items-center gap-1.5 justify-center" data-role="receptionist">
                 <span>📋 Desk Staff (Pooja)</span>
               </button>
+              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 transition-colors border border-cyan-500/20 flex items-center gap-1.5 justify-center" data-role="trainer">
+                <span>🏋️‍♂️ Coach (Arjun)</span>
+              </button>
               <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-white/5 flex items-center gap-1.5 justify-center" data-role="member">
                 <span>📱 Member (Vikram)</span>
               </button>
-              <button type="button" class="btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-indigo-200 transition-colors border border-indigo-500/20 flex items-center gap-1.5 justify-center" data-role="super_admin">
+              <button type="button" class="col-span-2 btn-quick-login p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-indigo-300 hover:text-indigo-200 transition-colors border border-indigo-500/20 flex items-center gap-1.5 justify-center" data-role="super_admin">
                 <span>🚀 Founder Super Admin</span>
               </button>
             </div>

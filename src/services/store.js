@@ -17,6 +17,11 @@ import {
 } from 'firebase/firestore';
 import { normalizePhoneE164, normalizeEmail } from '../utils/phone.js';
 import { sanitizeCsvCell } from '../utils/media.js';
+import { hasFeature } from '../config/features.js';
+import {
+  normalizeSessionTrackingMode,
+  resolvePlanSessionLimitMinutes
+} from '../utils/sessionTimer.js';
 import {
   BLOOD_GROUPS,
   normalizeAndMaskGovtId,
@@ -80,7 +85,14 @@ const EMPTY_GYM_FALLBACK = {
     operatingHours: 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM',
     taxRatePercent: 0,
     staffMaxDiscountPercent: 15,
-    invoiceFooter: 'Thank you for training with us!'
+    invoiceFooter: 'Thank you for training with us!',
+    sessionTrackingMode: 'stopwatch',
+    defaultSessionMinutes: 60,
+    sessionAlertLeadMinutes: 10,
+    gymMaxCapacity: 60,
+    autoCheckoutHours: 4,
+    allowMemberSelfCheckIn: false,
+    classSchedule: ''
   }
 };
 
@@ -140,7 +152,14 @@ const defaultSeedData = {
         timezone: 'Asia/Kolkata',
         expiringAlertDays: 7,
         allowMultipleDailyCheckIns: false,
-        allowExpiredCheckInOverride: true
+        allowExpiredCheckInOverride: true,
+        sessionTrackingMode: 'timed',
+        defaultSessionMinutes: 60,
+        sessionAlertLeadMinutes: 10,
+        gymMaxCapacity: 60,
+        autoCheckoutHours: 4,
+        allowMemberSelfCheckIn: true,
+        classSchedule: '06:30 AM | Morning HIIT & Conditioning | Coach Arjun | 20 slots\n08:00 AM | Strength Foundations | Coach Arjun | 15 slots\n06:00 PM | Powerlifting & Core | Rahul Sharma | 18 slots\n07:30 PM | Mobility & Core Flow | Coach Arjun | 25 slots'
       }
     },
     'gym_metrofit': {
@@ -278,6 +297,7 @@ const defaultSeedData = {
       durationValue: 12,
       durationUnit: 'months',
       price: 1800000, // ₹18,000
+      sessionLimitMinutes: 0, // Unlimited VIP workout time
       description: 'All-inclusive VIP access + permanent locker + unlimited sauna',
       active: true
     }
@@ -311,7 +331,10 @@ const defaultSeedData = {
         phone: '+91 98765 43219',
         relation: 'Spouse'
       },
-      notes: 'Locker #42 allocated. Prefers evening workouts.'
+      lockerNumber: '#42',
+      ptSessionsTotal: 12,
+      ptSessionsRemaining: 8,
+      notes: 'Prefers evening workouts.'
     },
     {
       memberId: 'IFF-00215',
@@ -441,10 +464,19 @@ const defaultSeedData = {
       memberId: 'IFF-00214',
       memberName: 'Vikram Malhotra',
       checkInTime: '07:15 AM',
+      checkInTimestamp: new Date('2026-11-18T07:15:00+05:30').getTime(),
       dateString: '2026-11-18',
       recordedBy: 'Rahul Sharma',
       overrideUsed: false,
-      method: 'RFID Tap / Check-in'
+      method: 'RFID Tap / Check-in',
+      status: 'checked_out',
+      checkOutTime: '08:25 AM',
+      checkOutTimestamp: new Date('2026-11-18T08:25:00+05:30').getTime(),
+      durationMinutes: 70,
+      plannedDurationMinutes: 0,
+      extendedMinutes: 0,
+      checkedOutBy: 'Vikram Malhotra',
+      autoClosed: false
     },
     {
       attendanceId: 'att_02',
@@ -452,10 +484,19 @@ const defaultSeedData = {
       memberId: 'IFF-00215',
       memberName: 'Sneha Patel',
       checkInTime: '08:30 AM',
+      checkInTimestamp: new Date('2026-11-18T08:30:00+05:30').getTime(),
       dateString: '2026-11-18',
       recordedBy: 'Rahul Sharma',
       overrideUsed: false,
-      method: 'Manual Staff Check'
+      method: 'Manual Staff Check',
+      status: 'checked_out',
+      checkOutTime: '09:25 AM',
+      checkOutTimestamp: new Date('2026-11-18T09:25:00+05:30').getTime(),
+      durationMinutes: 55,
+      plannedDurationMinutes: 60,
+      extendedMinutes: 0,
+      checkedOutBy: 'Rahul Sharma',
+      autoClosed: false
     },
     {
       attendanceId: 'att_03',
@@ -463,10 +504,19 @@ const defaultSeedData = {
       memberId: 'IFF-00218',
       memberName: 'Priya Nair',
       checkInTime: '10:05 AM',
+      checkInTimestamp: new Date('2026-11-18T10:05:00+05:30').getTime(),
       dateString: '2026-11-18',
       recordedBy: 'Rahul Sharma',
       overrideUsed: false,
-      method: 'Mobile QR Kiosk'
+      method: 'Mobile QR Kiosk',
+      status: 'checked_out',
+      checkOutTime: '11:00 AM',
+      checkOutTimestamp: new Date('2026-11-18T11:00:00+05:30').getTime(),
+      durationMinutes: 55,
+      plannedDurationMinutes: 60,
+      extendedMinutes: 0,
+      checkedOutBy: 'Priya Nair',
+      autoClosed: false
     }
   ],
   payments: [
@@ -707,6 +757,50 @@ const defaultSeedData = {
       createdBy: 'Rahul Sharma',
       createdAtMs: 1795100000001
     }
+  ],
+  workoutLogs: [
+    {
+      logId: 'wlog_01',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      exercise: 'Bench Press',
+      weightKg: 85,
+      sets: 4,
+      reps: 8,
+      dateString: '2026-11-26',
+      notes: 'Clean pause reps on last set',
+      recordedBy: 'Coach Arjun',
+      createdAtMs: 1795550000000
+    },
+    {
+      logId: 'wlog_02',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      exercise: 'Squat',
+      weightKg: 110,
+      sets: 4,
+      reps: 6,
+      dateString: '2026-11-24',
+      notes: 'Depth locked in with belt',
+      recordedBy: 'Vikram Malhotra',
+      createdAtMs: 1795380000000
+    },
+    {
+      logId: 'wlog_03',
+      gymId: 'gym_ironforge',
+      memberId: 'IFF-00214',
+      memberName: 'Vikram Malhotra',
+      exercise: 'Deadlift',
+      weightKg: 130,
+      sets: 3,
+      reps: 5,
+      dateString: '2026-11-21',
+      notes: 'New PR pull',
+      recordedBy: 'Coach Arjun',
+      createdAtMs: 1795120000000
+    }
   ]
 };
 
@@ -753,7 +847,8 @@ class StoreService {
       messages: [],
       leads: [],
       assessments: [],
-      promos: []
+      promos: [],
+      workoutLogs: []
     };
   }
 
@@ -779,6 +874,9 @@ class StoreService {
         }
         if (!Array.isArray(parsed.promos)) {
           parsed.promos = JSON.parse(JSON.stringify(defaultSeedData.promos));
+        }
+        if (!Array.isArray(parsed.workoutLogs)) {
+          parsed.workoutLogs = JSON.parse(JSON.stringify(defaultSeedData.workoutLogs));
         }
         return parsed;
       }
@@ -894,6 +992,10 @@ class StoreService {
     const alertDays = parseInt(s?.expiringAlertDays, 10);
     const taxRate = Number(s?.taxRatePercent ?? 0);
     const maxDiscPct = parseInt(s?.staffMaxDiscountPercent, 10);
+    const defSess = parseInt(s?.defaultSessionMinutes, 10);
+    const leadMins = parseInt(s?.sessionAlertLeadMinutes, 10);
+    const maxCap = parseInt(s?.gymMaxCapacity, 10);
+    const autoOutHrs = parseInt(s?.autoCheckoutHours, 10);
     return {
       currency: String(s?.currency || 'INR').trim().slice(0, 10) || 'INR',
       currencySymbol: String(s?.currencySymbol || '₹').trim().slice(0, 5) || '₹',
@@ -905,7 +1007,14 @@ class StoreService {
       operatingHours: String(s?.operatingHours ?? 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM').trim().slice(0, 120),
       taxRatePercent: Number.isFinite(taxRate) ? Math.max(0, Math.min(50, taxRate)) : 0,
       staffMaxDiscountPercent: Number.isFinite(maxDiscPct) ? Math.max(0, Math.min(100, maxDiscPct)) : 15,
-      invoiceFooter: String(s?.invoiceFooter ?? 'Thank you for training with us!').trim().slice(0, 300)
+      invoiceFooter: String(s?.invoiceFooter ?? 'Thank you for training with us!').trim().slice(0, 300),
+      sessionTrackingMode: normalizeSessionTrackingMode(s?.sessionTrackingMode),
+      defaultSessionMinutes: Number.isFinite(defSess) ? Math.max(15, Math.min(480, defSess)) : 60,
+      sessionAlertLeadMinutes: Number.isFinite(leadMins) ? Math.max(1, Math.min(60, leadMins)) : 10,
+      gymMaxCapacity: Number.isFinite(maxCap) ? Math.max(0, Math.min(5000, maxCap)) : 60,
+      autoCheckoutHours: Number.isFinite(autoOutHrs) ? Math.max(1, Math.min(24, autoOutHrs)) : 4,
+      allowMemberSelfCheckIn: Boolean(s?.allowMemberSelfCheckIn),
+      classSchedule: String(s?.classSchedule ?? '').trim().slice(0, 1200)
     };
   }
 
@@ -1013,6 +1122,9 @@ class StoreService {
       subscriptionHistory: history,
       totalOutstandingBalance: Math.max(0, Math.min(100000000, Math.round(Number(member?.totalOutstandingBalance || 0)))),
       emergencyContact: ec,
+      lockerNumber: String(member?.lockerNumber || '').trim().slice(0, 20),
+      ptSessionsTotal: Math.max(0, Math.min(1000, Math.round(Number(member?.ptSessionsTotal || 0)))),
+      ptSessionsRemaining: Math.max(0, Math.min(1000, Math.round(Number(member?.ptSessionsRemaining || 0)))),
       notes: String(member?.notes || '').slice(0, 500),
       trainerName: String(member?.trainerName || '').slice(0, 100),
       goal: String(member?.goal || '').slice(0, 150),
@@ -1076,7 +1188,7 @@ class StoreService {
       if (userDoc.status && userDoc.status !== 'active') {
         reasons.push(`users/${fbUser.uid}.status="${userDoc.status}" (expected "active")`);
       }
-      if (!['super_admin', 'gym_owner', 'receptionist', 'member'].includes(userDoc.role)) {
+      if (!['super_admin', 'gym_owner', 'receptionist', 'trainer', 'member'].includes(userDoc.role)) {
         reasons.push(`users/${fbUser.uid}.role="${userDoc.role}" invalid`);
       } else if (userDoc.role !== 'super_admin') {
         if (!userDoc.gymId || userDoc.gymId === 'platform') {
@@ -1133,7 +1245,7 @@ class StoreService {
 
     if (collectionName === 'members') {
       const req = ['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance'];
-      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
+      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'lockerNumber', 'ptSessionsTotal', 'ptSessionsRemaining', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
       const missing = req.filter((k) => !(k in effective));
       const extra = Object.keys(effective).filter((k) => !allowed.includes(k));
       if (missing.length) reasons.push(`members missing keys: ${missing.join(',')}`);
@@ -1289,12 +1401,24 @@ class StoreService {
         if (bExtra.length) reasons.push(`gyms.branding extra keys: ${bExtra.join(',')}`);
       }
       if (effective.settings) {
-        const gsAllowed = ['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'staffMaxDiscountPercent', 'invoiceFooter'];
+        const gsAllowed = ['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'staffMaxDiscountPercent', 'invoiceFooter', 'sessionTrackingMode', 'defaultSessionMinutes', 'sessionAlertLeadMinutes', 'gymMaxCapacity', 'autoCheckoutHours', 'allowMemberSelfCheckIn', 'classSchedule'];
         const gsExtra = Object.keys(effective.settings).filter((k) => !gsAllowed.includes(k));
         if (gsExtra.length) reasons.push(`gyms.settings extra keys: ${gsExtra.join(',')}`);
       }
       if (effective.email && !isValidEmail(effective.email)) reasons.push(`gyms.email="${effective.email}" invalid`);
       checkImageRef(effective.branding?.logoUrl, 'branding.logoUrl');
+    } else if (collectionName === 'attendance') {
+      const aAllowed = ['attendanceId', 'gymId', 'memberId', 'memberName', 'checkInTime', 'checkInTimestamp', 'dateString', 'recordedBy', 'overrideUsed', 'overrideReason', 'method', 'status', 'checkOutTime', 'checkOutTimestamp', 'durationMinutes', 'plannedDurationMinutes', 'extendedMinutes', 'checkedOutBy', 'autoClosed'];
+      const aExtra = Object.keys(effective).filter((k) => !aAllowed.includes(k));
+      if (aExtra.length) reasons.push(`attendance extra keys: ${aExtra.join(',')}`);
+    } else if (collectionName === 'plans') {
+      const pAllowed = ['planId', 'gymId', 'name', 'durationValue', 'durationUnit', 'price', 'compareAtPrice', 'offerBadge', 'sessionLimitMinutes', 'description', 'active'];
+      const pExtra = Object.keys(effective).filter((k) => !pAllowed.includes(k));
+      if (pExtra.length) reasons.push(`plans extra keys: ${pExtra.join(',')}`);
+    } else if (collectionName === 'workoutLogs') {
+      const wAllowed = ['logId', 'gymId', 'memberId', 'memberName', 'exercise', 'weightKg', 'sets', 'reps', 'dateString', 'notes', 'recordedBy', 'createdAtMs'];
+      const wExtra = Object.keys(effective).filter((k) => !wAllowed.includes(k));
+      if (wExtra.length) reasons.push(`workoutLogs extra keys: ${wExtra.join(',')}`);
     }
 
     const stableJsonTop = (v) => {
@@ -1476,7 +1600,11 @@ class StoreService {
         trackInitial((done) => {
           this._gymScopedUnsubs.push(onSnapshot(qAtt, (snap) => {
             const list = snap.docs.map((d) => d.data());
-            list.sort((a, b) => String(b.dateString || '').localeCompare(String(a.dateString || '')));
+            list.sort((a, b) => {
+              const dCmp = String(b.dateString || '').localeCompare(String(a.dateString || ''));
+              if (dCmp !== 0) return dCmp;
+              return (Number(b.checkInTimestamp || 0)) - (Number(a.checkInTimestamp || 0));
+            });
             this._replaceCollectionItems('attendance', gymId, list);
             this.notify();
             done();
@@ -1526,6 +1654,20 @@ class StoreService {
             done();
           }));
         });
+
+        const qWorkoutLogs = query(collection(db, 'workoutLogs'), where('gymId', '==', gymId), where('memberId', '==', user.memberId));
+        trackInitial((done) => {
+          this._gymScopedUnsubs.push(onSnapshot(qWorkoutLogs, (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+            this._replaceCollectionItems('workoutLogs', gymId, list);
+            this.notify();
+            done();
+          }, (e) => {
+            console.warn('WorkoutLogs listener error:', e.code);
+            done();
+          }));
+        });
       }
 
       const qPromos = query(collection(db, 'promos'), where('gymId', '==', gymId), where('showOnPortal', '==', true));
@@ -1548,13 +1690,18 @@ class StoreService {
       { key: 'plans', col: 'plans' },
       { key: 'members', col: 'members' },
       { key: 'attendance', col: 'attendance' },
-      { key: 'payments', col: 'payments' },
       { key: 'announcements', col: 'announcements' },
       { key: 'messages', col: 'messages' },
       { key: 'leads', col: 'leads' },
       { key: 'assessments', col: 'assessments' },
-      { key: 'promos', col: 'promos' }
+      { key: 'promos', col: 'promos' },
+      { key: 'workoutLogs', col: 'workoutLogs' }
     ];
+
+    // Trainers do not access POS Billing / financial receipts
+    if (role !== 'trainer') {
+      scopedCols.push({ key: 'payments', col: 'payments' });
+    }
 
     if (role === 'gym_owner' || role === 'super_admin') {
       scopedCols.push({ key: 'expenses', col: 'expenses' });
@@ -1566,6 +1713,13 @@ class StoreService {
       trackInitial((done) => {
         this._gymScopedUnsubs.push(onSnapshot(q, (snap) => {
           const items = snap.docs.map((d) => d.data());
+          if (key === 'attendance') {
+            items.sort((a, b) => {
+              const dCmp = String(b.dateString || '').localeCompare(String(a.dateString || ''));
+              if (dCmp !== 0) return dCmp;
+              return (Number(b.checkInTimestamp || 0)) - (Number(a.checkInTimestamp || 0));
+            });
+          }
           this._replaceCollectionItems(key, gymId, items);
           if (key === 'members') this.recalculateAllMemberStatuses();
           this.notify();
@@ -1729,6 +1883,9 @@ class StoreService {
     }
     for (const asm of seed.assessments || []) {
       await this._fsSet('assessments', asm.assessmentId, asm, true, true);
+    }
+    for (const wl of seed.workoutLogs || []) {
+      await this._fsSet('workoutLogs', wl.logId, wl, true, true);
     }
     for (const log of seed.auditLogs) {
       const existing = await getDoc(doc(db, 'auditLogs', log.logId));
@@ -1928,6 +2085,8 @@ class StoreService {
     const rawCompare = Math.max(0, Math.min(100000000, Math.round(Number(plan.compareAtPrice || 0))));
     const compareAtPrice = rawCompare > pricePaise ? rawCompare : 0;
     const offerBadge = String(plan.offerBadge || '').trim().slice(0, 40);
+    const rawLimit = parseInt(plan.sessionLimitMinutes, 10);
+    const sessionLimitMinutes = Number.isFinite(rawLimit) ? Math.max(-1, Math.min(480, rawLimit)) : -1;
     const newPlan = {
       planId: this._makeId('plan', gym.gymId),
       gymId: gym.gymId,
@@ -1937,6 +2096,7 @@ class StoreService {
       price: pricePaise,
       compareAtPrice,
       offerBadge,
+      sessionLimitMinutes,
       description: String(plan.description || '').trim().slice(0, 300),
       active: true
     };
@@ -1965,6 +2125,8 @@ class StoreService {
     const rawCompare = Math.max(0, Math.min(100000000, Math.round(Number(p.compareAtPrice || 0))));
     p.compareAtPrice = rawCompare > p.price ? rawCompare : 0;
     p.offerBadge = String(p.offerBadge || '').trim().slice(0, 40);
+    const rawLimit = parseInt(p.sessionLimitMinutes, 10);
+    p.sessionLimitMinutes = Number.isFinite(rawLimit) ? Math.max(-1, Math.min(480, rawLimit)) : -1;
     p.description = String(p.description || '').trim().slice(0, 300);
     p.active = Boolean(p.active);
     const cleanPlan = {
@@ -1976,6 +2138,7 @@ class StoreService {
       price: p.price,
       compareAtPrice: p.compareAtPrice,
       offerBadge: p.offerBadge,
+      sessionLimitMinutes: p.sessionLimitMinutes,
       description: p.description,
       active: p.active
     };
@@ -2261,6 +2424,7 @@ class StoreService {
   }
 
   async addMember(memberData) {
+    this._assertDeskFinancialAuthority('enroll new members');
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
     const rawEmail = String(memberData.email || '').trim();
@@ -2330,6 +2494,9 @@ class StoreService {
       notes: String(memberData.notes || '').slice(0, 500),
       trainerName: String(memberData.trainerName || '').slice(0, 100),
       goal: String(memberData.goal || '').slice(0, 150),
+      lockerNumber: String(memberData.lockerNumber || '').trim().slice(0, 20),
+      ptSessionsTotal: Math.max(0, Math.min(1000, Math.round(Number(memberData.ptSessionsTotal || 0)))),
+      ptSessionsRemaining: Math.max(0, Math.min(1000, Math.round(Number(memberData.ptSessionsRemaining ?? memberData.ptSessionsTotal ?? 0)))),
       workoutPlan: String(memberData.workoutPlan || '').slice(0, 2000),
       dietPlan: String(memberData.dietPlan || '').slice(0, 2000),
       memberId,
@@ -2425,8 +2592,18 @@ class StoreService {
     if (updates.email !== undefined) member.emailNormalized = normalizeEmail(updates.email);
     const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
     Object.assign(member, cleanMember);
+    const curRole = this.data.currentUser?.role || 'guest';
     try {
-      await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+      if (curRole === 'trainer') {
+        const trainerAllowed = ['lockerNumber', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'notes', 'ptSessionsTotal', 'ptSessionsRemaining', 'emergencyContact', 'address'];
+        const trainerPatch = {};
+        trainerAllowed.forEach((k) => {
+          if (k in updates) trainerPatch[k] = cleanMember[k];
+        });
+        await this._fsUpdate('members', `${member.gymId}_${member.memberId}`, trainerPatch, true);
+      } else {
+        await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
+      }
     } catch (err) {
       Object.keys(member).forEach((k) => { if (!(k in prevSnapshot)) delete member[k]; });
       Object.assign(member, prevSnapshot);
@@ -2436,6 +2613,47 @@ class StoreService {
     this.logAudit('MEMBER_UPDATED', `Updated member ${member.fullName} (${memberId})`);
     this.save();
     return member;
+  }
+
+  findLockerConflicts(lockerNumber, excludeMemberId = '') {
+    const clean = String(lockerNumber || '').trim().replace(/^#/, '').toLowerCase();
+    if (!clean) return [];
+    return this.getMembers().filter(m =>
+      m.memberId !== excludeMemberId &&
+      m.status !== 'inactive' &&
+      String(m.lockerNumber || '').trim().replace(/^#/, '').toLowerCase() === clean
+    );
+  }
+
+  async consumePtSession(memberId, note = '') {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['super_admin', 'gym_owner', 'receptionist', 'trainer'].includes(role)) {
+      throw new Error('Only coaches or front-desk staff can log a PT session.');
+    }
+    const member = this.getMemberById(memberId);
+    if (!member) throw new Error('Member not found');
+    const rem = Math.max(0, Math.round(Number(member.ptSessionsRemaining || 0)));
+    const tot = Math.max(rem, Math.round(Number(member.ptSessionsTotal || 0)));
+    if (rem <= 0) {
+      throw new Error(`${member.fullName} has 0 PT sessions remaining. Sell a PT Pack in POS Billing first.`);
+    }
+    const nextRem = rem - 1;
+    member.ptSessionsRemaining = nextRem;
+    try {
+      await this._fsUpdate('members', `${member.gymId}_${member.memberId}`, { ptSessionsRemaining: nextRem }, true);
+    } catch (err) {
+      member.ptSessionsRemaining = rem;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to deduct PT session.'));
+    }
+    await this._sendAutoDeskMessage(
+      member.memberId,
+      `🏋️ PT Session Completed (${nextRem}/${tot} sessions remaining)${note ? ` — ${note}` : ''}`,
+      member.fullName
+    );
+    this.logAudit('PT_SESSION_LOGGED', `Logged 1 PT session for ${member.fullName} (${nextRem}/${tot} left)`);
+    this.save();
+    return { ptSessionsRemaining: nextRem, ptSessionsTotal: tot };
   }
 
   async deactivateMember(memberId, reason = 'Deactivated by staff') {
@@ -2488,6 +2706,7 @@ class StoreService {
   }
 
   async renewSubscription({ memberId, planId, discountPaise = 0, promoCode = '', paidPaise = 0, paymentMode = 'UPI', reference = '', notes = '', activationMode = 'queue' }) {
+    this._assertDeskFinancialAuthority('renew subscriptions');
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
     const plan = this.data.plans.find(p => p.planId === planId && p.gymId === member.gymId);
@@ -2731,8 +2950,8 @@ class StoreService {
     return member;
   }
 
-  // Attendance Check-In
-  async checkInMember(memberId, overrideReason = '') {
+  // Attendance Check-In, Stay Timer & Check-Out
+  async checkInMember(memberId, overrideReason = '', options = {}) {
     const member = this.getMemberById(memberId);
     if (!member) throw new Error('Member not found');
     if (member.status === 'inactive') {
@@ -2742,10 +2961,29 @@ class StoreService {
       throw new Error(`Membership is frozen until ${member.currentSubscription.frozenUntil || 'resume'}. Resume plan in Members Directory first.`);
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const selfService = Boolean(options?.selfService);
     const gym = this.getActiveGym();
+    if (selfService) {
+      if (!hasFeature('memberSelfCheckIn', gym) || !gym.settings?.allowMemberSelfCheckIn) {
+        throw new Error('Member Self Check-In is disabled in Gym Settings.');
+      }
+      if (overrideReason) {
+        throw new Error('Members cannot authorize supervisor overrides.');
+      }
+    }
 
-    // Prevent duplicate check-in today
+    const nowMs = Date.now();
+    const todayStr = this._getLocalTodayYMD();
+
+    // Prevent opening a second simultaneous floor session
+    const activeOpenSession = this.data.attendance.find(
+      a => a.gymId === gym.gymId && a.memberId === memberId && a.status === 'active'
+    );
+    if (activeOpenSession) {
+      throw new Error(`${member.fullName} is already on the gym floor (in since ${activeOpenSession.checkInTime}). Please Check Out first.`);
+    }
+
+    // Prevent duplicate check-in today when multi-visit is off
     if (!gym.settings?.allowMultipleDailyCheckIns) {
       const alreadyCheckedIn = this.data.attendance.some(
         a => a.gymId === gym.gymId && a.memberId === memberId && a.dateString === todayStr
@@ -2755,23 +2993,54 @@ class StoreService {
       }
     }
 
-    // Check expiry
-    const isExpired = member.currentSubscription && member.currentSubscription.status === 'expired';
-    if (isExpired && !overrideReason) {
-      throw new Error(`Membership expired. Front-desk supervisor override reason required.`);
+    // Check expiry or cancelled plan
+    const subStatus = member.currentSubscription?.status;
+    if (overrideReason && member.currentSubscription && (subStatus === 'active' || subStatus === 'expiring_soon')) {
+      throw new Error(`Override is not needed: ${member.fullName}'s membership is already active.`);
     }
+    if (!member.currentSubscription || subStatus === 'expired' || subStatus === 'cancelled') {
+      if (selfService) {
+        throw new Error('Active membership required for gate entry. Renew in Plans or ask reception.');
+      }
+      if (gym.settings?.allowExpiredCheckInOverride === false && !['gym_owner', 'super_admin'].includes(this.data.currentUser?.role || '')) {
+        throw new Error('Desk expiry overrides are disabled in Gym Settings. Ask the Gym Owner or renew membership.');
+      }
+      if (!overrideReason) {
+        throw new Error('Membership expired or inactive. Front-desk supervisor override reason required.');
+      }
+    }
+
+    const memberPlan = member.currentSubscription?.planId
+      ? this.getPlans().find(pl => pl.planId === member.currentSubscription.planId)
+      : null;
+    const mode = normalizeSessionTrackingMode(gym.settings?.sessionTrackingMode);
+    const plannedDurationMinutes = resolvePlanSessionLimitMinutes(memberPlan, gym);
+    const cleanOverride = selfService ? '' : String(overrideReason || '').slice(0, 300);
+    const timeLabel = new Date(nowMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const methodLabel = selfService
+      ? (options?.method || 'Self Check-In QR')
+      : (cleanOverride ? 'Staff Override' : (options?.method || 'Front Desk Terminal'));
 
     const checkInRecord = {
       attendanceId: this._makeId('att', gym.gymId),
       gymId: gym.gymId,
       memberId: member.memberId,
       memberName: String(member.fullName || 'Member').slice(0, 100),
-      checkInTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      checkInTime: timeLabel,
+      checkInTimestamp: nowMs,
       dateString: todayStr,
-      recordedBy: String(this.data.currentUser?.fullName || 'Reception').slice(0, 100),
-      overrideUsed: Boolean(overrideReason),
-      overrideReason: String(overrideReason || '').slice(0, 300),
-      method: overrideReason ? 'Staff Override' : 'Front Desk Terminal'
+      recordedBy: String(selfService ? member.fullName : (this.data.currentUser?.fullName || 'Reception')).slice(0, 100),
+      overrideUsed: Boolean(cleanOverride),
+      overrideReason: cleanOverride,
+      method: String(methodLabel).slice(0, 60),
+      status: (mode === 'off' && !selfService) ? 'checked_out' : 'active',
+      checkOutTime: (mode === 'off' && !selfService) ? timeLabel : '',
+      checkOutTimestamp: (mode === 'off' && !selfService) ? nowMs : 0,
+      durationMinutes: 0,
+      plannedDurationMinutes,
+      extendedMinutes: 0,
+      checkedOutBy: '',
+      autoClosed: false
     };
 
     this.data.attendance.unshift(checkInRecord);
@@ -2782,13 +3051,137 @@ class StoreService {
       this.save();
       throw new Error(this._formatFirestoreError(err, 'Failed to log attendance check-in.'));
     }
-    this.logAudit('CHECK_IN', `Check-in for ${member.fullName}${overrideReason ? ` (Override: ${overrideReason})` : ''}`);
+    this.logAudit('CHECK_IN', `${selfService ? 'Self check-in' : 'Check-in'} for ${member.fullName}${cleanOverride ? ` (Override: ${cleanOverride})` : ''}`);
     this.save();
     return checkInRecord;
   }
 
+  async checkOutMember(attendanceIdOrMemberId, { auto = false, checkedOutBy = '' } = {}) {
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded.');
+
+    const att = this.data.attendance.find(
+      a => a.gymId === gym.gymId && a.attendanceId === attendanceIdOrMemberId
+    ) || this.data.attendance.find(
+      a => a.gymId === gym.gymId && a.memberId === attendanceIdOrMemberId && a.status === 'active'
+    );
+    if (!att) throw new Error('No active floor session found to check out.');
+    if (att.status !== 'active') return att;
+
+    const prevSnapshot = JSON.parse(JSON.stringify(att));
+    const nowMs = Date.now();
+    const todayStr = this._getLocalTodayYMD();
+    const checkInTs = Number(att.checkInTimestamp || 0);
+    const plannedMins = Math.max(0, Math.round(Number(att.plannedDurationMinutes || 0)));
+    const extMins = Math.max(0, Math.round(Number(att.extendedMinutes || 0)));
+    const autoHoursMins = Math.max(60, Math.round(Number(gym.settings?.autoCheckoutHours ?? 4) * 60));
+
+    let durationMinutes = 1;
+    let checkOutTs = nowMs;
+    if (checkInTs > 0) {
+      const rawMins = Math.max(1, Math.round((nowMs - checkInTs) / 60000));
+      if (auto && att.dateString && att.dateString < todayStr) {
+        durationMinutes = plannedMins > 0 ? (plannedMins + extMins) : Math.min(120, autoHoursMins);
+        checkOutTs = checkInTs + durationMinutes * 60000;
+      } else {
+        durationMinutes = Math.min(1440, rawMins);
+      }
+    }
+
+    const patch = {
+      status: auto ? 'auto_closed' : 'checked_out',
+      checkOutTime: new Date(checkOutTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      checkOutTimestamp: checkOutTs,
+      durationMinutes,
+      checkedOutBy: String(checkedOutBy || (auto ? 'System Auto-Close' : (this.data.currentUser?.fullName || 'Member'))).slice(0, 100),
+      autoClosed: Boolean(auto)
+    };
+    Object.assign(att, patch);
+
+    try {
+      await this._fsUpdate('attendance', att.attendanceId, patch, true);
+    } catch (err) {
+      Object.assign(att, prevSnapshot);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to log member check-out.'));
+    }
+
+    this.logAudit(
+      auto ? 'AUTO_CHECK_OUT' : 'CHECK_OUT',
+      `${auto ? 'Auto closed' : 'Checked out'} ${att.memberName} after ${durationMinutes}m`
+    );
+    this.save();
+    return att;
+  }
+
+  async extendAttendanceSession(attendanceId, extraMinutes = 30) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['super_admin', 'gym_owner', 'receptionist', 'trainer'].includes(role)) {
+      throw new Error('Only gym staff or coach can extend an active session.');
+    }
+    const gym = this.getActiveGym();
+    const att = this.data.attendance.find(a => a.gymId === gym.gymId && a.attendanceId === attendanceId);
+    if (!att || att.status !== 'active') throw new Error('Active floor session not found.');
+
+    const addMins = Math.max(5, Math.min(120, Math.round(Number(extraMinutes) || 30)));
+    const nextExt = Math.min(240, Math.max(0, Math.round(Number(att.extendedMinutes || 0))) + addMins);
+    const prevExt = att.extendedMinutes || 0;
+    att.extendedMinutes = nextExt;
+
+    try {
+      await this._fsUpdate('attendance', att.attendanceId, { extendedMinutes: nextExt }, true);
+    } catch (err) {
+      att.extendedMinutes = prevExt;
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to extend workout session.'));
+    }
+
+    this.logAudit('SESSION_EXTENDED', `Extended ${att.memberName}'s gym slot by +${addMins}m`);
+    this.save();
+    return att;
+  }
+
+  getActiveFloorAttendance(gymId = this.data.activeGymId) {
+    return this.data.attendance.filter(a => a.gymId === gymId && a.status === 'active');
+  }
+
+  async reconcileStaleAttendanceSessions() {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['super_admin', 'gym_owner', 'receptionist', 'trainer'].includes(role)) return 0;
+    const nowMs = Date.now();
+    if (this._lastAttendanceReconcileAt && (nowMs - this._lastAttendanceReconcileAt) < 60000) return 0;
+    this._lastAttendanceReconcileAt = nowMs;
+
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) return 0;
+    const todayStr = this._getLocalTodayYMD();
+    const fallbackAutoMins = Math.max(60, Math.min(1440, Math.round(Number(gym.settings?.autoCheckoutHours ?? 4) * 60)));
+
+    const stale = this.data.attendance.filter(att => {
+      if (att.gymId !== gym.gymId || att.status !== 'active') return false;
+      if (att.dateString && att.dateString < todayStr) return true;
+      const checkInTs = Number(att.checkInTimestamp || 0);
+      if (checkInTs <= 0) return false;
+      const planned = Math.max(0, Math.round(Number(att.plannedDurationMinutes || 0)));
+      const ext = Math.max(0, Math.round(Number(att.extendedMinutes || 0)));
+      const cutoffMins = planned > 0 ? Math.max(planned + ext + 45, fallbackAutoMins) : fallbackAutoMins;
+      return (nowMs - checkInTs) >= cutoffMins * 60000;
+    });
+
+    let closedCount = 0;
+    for (const att of stale) {
+      try {
+        await this.checkOutMember(att.attendanceId, { auto: true, checkedOutBy: 'System Auto-Close' });
+        closedCount++;
+      } catch (_) {
+        // Ignore transient offline/rule failures during background cleanup
+      }
+    }
+    return closedCount;
+  }
+
   getTodayAttendance() {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = this._getLocalTodayYMD();
     const gymId = this.data.activeGymId;
     return this.data.attendance.filter(a => a.gymId === gymId && a.dateString === todayStr);
   }
@@ -2799,6 +3192,82 @@ class StoreService {
     if (dateRange && dateRange.start) list = list.filter(a => a.dateString >= dateRange.start);
     if (dateRange && dateRange.end) list = list.filter(a => a.dateString <= dateRange.end);
     return list;
+  }
+
+  getAtRiskMembers(daysThreshold = 14) {
+    const gymId = this.data.activeGymId;
+    const todayStr = this._getLocalTodayYMD();
+    const todayMs = Date.parse(`${todayStr}T00:00:00Z`);
+    const latestVisitByMember = new Map();
+    for (const att of this.data.attendance) {
+      if (att.gymId !== gymId || !att.dateString) continue;
+      const prev = latestVisitByMember.get(att.memberId);
+      if (!prev || att.dateString > prev) latestVisitByMember.set(att.memberId, att.dateString);
+    }
+
+    const atRisk = [];
+    for (const m of this.getMembers()) {
+      const subSt = m.currentSubscription?.status;
+      if (m.status !== 'active' || (subSt !== 'active' && subSt !== 'expiring_soon')) continue;
+      const lastVisitDate = latestVisitByMember.get(m.memberId) || '';
+      const anchorDate = lastVisitDate || this.parseDateYMD(m.joiningDate) || '';
+      if (!anchorDate) continue;
+      const anchorMs = Date.parse(`${anchorDate}T00:00:00Z`);
+      if (!Number.isFinite(anchorMs)) continue;
+      const daysAbsent = Math.floor((todayMs - anchorMs) / 86400000);
+      if (daysAbsent >= daysThreshold) {
+        atRisk.push({ member: m, daysAbsent, lastVisitDate });
+      }
+    }
+    return atRisk.sort((a, b) => b.daysAbsent - a.daysAbsent);
+  }
+
+  getAttendanceAnalytics(dateRange = null) {
+    const records = this.getAttendanceHistory(null, dateRange);
+    const completed = records.filter(a => a.status === 'checked_out' && Number(a.durationMinutes || 0) > 0);
+    const autoClosed = records.filter(a => a.status === 'auto_closed');
+    const activeNow = records.filter(a => a.status === 'active');
+    const totalDur = completed.reduce((sum, a) => sum + Number(a.durationMinutes || 0), 0);
+    const avgDurationMinutes = completed.length > 0 ? Math.round(totalDur / completed.length) : 0;
+
+    const bucketDefs = [
+      { id: 'early', label: '05–08 AM', min: 5, max: 7 },
+      { id: 'morning', label: '08–12 PM', min: 8, max: 11 },
+      { id: 'afternoon', label: '12–04 PM', min: 12, max: 15 },
+      { id: 'evening', label: '04–08 PM', min: 16, max: 19 },
+      { id: 'night', label: '08–11 PM', min: 20, max: 23 }
+    ].map(b => ({ ...b, count: 0 }));
+
+    for (const att of records) {
+      let hr = -1;
+      if (Number(att.checkInTimestamp || 0) > 0) {
+        hr = new Date(Number(att.checkInTimestamp)).getHours();
+      } else if (att.checkInTime) {
+        const m = String(att.checkInTime).match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+        if (m) {
+          hr = parseInt(m[1], 10);
+          const mer = (m[3] || '').toUpperCase();
+          if (mer === 'PM' && hr < 12) hr += 12;
+          if (mer === 'AM' && hr === 12) hr = 0;
+        }
+      }
+      if (hr >= 0) {
+        const bucket = bucketDefs.find(b => hr >= b.min && hr <= b.max) || bucketDefs[bucketDefs.length - 1];
+        bucket.count += 1;
+      }
+    }
+
+    const peak = bucketDefs.reduce((best, cur) => (cur.count > best.count ? cur : best), bucketDefs[0]);
+    return {
+      totalVisits: records.length,
+      completedSessions: completed.length,
+      autoClosedCount: autoClosed.length,
+      activeNowCount: activeNow.length,
+      avgDurationMinutes,
+      hourlyBuckets: bucketDefs,
+      peakHourLabel: peak && peak.count > 0 ? peak.label : '—',
+      peakHourCount: peak ? peak.count : 0
+    };
   }
 
   // Helper: parse ISO YYYY-MM-DD, "2025-12-28 11:30 AM", DD/MM/YYYY, or MM/DD/YYYY into YYYY-MM-DD
@@ -2826,11 +3295,65 @@ class StoreService {
     return '';
   }
 
+  async recordAddOnSale({ memberId, itemName, amountPaise, method = 'UPI', reference = '', notes = '', ptCredits = 0, lockerNumber = '' }) {
+    this._assertDeskFinancialAuthority('process retail & add-on sales');
+    const gym = this.getActiveGym();
+    if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    const member = this.getMemberById(memberId);
+    if (!member) throw new Error('Member not found');
+
+    const credits = Math.max(0, Math.min(500, Math.round(Number(ptCredits || 0))));
+    const cleanLocker = String(lockerNumber || '').trim().slice(0, 20);
+    const label = String(itemName || 'Add-On / Retail').trim().slice(0, 120);
+    const receiptNotes = `${label} (Add-On)${credits > 0 ? ` (+${credits} PT Sessions)` : ''}${cleanLocker ? ` (Locker ${cleanLocker})` : ''}${notes ? ` • ${notes}` : ''}`;
+
+    const receipt = await this.recordPayment({
+      memberId,
+      amount: amountPaise,
+      method,
+      reference,
+      notes: receiptNotes,
+      subscriptionId: null,
+      adjustDues: false,
+      skipMemberSync: true,
+      suppressChatConfirm: true
+    });
+
+    if (credits > 0 || cleanLocker) {
+      const nextTot = Math.min(1000, Math.max(0, Math.round(Number(member.ptSessionsTotal || 0))) + credits);
+      const nextRem = Math.min(1000, Math.max(0, Math.round(Number(member.ptSessionsRemaining || 0))) + credits);
+      const patch = {};
+      if (credits > 0) {
+        patch.ptSessionsTotal = nextTot;
+        patch.ptSessionsRemaining = nextRem;
+      }
+      if (cleanLocker) {
+        patch.lockerNumber = cleanLocker;
+      }
+      await this.updateMember(member.memberId, patch);
+    }
+
+    await this._sendAutoDeskMessage(
+      member.memberId,
+      `🛍️ Add-On Confirmed: ${label} — ₹${(receipt.amount / 100).toLocaleString('en-IN')} (${receipt.method})\nReceipt: ${receipt.receiptNo}${credits > 0 ? `\nUpdated PT Balance: ${member.ptSessionsRemaining}/${member.ptSessionsTotal} sessions` : ''}${cleanLocker ? `\nAssigned Locker: ${cleanLocker}` : ''}`,
+      member.fullName
+    );
+    this.logAudit('ADDON_SOLD', `Sold "${label}" (₹${(receipt.amount / 100).toLocaleString('en-IN')}) to ${member.fullName}`);
+    return receipt;
+  }
+
   // Payments & Invoicing
   _assertOwnerFinancialAuthority(actionLabel = 'perform this financial action') {
     const role = this.data.currentUser?.role || 'guest';
     if (role !== 'gym_owner' && role !== 'super_admin') {
       throw new Error(`Permission denied: only the Gym Owner or Super Admin can ${actionLabel}.`);
+    }
+  }
+
+  _assertDeskFinancialAuthority(actionLabel = 'record billing payments') {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'receptionist', 'super_admin'].includes(role)) {
+      throw new Error(`Permission denied: only Front-Desk, Gym Owner, or Super Admin can ${actionLabel}.`);
     }
   }
 
@@ -2864,6 +3387,7 @@ class StoreService {
   }
 
   async recordPayment({ memberId, amount, method, reference, notes, subscriptionId, promoCode = '', discountAmount = 0, adjustDues = true, skipMemberSync = false, suppressChatConfirm = false }) {
+    this._assertDeskFinancialAuthority('record billing payments');
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
     const member = this.getMemberById(memberId);
@@ -3199,8 +3723,10 @@ class StoreService {
     const payment = this.data.payments.find(p => p.paymentId === paymentId && p.gymId === this.data.activeGymId);
     if (!payment || payment.status === 'void') return false;
 
+    const isAddOnReceipt = !payment.subscriptionId && /\(Add-On\)/i.test(payment.notes || '');
+    const shouldRestoreDues = restoreDues && !isAddOnReceipt;
     const prevPayment = JSON.parse(JSON.stringify(payment));
-    const member = restoreDues ? this.getMemberById(payment.memberId) : null;
+    const member = shouldRestoreDues ? this.getMemberById(payment.memberId) : null;
     const prevMember = member ? JSON.parse(JSON.stringify(member)) : null;
 
     const now = new Date();
@@ -3215,7 +3741,7 @@ class StoreService {
         voidedBy: payment.voidedBy
       }, true);
 
-      if (restoreDues && member) {
+      if (shouldRestoreDues && member) {
         member.totalOutstandingBalance = Math.max(0, Math.round(Number(member.totalOutstandingBalance || 0)) + Math.round(Number(payment.amount || 0)));
         const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
         Object.assign(member, cleanMember);
@@ -3907,10 +4433,93 @@ class StoreService {
     return true;
   }
 
+  // ─── Interactive Workout & Personal Record (PR) Logs ──────────────────────
+  getWorkoutLogs(memberId = null) {
+    const gymId = this.data.activeGymId;
+    let list = (this.data.workoutLogs || []).filter(w => w.gymId === gymId);
+    if (memberId) list = list.filter(w => w.memberId === memberId);
+    return [...list].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  getPersonalRecords(memberId) {
+    const logs = this.getWorkoutLogs(memberId);
+    const prMap = new Map();
+    for (const log of logs) {
+      const key = String(log.exercise || '').trim().toLowerCase();
+      if (!key) continue;
+      const prev = prMap.get(key);
+      const w = Number(log.weightKg || 0);
+      if (!prev || w > prev.weightKg || (w === prev.weightKg && (log.reps || 0) > prev.reps)) {
+        prMap.set(key, log);
+      }
+    }
+    return Array.from(prMap.values()).sort((a, b) => Number(b.weightKg || 0) - Number(a.weightKg || 0));
+  }
+
+  async addWorkoutLog({ memberId, exercise, weightKg = 0, sets = 3, reps = 10, notes = '', dateString = '' }) {
+    const member = this.getMemberById(memberId);
+    if (!member) throw new Error('Member not found');
+    const cleanExercise = String(exercise || '').trim().slice(0, 80);
+    if (!cleanExercise) throw new Error('Exercise name is required.');
+    const w = Math.max(0, Math.min(1000, Number(weightKg) || 0));
+    const s = Math.max(1, Math.min(50, Math.round(Number(sets) || 1)));
+    const r = Math.max(1, Math.min(500, Math.round(Number(reps) || 1)));
+
+    const prevBest = this.getWorkoutLogs(member.memberId)
+      .filter(l => String(l.exercise || '').trim().toLowerCase() === cleanExercise.toLowerCase())
+      .reduce((mx, l) => Math.max(mx, Number(l.weightKg || 0)), 0);
+
+    const record = {
+      logId: this._makeId('wlog', member.gymId),
+      gymId: member.gymId,
+      memberId: member.memberId,
+      memberName: String(member.fullName || 'Member').slice(0, 100),
+      exercise: cleanExercise,
+      weightKg: w,
+      sets: s,
+      reps: r,
+      dateString: this.parseDateYMD(dateString) || this._getLocalTodayYMD(),
+      notes: String(notes || '').trim().slice(0, 250),
+      recordedBy: String(this.data.currentUser?.fullName || member.fullName).slice(0, 100),
+      createdAtMs: Date.now()
+    };
+
+    if (!this.data.workoutLogs) this.data.workoutLogs = [];
+    this.data.workoutLogs.unshift(record);
+    try {
+      await this._fsSet('workoutLogs', record.logId, record, false, true);
+    } catch (err) {
+      this.data.workoutLogs = this.data.workoutLogs.filter(w => w.logId !== record.logId);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to save workout log.'));
+    }
+    this.logAudit('WORKOUT_LOGGED', `Logged ${cleanExercise} (${w}kg ${s}x${r}) for ${member.fullName}`);
+    this.save();
+    return { record, isNewPr: w > 0 && w > prevBest };
+  }
+
+  async deleteWorkoutLog(logId) {
+    if (!this.data.workoutLogs) return false;
+    const idx = this.data.workoutLogs.findIndex(w => w.logId === logId && w.gymId === this.data.activeGymId);
+    if (idx === -1) return false;
+    const removed = this.data.workoutLogs[idx];
+    this.data.workoutLogs.splice(idx, 1);
+    try {
+      await this._fsDelete('workoutLogs', logId, true);
+    } catch (err) {
+      this.data.workoutLogs.splice(idx, 0, removed);
+      this.save();
+      throw new Error(this._formatFirestoreError(err, 'Failed to delete workout log.'));
+    }
+    this.save();
+    return true;
+  }
+
   getDashboardKPIs() {
     this.recalculateAllMemberStatuses();
     const members = this.getMembers();
     const todayAttendance = this.getTodayAttendance();
+    const activeFloorCount = this.getActiveFloorAttendance().length;
     const finances = this.getFinancialReport();
     const leads = this.getLeads();
 
@@ -3928,6 +4537,7 @@ class StoreService {
       frozenMembers: frozen,
       openLeadsCount,
       todayAttendanceCount: todayAttendance.length,
+      activeFloorCount,
       monthlyCollectionsRupees: finances.grossCollectionsRupees,
       pendingDuesRupees: finances.pendingDuesRupees
     };
@@ -3974,6 +4584,9 @@ class StoreService {
       EmergencyRelation: m.emergencyContact?.relation || '',
       Goal: m.goal || '',
       Trainer: m.trainerName || '',
+      LockerNumber: m.lockerNumber || '',
+      PTLeft: m.ptSessionsRemaining || 0,
+      PTTotal: m.ptSessionsTotal || 0,
       JoiningDate: m.joiningDate,
       Status: m.status,
       PlanName: m.currentSubscription?.planName || 'None',
@@ -3988,11 +4601,16 @@ class StoreService {
     const rows = this.data.attendance.filter(a => a.gymId === this.data.activeGymId).map(a => ({
       AttendanceID: a.attendanceId,
       Date: a.dateString,
-      Time: a.checkInTime,
+      CheckInTime: a.checkInTime,
+      CheckOutTime: a.checkOutTime || '',
+      DurationMinutes: a.durationMinutes || 0,
+      PlannedMinutes: a.plannedDurationMinutes || 0,
+      Status: a.status || 'checked_out',
       MemberID: a.memberId,
       MemberName: a.memberName,
       Method: a.method,
       RecordedBy: a.recordedBy,
+      CheckedOutBy: a.checkedOutBy || '',
       OverrideUsed: a.overrideUsed ? 'YES' : 'NO',
       OverrideReason: a.overrideReason || ''
     }));
@@ -4248,7 +4866,14 @@ class StoreService {
         upiId: '',
         operatingHours: 'Morning: 06:00 AM – 11:30 AM • Evening: 04:30 PM – 10:30 PM',
         taxRatePercent: 0,
-        invoiceFooter: 'Thank you for training with us!'
+        invoiceFooter: 'Thank you for training with us!',
+        sessionTrackingMode: 'stopwatch',
+        defaultSessionMinutes: 60,
+        sessionAlertLeadMinutes: 10,
+        gymMaxCapacity: 60,
+        autoCheckoutHours: 4,
+        allowMemberSelfCheckIn: false,
+        classSchedule: ''
       }
     };
 
@@ -4326,7 +4951,7 @@ class StoreService {
     delete this.data.gyms[gymId];
 
     // Purge cached workspace records belonging to the deleted tenant
-    const tenantKeys = ['plans', 'members', 'attendance', 'payments', 'expenses', 'auditLogs', 'announcements', 'messages', 'leads', 'assessments', 'promos'];
+    const tenantKeys = ['plans', 'members', 'attendance', 'payments', 'expenses', 'auditLogs', 'announcements', 'messages', 'leads', 'assessments', 'promos', 'workoutLogs'];
     for (const key of tenantKeys) {
       if (Array.isArray(this.data[key])) {
         this.data[key] = this.data[key].filter(item => item.gymId !== gymId);
@@ -4376,7 +5001,8 @@ class StoreService {
       timestamp: new Date().toLocaleString()
     };
     this.data.auditLogs.unshift(entry);
-    if (gymId && gymId !== 'platform') {
+    const role = this.data.currentUser?.role;
+    if (gymId && gymId !== 'platform' && ['super_admin', 'gym_owner', 'receptionist', 'trainer'].includes(role)) {
       this._fsSet('auditLogs', entry.logId, entry, false);
     }
   }
