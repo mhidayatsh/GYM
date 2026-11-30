@@ -3,7 +3,7 @@ import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
 import { playSuccessChime, playAlertChime, playSoftWarningChime } from '../utils/audio.js';
 import { escapeHtml, getAvatarFallbackDataUrl, getContrastTextColor } from '../utils/media.js';
-import { generateQrDataUrl } from '../utils/qr.js';
+import { generateQrDataUrl, resolveMemberByQrToken } from '../utils/qr.js';
 import {
   getAttendanceTimerState,
   normalizeSessionTrackingMode,
@@ -13,6 +13,17 @@ import {
 const _warnedLeadIds = new Set();
 const _warnedOverstayIds = new Set();
 let _deskAttSig = '';
+let _activeQrCleanup = null;
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('hashchange', () => {
+    const route = window.location?.hash?.replace(/^#\/?/, '').split('?')[0] || '';
+    if (route !== 'checkin' && _activeQrCleanup) {
+      try { _activeQrCleanup(); } catch (_) {}
+      _activeQrCleanup = null;
+    }
+  });
+}
 
 function getDeskAttendanceSignature() {
   const active = store.getActiveFloorAttendance();
@@ -611,7 +622,7 @@ export function renderCheckIn() {
         </div>
         <form id="form-qr-manual-token" class="flex items-center gap-2 text-xs">
           <input type="text" id="input-qr-manual-token" placeholder="MEM-ID token (e.g. MEM-IFF-00214)" class="flex-1 min-w-0 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold bg-emerald-500 text-slate-950 shrink-0">Check In</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold brand-accent-btn shrink-0">Check In</button>
         </form>
       </div>
     </div>
@@ -619,6 +630,10 @@ export function renderCheckIn() {
 }
 
 export function initCheckInEvents() {
+  if (_activeQrCleanup) {
+    try { _activeQrCleanup(); } catch (_) {}
+    _activeQrCleanup = null;
+  }
   _deskAttSig = getDeskAttendanceSignature();
   const inputSearch = document.getElementById('input-member-search');
   const resultsBox = document.getElementById('checkin-search-results');
@@ -783,32 +798,64 @@ export function initCheckInEvents() {
   const qrModal = document.getElementById('modal-qr-scanner');
   const qrVideo = document.getElementById('qr-scanner-video');
   const qrStatus = document.getElementById('qr-scanner-status');
+  const qrDefaultStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 bg-slate-950/85 text-center text-[11px] text-slate-300 border-t border-white/10';
+  const qrErrorStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 bg-rose-950/95 text-center text-[11px] font-semibold text-rose-200 border-t border-rose-500/40';
   let _qrStream = null;
   let _qrRaf = null;
+  let _qrDelayTimer = null;
+  let _lastRejectedKey = '';
+  let _lastRejectedAt = 0;
+  let _emptyFramesSinceMiss = 0;
+  const QR_REJECT_COOLDOWN_MS = 4000;
+
+  const setQrBanner = (text, isError = false) => {
+    if (!qrStatus) return;
+    qrStatus.textContent = text;
+    qrStatus.className = isError ? qrErrorStatusCls : qrDefaultStatusCls;
+  };
 
   const stopQrScanner = () => {
     if (_qrRaf) { cancelAnimationFrame(_qrRaf); _qrRaf = null; }
+    if (_qrDelayTimer) { clearTimeout(_qrDelayTimer); _qrDelayTimer = null; }
     if (_qrStream) {
       _qrStream.getTracks().forEach(t => t.stop());
       _qrStream = null;
     }
     if (qrVideo) qrVideo.srcObject = null;
+    _lastRejectedKey = '';
+    _lastRejectedAt = 0;
+    _emptyFramesSinceMiss = 0;
     qrModal?.classList.add('hidden');
   };
+  _activeQrCleanup = stopQrScanner;
 
   document.getElementById('btn-close-qr-scanner')?.addEventListener('click', stopQrScanner);
   qrModal?.addEventListener('click', (e) => { if (e.target === qrModal) stopQrScanner(); });
 
-  const processQrToken = (rawToken) => {
-    const cleanId = String(rawToken || '').trim().replace(/^MEM-/i, '').trim().toLowerCase();
-    const found = store.getMembers().find(m =>
-      m.memberId.toLowerCase() === cleanId ||
-      (cleanId.length >= 6 && m.phone.includes(cleanId))
+  const processQrToken = (rawToken, { fromCamera = false } = {}) => {
+    const activeGym = store.getActiveGym();
+    const res = resolveMemberByQrToken(
+      rawToken,
+      store.getMembers(),
+      store.data.members || [],
+      activeGym,
+      (id) => store.getGymById(id)
     );
-    if (!found) {
-      showToast(`No member matches scanned token "${rawToken}"`, 'error');
+    if (!res.matched) {
+      const now = Date.now();
+      const rejectKey = res.lookupKey || res.displayToken || 'unknown';
+      const inCooldown = fromCamera && _lastRejectedKey === rejectKey && (now - _lastRejectedAt) < QR_REJECT_COOLDOWN_MS;
+      setQrBanner(res.message, true);
+      if (!inCooldown) {
+        _lastRejectedKey = rejectKey;
+        _lastRejectedAt = now;
+        playAlertChime();
+        showToast(res.message, 'error', 3500);
+      }
       return false;
     }
+
+    const found = res.member;
     stopQrScanner();
     selectMember(found);
     const activeOnFloor = store.getActiveFloorAttendance().find(a => a.memberId === found.memberId);
@@ -823,14 +870,18 @@ export function initCheckInEvents() {
   document.getElementById('form-qr-manual-token')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const val = document.getElementById('input-qr-manual-token')?.value;
-    if (val) processQrToken(val);
+    if (val) processQrToken(val, { fromCamera: false });
   });
 
   document.getElementById('btn-open-qr-scanner')?.addEventListener('click', async () => {
+    _lastRejectedKey = '';
+    _lastRejectedAt = 0;
+    _emptyFramesSinceMiss = 0;
+    setQrBanner('Initializing camera...', false);
     qrModal?.classList.remove('hidden');
     const manualInput = document.getElementById('input-qr-manual-token');
     if (!navigator.mediaDevices?.getUserMedia) {
-      if (qrStatus) qrStatus.textContent = 'Camera unavailable — enter/paste MEM-ID token below.';
+      setQrBanner('Camera unavailable — enter/paste MEM-ID token below.', false);
       manualInput?.focus();
       return;
     }
@@ -841,28 +892,48 @@ export function initCheckInEvents() {
         await qrVideo.play();
       }
       if (!('BarcodeDetector' in window)) {
-        if (qrStatus) qrStatus.textContent = 'Camera preview active (auto-QR requires Chrome/Android — type MEM-ID below).';
+        setQrBanner('Camera preview active (auto-QR requires Chrome/Android — type MEM-ID below).', false);
         manualInput?.focus();
         return;
       }
-      if (qrStatus) qrStatus.textContent = 'Point Member Portal QR code at camera...';
+      setQrBanner('Point Member Portal QR code at camera...', false);
       const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
       const tick = async () => {
-        if (!_qrStream || !qrVideo || qrVideo.readyState < 2) {
+        if (!_qrStream || !qrVideo || qrModal?.classList.contains('hidden')) return;
+        if (qrVideo.readyState < 2) {
           _qrRaf = requestAnimationFrame(tick);
           return;
         }
+        let sawRejectedFrame = false;
         try {
           const codes = await detector.detect(qrVideo);
           if (codes && codes.length > 0 && codes[0].rawValue) {
-            if (processQrToken(codes[0].rawValue)) return;
+            _emptyFramesSinceMiss = 0;
+            if (processQrToken(codes[0].rawValue, { fromCamera: true })) return;
+            sawRejectedFrame = true;
+          } else if (_lastRejectedKey) {
+            _emptyFramesSinceMiss += 1;
+            if (_emptyFramesSinceMiss > 35) {
+              _lastRejectedKey = '';
+              _lastRejectedAt = 0;
+              _emptyFramesSinceMiss = 0;
+              setQrBanner('Point Member Portal QR code at camera...', false);
+            }
           }
         } catch (_) {}
-        _qrRaf = requestAnimationFrame(tick);
+        if (!_qrStream || qrModal?.classList.contains('hidden')) return;
+        if (sawRejectedFrame) {
+          // Pause briefly after an unmatched scan so we never spin or flood UI alerts
+          _qrDelayTimer = setTimeout(() => {
+            _qrRaf = requestAnimationFrame(tick);
+          }, 450);
+        } else {
+          _qrRaf = requestAnimationFrame(tick);
+        }
       };
       _qrRaf = requestAnimationFrame(tick);
     } catch (err) {
-      if (qrStatus) qrStatus.textContent = `Camera permission blocked (${err.message}). Type MEM-ID below.`;
+      setQrBanner(`Camera permission blocked (${err.message}). Type MEM-ID below.`, false);
     }
   });
 

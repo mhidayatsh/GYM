@@ -88,17 +88,35 @@ function hexToRgbTuple(hex) {
 window.showToast = function(message, type = 'success', duration = 3500) {
   const container = document.getElementById('toast-container');
   if (!container) return;
+
+  const toastKey = `${type}::${String(message || '')}`;
+  const existing = Array.from(container.querySelectorAll('.toast')).find(
+    (el) => el.dataset.toastKey === toastKey && el.dataset.closing !== '1'
+  );
+  if (existing) return;
+
+  // Keep toast stack clean (max 3 visible notifications at once)
+  const activeToasts = Array.from(container.querySelectorAll('.toast')).filter(
+    (el) => el.dataset.closing !== '1'
+  );
+  while (activeToasts.length >= 3) {
+    const oldest = activeToasts.shift();
+    oldest?.remove();
+  }
+
   const icons = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  toast.dataset.toastKey = toastKey;
   toast.innerHTML = `
     <span class="material-symbols-outlined" style="font-size:20px;">${icons[type] || 'info'}</span>
     <span>${escapeHtml(message)}</span>
   `;
   container.appendChild(toast);
   setTimeout(() => {
+    toast.dataset.closing = '1';
     toast.style.animation = 'toastOut 0.3s ease-in forwards';
-    toast.addEventListener('animationend', () => toast.remove());
+    toast.addEventListener('animationend', () => toast.remove(), { once: true });
   }, duration);
 };
 
@@ -705,6 +723,8 @@ function handleNavigation() {
   if (forcePwdModal) {
     const mustChange = Boolean(isLiveFirebaseConfigured() && auth.isAuthenticated() && currentUser?.mustChangePassword);
     forcePwdModal.classList.toggle('hidden', !mustChange);
+    const pwdUserEl = document.getElementById('force-pwd-username');
+    if (pwdUserEl) pwdUserEl.value = currentUser?.email || currentUser?.phone || '';
   }
   const userRole = currentUser.role || 'guest';
 
