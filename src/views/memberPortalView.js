@@ -2,9 +2,13 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
-import { escapeHtml, buildWhatsAppLink } from '../utils/media.js';
+import { escapeHtml, buildWhatsAppLink, getContrastTextColor } from '../utils/media.js';
 import { playSuccessChime, playSoftWarningChime } from '../utils/audio.js';
-import { generateQrDataUrl } from '../utils/qr.js';
+import {
+  generateQrDataUrl,
+  getDynamicQrWindowState,
+  createDynamicMemberQrToken
+} from '../utils/qr.js';
 import { calculateAgeYears, formatMemberAddress } from '../utils/kyc.js';
 import { POPULAR_EXERCISES, parseClassScheduleLines } from '../utils/workoutPresets.js';
 import {
@@ -767,6 +771,9 @@ export function renderMemberPortal() {
 
   const darkStatusBadge = renderStatusBadge(subStatus, 'dark');
   const lightStatusBadge = renderStatusBadge(subStatus, 'light');
+  const dynamicQrWin = getDynamicQrWindowState(Date.now());
+  const dynamicQrToken = createDynamicMemberQrToken({ member, gym, nowMs: Date.now() });
+  const dynamicQrImgUrl = generateQrDataUrl(dynamicQrToken, 200);
 
   return `
     <div class="flex justify-center w-full min-w-0 sm:py-4 animate-fadeIn">
@@ -1205,16 +1212,45 @@ export function renderMemberPortal() {
                   ` : ''}
                 </div>
 
-                <!-- High Contrast Offline QR Code -->
-                <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-4">
-                  <img src="${generateQrDataUrl(`MEM-${member.memberId}`, 200)}" alt="Pass QR" class="w-44 h-44 sm:w-48 sm:h-48 object-contain"/>
+                <!-- Rotating Anti-Screenshot QR Code -->
+                <div class="w-full flex flex-col items-center mb-4">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold mb-2.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    <span>Live Rotating Pass (Anti-Screenshot)</span>
+                  </div>
+                  <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                    <img
+                      id="portal-pass-qr-img"
+                      data-qr-slot="${dynamicQrWin.slot}"
+                      src="${dynamicQrImgUrl}"
+                      alt="Live Rotating Pass QR"
+                      class="w-44 h-44 sm:w-48 sm:h-48 object-contain"
+                    />
+                  </div>
+                  <div class="w-48 sm:w-52 mt-2.5 space-y-1">
+                    <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600">
+                      <span class="flex items-center gap-1">
+                        <span class="material-symbols-outlined text-xs text-slate-500">schedule</span>
+                        <span id="portal-pass-qr-countdown" class="font-mono">Refreshes in ${dynamicQrWin.secondsRemaining}s</span>
+                      </span>
+                      <button type="button" id="btn-refresh-dynamic-qr" class="text-emerald-700 hover:underline font-bold">Refresh</button>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div id="portal-pass-qr-progress" class="h-full rounded-full transition-all duration-300" style="width:${dynamicQrWin.progressPct}%; background:${primaryColor};"></div>
+                    </div>
+                  </div>
                 </div>
 
-                <div class="text-center mb-4">
-                  <div class="text-xl font-black text-slate-950">${escapeHtml(member.fullName)}</div>
-                  <div class="font-mono text-xs font-bold text-emerald-700 mt-0.5">MEMBER ID: ${escapeHtml(member.memberId)}</div>
-                  <div class="text-[11px] text-slate-500 mt-1">
-                    ${sub ? `${escapeHtml(sub.planName)} • Valid until ${escapeHtml(sub.endDate || 'N/A')}` : 'No Active Plan Assigned'}
+                <div class="flex items-center gap-3 mb-4 max-w-xs justify-center">
+                  ${avatarUrl
+                    ? `<img src="${escapeHtml(avatarUrl)}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" alt="${escapeHtml(member.fullName)}" />`
+                    : `<div class="w-12 h-12 rounded-xl flex items-center justify-center text-sm font-bold shrink-0" style="background:${primaryColor}; color:${getContrastTextColor(primaryColor)};">${escapeHtml(avatarInitials)}</div>`}
+                  <div class="text-left min-w-0">
+                    <div class="text-lg font-bold text-slate-950 truncate">${escapeHtml(member.fullName)}</div>
+                    <div class="font-mono text-xs font-bold text-emerald-700">ID: ${escapeHtml(member.memberId)}</div>
+                    <div class="text-[11px] text-slate-500 truncate">
+                      ${sub ? `${escapeHtml(sub.planName)} • Till ${escapeHtml(sub.endDate || 'N/A')}` : 'No Active Plan Assigned'}
+                    </div>
                   </div>
                 </div>
 
@@ -1222,10 +1258,10 @@ export function renderMemberPortal() {
                 <div class="w-full pt-3 border-t border-slate-200 grid grid-cols-2 gap-2 text-[10px]">
                   <div class="p-2.5 rounded-xl bg-slate-100 text-left min-w-0 flex items-center justify-between gap-1.5">
                     <div class="min-w-0">
-                      <span class="text-slate-500 block uppercase font-bold">Gate Token</span>
-                      <span class="font-mono font-extrabold text-slate-900 break-all">MEM-${escapeHtml(member.memberId)}</span>
+                      <span class="text-slate-500 block uppercase font-bold">Desk Backup ID</span>
+                      <span class="font-mono font-extrabold text-slate-900 break-all">${escapeHtml(member.memberId)}</span>
                     </div>
-                    <button type="button" id="btn-copy-gate-token" data-token="MEM-${escapeHtml(member.memberId)}" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-700 shrink-0" title="Copy Token">
+                    <button type="button" id="btn-copy-gate-token" data-token="MEM-${escapeHtml(member.memberId)}" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-emerald-700 shrink-0" title="Copy Desk Backup Token">
                       <span class="material-symbols-outlined text-sm">content_copy</span>
                     </button>
                   </div>
@@ -1251,17 +1287,17 @@ export function renderMemberPortal() {
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-300">
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-start gap-2">
-                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-black text-[10px] shrink-0">1</span>
-                    <span>Show this QR code or tell receptionist your Gate Token (<strong class="text-white font-mono">MEM-${escapeHtml(member.memberId)}</strong>).</span>
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold text-[10px] shrink-0">1</span>
+                    <span>Show this live rotating QR at reception (auto-refreshes every 60s to block screenshots; backup ID: <strong class="text-white font-mono">${escapeHtml(member.memberId)}</strong>).</span>
                   </div>
                   <div class="p-2.5 rounded-xl bg-slate-950/70 border border-white/5 flex items-start gap-2">
-                    <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-black text-[10px] shrink-0">2</span>
-                    <span>Desk confirms entry in 1 tap — your <strong class="text-white">Checked In Today ✓</strong> badge &amp; streak update live.</span>
+                    <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold text-[10px] shrink-0">2</span>
+                    <span>Desk verifies your photo &amp; entry in 1 tap — your <strong class="text-white">Checked In Today</strong> badge &amp; timer update live.</span>
                   </div>
                 </div>
               </div>
 
-              <button type="button" id="btn-pass-renew-cta" class="w-full py-3 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg transition-all ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? 'text-slate-950' : 'bg-slate-900 hover:bg-slate-800 text-white border border-white/10'}" ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? `style="background:${primaryColor};"` : ''}>
+              <button type="button" id="btn-pass-renew-cta" class="w-full py-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? '' : 'bg-slate-900 hover:bg-slate-800 text-white border border-white/10'}" ${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? `style="background:${primaryColor}; color:${getContrastTextColor(primaryColor)};"` : ''}>
                 <span class="material-symbols-outlined text-base">autorenew</span>
                 <span>${(subStatus === 'expired' || subStatus === 'expiring_soon' || subStatus === 'none') ? 'Renew Membership & Keep Gate Active' : 'Upgrade / Extend Membership Plan →'}</span>
               </button>
@@ -2381,9 +2417,36 @@ export function initMemberPortalEvents() {
     }
   };
 
+  // Live 1s Rotating QR Pass + Workout Timer Updater
+  const tickPortalDynamicQr = (forceRefresh = false) => {
+    const m = auth.getLinkedMember();
+    const g = store.getActiveGym();
+    if (!m || !g) return;
+    const win = getDynamicQrWindowState(Date.now());
+    const countEl = document.getElementById('portal-pass-qr-countdown');
+    const barEl = document.getElementById('portal-pass-qr-progress');
+    const qrImg = document.getElementById('portal-pass-qr-img');
+    if (countEl) countEl.textContent = `Refreshes in ${win.secondsRemaining}s`;
+    if (barEl) barEl.style.width = `${win.progressPct}%`;
+    if (qrImg && (forceRefresh || qrImg.dataset.qrSlot !== String(win.slot))) {
+      const token = createDynamicMemberQrToken({ member: m, gym: g, nowMs: Date.now() });
+      qrImg.src = generateQrDataUrl(token, 200);
+      qrImg.dataset.qrSlot = String(win.slot);
+    }
+  };
+
   tickPortalSessionTimer();
-  const portalTimerInterval = window.setInterval(tickPortalSessionTimer, 1000);
+  tickPortalDynamicQr();
+  const portalTimerInterval = window.setInterval(() => {
+    tickPortalDynamicQr();
+    tickPortalSessionTimer();
+  }, 1000);
   window.setFitpulseViewCleanup?.(() => window.clearInterval(portalTimerInterval));
+
+  document.getElementById('btn-refresh-dynamic-qr')?.addEventListener('click', () => {
+    tickPortalDynamicQr(true);
+    showToast('Live Pass QR synchronized.', 'info', 1800);
+  });
 
   if (_portalActiveTab === 'messages') {
     const chatScroll = document.getElementById('portal-chat-scroll');

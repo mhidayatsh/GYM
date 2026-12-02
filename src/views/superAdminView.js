@@ -989,7 +989,7 @@ export function initSuperAdminEvents() {
         tier,
         status,
         billingCycle: billing,
-        expiresAt: expiry || undefined,
+        expiresAt: expiry ? expiry : null,
         pricePaid: tierPrices[tier] || 0,
         suspendedReason: status === 'suspended' ? (reason || 'Suspended by Platform Admin') : null
       });

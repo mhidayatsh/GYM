@@ -14,6 +14,25 @@ const _warnedLeadIds = new Set();
 const _warnedOverstayIds = new Set();
 let _deskAttSig = '';
 let _activeQrCleanup = null;
+let _selectedDeskMemberId = '';
+let _lastScanVerification = null; // { memberId, gymId, mode, methodLabel, atMs }
+
+function getStrictQrMode(gymId) {
+  if (!gymId || typeof localStorage === 'undefined') return true;
+  try {
+    const val = localStorage.getItem(`fitpulse_strict_qr_${gymId}`);
+    return val === null ? true : val !== '0';
+  } catch (_) {
+    return true;
+  }
+}
+
+function setStrictQrMode(gymId, enabled) {
+  if (!gymId || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(`fitpulse_strict_qr_${gymId}`, enabled ? '1' : '0');
+  } catch (_) {}
+}
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('hashchange', () => {
@@ -110,8 +129,21 @@ export function renderCheckIn() {
 
   const hashParts = window.location.hash.split('?');
   const requestedMemberId = hashParts[1] ? new URLSearchParams(hashParts[1]).get('member') : null;
-  const firstMember = (requestedMemberId && members.find(m => m.memberId === requestedMemberId)) || members[0] || null;
+  if (requestedMemberId) _selectedDeskMemberId = requestedMemberId;
+  const firstMember =
+    (requestedMemberId && members.find(m => m.memberId === requestedMemberId)) ||
+    (_selectedDeskMemberId && members.find(m => m.memberId === _selectedDeskMemberId)) ||
+    members[0] ||
+    null;
   const expiredSample = members.find(m => m.currentSubscription?.status === 'expired') || null;
+  const strictQrDefault = getStrictQrMode(gym.gymId);
+  const scanStampActive = Boolean(
+    firstMember &&
+    _lastScanVerification &&
+    _lastScanVerification.gymId === gym.gymId &&
+    _lastScanVerification.memberId === firstMember.memberId &&
+    (Date.now() - _lastScanVerification.atMs) < 25000
+  );
   const todayMap = new Map();
   for (const a of todayAttendance) {
     if (!todayMap.has(a.memberId) || a.status === 'active') todayMap.set(a.memberId, a);
@@ -313,24 +345,37 @@ export function renderCheckIn() {
 
           <div>
             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
-              <div class="flex items-center gap-3 sm:gap-4 min-w-0">
-                <img 
-                  id="target-member-photo"
-                  src="${escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor))}" 
-                  class="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-white/10 shrink-0"
-                  alt="${escapeHtml(firstMember.fullName)}"
-                />
+              <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                <button type="button" id="btn-desk-photo-zoom" class="relative group shrink-0 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500/60" title="Click to enlarge member verification photo">
+                  <img 
+                    id="target-member-photo"
+                    src="${escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor))}" 
+                    class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-white/15 group-hover:border-emerald-400/70 transition-colors"
+                    alt="${escapeHtml(firstMember.fullName)}"
+                  />
+                  <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-white/10 text-[9px] font-semibold text-slate-200 flex items-center gap-0.5">
+                    <span class="material-symbols-outlined text-[11px]">zoom_in</span>
+                  </span>
+                </button>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h2 id="target-member-name" class="text-xl sm:text-2xl font-bold text-white tracking-tight">${escapeHtml(firstMember.fullName)}</h2>
                     <span id="target-member-badge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide ${firstMember.currentSubscription?.status === 'frozen' ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30' : firstMember.currentSubscription?.status === 'expired' ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'}">
                       ${firstMember.currentSubscription?.status === 'frozen' ? 'FROZEN' : firstMember.currentSubscription?.status === 'expired' ? 'EXPIRED' : 'ACTIVE'}
                     </span>
+                    <span id="target-photo-verify-pill" class="px-2 py-0.5 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 ${firstMember.photoUrl ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/25' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">
+                      <span class="material-symbols-outlined text-xs">${firstMember.photoUrl ? 'verified_user' : 'no_photography'}</span>
+                      <span>${firstMember.photoUrl ? 'Photo on File' : 'No Photo — Check Govt ID'}</span>
+                    </span>
                   </div>
-                  <div class="text-xs sm:text-sm font-mono text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2">
+                  <div class="text-xs sm:text-sm font-mono text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
                     <span>ID: <span id="target-member-id" class="text-slate-200 font-bold whitespace-nowrap">${escapeHtml(firstMember.memberId)}</span></span>
                     <span class="text-slate-600">•</span>
                     <span>Phone: <span id="target-member-phone" class="whitespace-nowrap text-slate-300">${escapeHtml(firstMember.phone)}</span></span>
+                  </div>
+                  <div id="desk-verification-stamp" class="${scanStampActive ? 'mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300' : 'hidden'}">
+                    <span class="material-symbols-outlined text-sm">qr_code_2</span>
+                    <span id="desk-verification-stamp-text">${scanStampActive ? `${escapeHtml(_lastScanVerification.methodLabel)} — Verify face matches photo` : ''}</span>
                   </div>
                 </div>
               </div>
@@ -616,14 +661,42 @@ export function renderCheckIn() {
         </div>
         <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-white/10 aspect-video flex items-center justify-center">
           <video id="qr-scanner-video" class="w-full h-full object-cover" autoplay muted playsinline></video>
-          <div id="qr-scanner-status" class="absolute inset-x-0 bottom-0 p-2.5 bg-slate-950/80 text-center text-[11px] text-cyan-300">
+          <div id="qr-scanner-status" class="absolute inset-x-0 bottom-0 p-2.5 bg-slate-950/85 text-center text-[11px] text-slate-300 border-t border-white/10">
             Initializing camera...
           </div>
         </div>
+        <label class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-white/10 cursor-pointer text-[11px]">
+          <div class="min-w-0">
+            <div class="font-semibold text-white flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-sm text-emerald-400">shield</span>
+              <span>Anti-Screenshot Guard (Live 60s QR Only)</span>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Blocks WhatsApp screenshots &amp; static QR images on camera</div>
+          </div>
+          <input type="checkbox" id="toggle-strict-qr-mode" ${strictQrDefault ? 'checked' : ''} class="rounded bg-slate-900 border-white/20 text-emerald-500 h-4 w-4 shrink-0" />
+        </label>
         <form id="form-qr-manual-token" class="flex items-center gap-2 text-xs">
-          <input type="text" id="input-qr-manual-token" placeholder="MEM-ID token (e.g. MEM-IFF-00214)" class="flex-1 min-w-0 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
-          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold brand-accent-btn shrink-0">Check In</button>
+          <input type="text" id="input-qr-manual-token" placeholder="Manual Backup ID (e.g. IFF-00214 or phone)" class="flex-1 min-w-0 px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white font-mono" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl font-bold brand-accent-btn shrink-0">Verify &amp; Enter</button>
         </form>
+      </div>
+    </div>
+
+    <!-- Desk Member Photo Lightbox Modal (Visual Anti-Proxy Check) -->
+    <div id="modal-desk-photo-zoom" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+      <div class="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-xs p-5 shadow-2xl animate-scaleUp text-center space-y-3">
+        <div class="flex items-center justify-between pb-2 border-b border-white/5">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Desk Visual Verification</span>
+          <button type="button" id="btn-close-desk-photo-zoom" class="text-slate-400 hover:text-white p-1">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+        <img id="zoom-member-photo-img" src="${firstMember ? escapeHtml(firstMember.photoUrl || getAvatarFallbackDataUrl(firstMember.fullName, primaryColor)) : ''}" alt="" class="w-56 h-56 mx-auto rounded-2xl object-cover border-2 border-white/15 bg-slate-950" />
+        <div>
+          <div id="zoom-member-photo-name" class="text-base font-bold text-white">${firstMember ? escapeHtml(firstMember.fullName) : ''}</div>
+          <div id="zoom-member-photo-meta" class="text-xs font-mono text-slate-400 mt-0.5">${firstMember ? `${escapeHtml(firstMember.memberId)} • ${escapeHtml(firstMember.currentSubscription?.planName || 'No Active Plan')}` : ''}</div>
+          <p class="text-[11px] text-emerald-400 mt-1.5">Confirm athlete face matches profile before entry.</p>
+        </div>
       </div>
     </div>
   `;
@@ -798,8 +871,8 @@ export function initCheckInEvents() {
   const qrModal = document.getElementById('modal-qr-scanner');
   const qrVideo = document.getElementById('qr-scanner-video');
   const qrStatus = document.getElementById('qr-scanner-status');
-  const qrDefaultStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 bg-slate-950/85 text-center text-[11px] text-slate-300 border-t border-white/10';
-  const qrErrorStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 bg-rose-950/95 text-center text-[11px] font-semibold text-rose-200 border-t border-rose-500/40';
+  const qrDefaultStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 text-center text-[11px] border-t border-white/10';
+  const qrErrorStatusCls = 'absolute inset-x-0 bottom-0 p-2.5 text-center text-[11px] font-semibold border-t border-rose-500/40';
   let _qrStream = null;
   let _qrRaf = null;
   let _qrDelayTimer = null;
@@ -812,6 +885,8 @@ export function initCheckInEvents() {
     if (!qrStatus) return;
     qrStatus.textContent = text;
     qrStatus.className = isError ? qrErrorStatusCls : qrDefaultStatusCls;
+    qrStatus.style.backgroundColor = isError ? 'rgba(127, 29, 29, 0.94)' : 'rgba(9, 9, 11, 0.88)';
+    qrStatus.style.color = isError ? '#fecdd3' : '#e2e8f0';
   };
 
   const stopQrScanner = () => {
@@ -832,37 +907,73 @@ export function initCheckInEvents() {
   document.getElementById('btn-close-qr-scanner')?.addEventListener('click', stopQrScanner);
   qrModal?.addEventListener('click', (e) => { if (e.target === qrModal) stopQrScanner(); });
 
+  const strictToggleEl = document.getElementById('toggle-strict-qr-mode');
+  strictToggleEl?.addEventListener('change', (e) => {
+    const g = store.getActiveGym();
+    setStrictQrMode(g?.gymId, Boolean(e.target.checked));
+    _lastRejectedKey = '';
+    _lastRejectedAt = 0;
+    setQrBanner(
+      e.target.checked
+        ? 'Anti-Screenshot Guard ON — scan member\'s live 60s Pass QR.'
+        : 'Legacy QR Mode — accepts printed cards & live rotating passes.',
+      false
+    );
+  });
+
+  // Photo Zoom Lightbox for Visual Face Check
+  const zoomModal = document.getElementById('modal-desk-photo-zoom');
+  const closeZoomModal = () => zoomModal?.classList.add('hidden');
+  document.getElementById('btn-desk-photo-zoom')?.addEventListener('click', () => zoomModal?.classList.remove('hidden'));
+  document.getElementById('btn-close-desk-photo-zoom')?.addEventListener('click', closeZoomModal);
+  zoomModal?.addEventListener('click', (e) => { if (e.target === zoomModal) closeZoomModal(); });
+
   const processQrToken = (rawToken, { fromCamera = false } = {}) => {
     const activeGym = store.getActiveGym();
+    const strictDynamicOnly = fromCamera ? getStrictQrMode(activeGym?.gymId) : false;
     const res = resolveMemberByQrToken(
       rawToken,
       store.getMembers(),
       store.data.members || [],
       activeGym,
-      (id) => store.getGymById(id)
+      (id) => store.getGymById(id),
+      { strictDynamicOnly }
     );
     if (!res.matched) {
       const now = Date.now();
-      const rejectKey = res.lookupKey || res.displayToken || 'unknown';
+      const rejectKey = `${res.reason || 'err'}:${res.lookupKey || res.displayToken || 'unknown'}`;
       const inCooldown = fromCamera && _lastRejectedKey === rejectKey && (now - _lastRejectedAt) < QR_REJECT_COOLDOWN_MS;
+      if (res.member && (res.reason === 'expired_qr' || res.reason === 'static_blocked' || res.reason === 'invalid_signature')) {
+        selectMember(res.member);
+      }
       setQrBanner(res.message, true);
       if (!inCooldown) {
         _lastRejectedKey = rejectKey;
         _lastRejectedAt = now;
         playAlertChime();
-        showToast(res.message, 'error', 3500);
+        showToast(res.message, 'error', 4000);
       }
       return false;
     }
 
     const found = res.member;
+    const verifiedMethod = res.verificationMode === 'dynamic_qr'
+      ? 'Live Rotating QR Pass'
+      : 'Desk Token Entry';
+    _lastScanVerification = {
+      memberId: found.memberId,
+      gymId: activeGym?.gymId || '',
+      mode: res.verificationMode,
+      methodLabel: res.verificationMode === 'dynamic_qr' ? 'Verified via Live 60s QR' : 'Verified via Desk Backup Token',
+      atMs: Date.now()
+    };
     stopQrScanner();
     selectMember(found);
     const activeOnFloor = store.getActiveFloorAttendance().find(a => a.memberId === found.memberId);
     if (activeOnFloor) {
       triggerCheckOut(activeOnFloor.attendanceId);
     } else {
-      triggerCheckIn(found.memberId, '', 'Member QR Pass Scan');
+      triggerCheckIn(found.memberId, '', verifiedMethod);
     }
     return true;
   };
@@ -1095,6 +1206,7 @@ function setConfirmBtnState(btnConfirm, accent, { disabled, label, icon = 'bolt'
 }
 
 function selectMember(member) {
+  _selectedDeskMemberId = member?.memberId || '';
   const gym = store.getActiveGym();
   const accent = gym.branding?.primaryColor || '#10b981';
   const allowMulti = Boolean(gym.settings?.allowMultipleDailyCheckIns);
@@ -1120,7 +1232,39 @@ function selectMember(member) {
     btnCheckout.setAttribute('data-att-id', activeOpenSession ? activeOpenSession.attendanceId : '');
   }
 
-  if (photo) photo.src = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, accent);
+  const photoSrc = member.photoUrl || getAvatarFallbackDataUrl(member.fullName, accent);
+  if (photo) photo.src = photoSrc;
+  const photoVerifyPill = document.getElementById('target-photo-verify-pill');
+  if (photoVerifyPill) {
+    photoVerifyPill.className = member.photoUrl
+      ? 'px-2 py-0.5 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/25'
+      : 'px-2 py-0.5 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    photoVerifyPill.innerHTML = `<span class="material-symbols-outlined text-xs">${member.photoUrl ? 'verified_user' : 'no_photography'}</span><span>${member.photoUrl ? 'Photo on File' : 'No Photo — Check Govt ID'}</span>`;
+  }
+  const zoomImg = document.getElementById('zoom-member-photo-img');
+  const zoomName = document.getElementById('zoom-member-photo-name');
+  const zoomMeta = document.getElementById('zoom-member-photo-meta');
+  if (zoomImg) zoomImg.src = photoSrc;
+  if (zoomName) zoomName.textContent = member.fullName;
+  if (zoomMeta) zoomMeta.textContent = `${member.memberId} • ${member.currentSubscription?.planName || 'No Active Plan'}`;
+  const scanStamp = document.getElementById('desk-verification-stamp');
+  const scanStampText = document.getElementById('desk-verification-stamp-text');
+  const hasFreshScanStamp = Boolean(
+    _lastScanVerification &&
+    _lastScanVerification.gymId === gym.gymId &&
+    _lastScanVerification.memberId === member.memberId &&
+    (Date.now() - _lastScanVerification.atMs) < 25000
+  );
+  if (scanStamp) {
+    scanStamp.className = hasFreshScanStamp
+      ? 'mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300'
+      : 'hidden';
+  }
+  if (scanStampText) {
+    scanStampText.textContent = hasFreshScanStamp
+      ? `${_lastScanVerification.methodLabel} — Verify face matches photo`
+      : '';
+  }
   if (name) name.textContent = member.fullName;
   if (idEl) idEl.textContent = member.memberId;
   if (phone) phone.textContent = member.phone;

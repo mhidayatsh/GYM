@@ -1018,6 +1018,64 @@ class StoreService {
     };
   }
 
+  _normalizeGymSubscriptionTier(sub = {}) {
+    const validTiers = ['trial', 'standard', 'professional', 'white_label_pro'];
+    const validStatuses = ['active', 'trial', 'suspended', 'cancelled'];
+    const validCycles = ['monthly', 'annual'];
+    const tier = validTiers.includes(sub?.tier) ? sub.tier : 'trial';
+    const status = validStatuses.includes(sub?.status) ? sub.status : (tier === 'trial' ? 'trial' : 'active');
+    const rawPrice = Number(sub?.pricePaid ?? 0);
+    const pricePaid = Number.isFinite(rawPrice) ? Math.max(0, Math.min(10000000, rawPrice)) : 0;
+    const billingCycle = validCycles.includes(sub?.billingCycle) ? sub.billingCycle : 'monthly';
+    const out = {
+      tier,
+      pricePaid,
+      status,
+      billingCycle,
+      suspendedReason: sub?.suspendedReason == null ? null : String(sub.suspendedReason).slice(0, 300)
+    };
+    if (sub?.expiresAt !== undefined) {
+      out.expiresAt = sub.expiresAt == null ? null : String(sub.expiresAt).trim().slice(0, 60);
+    }
+    if (sub?.startedAt !== undefined) {
+      out.startedAt = sub.startedAt == null ? null : String(sub.startedAt).trim().slice(0, 60);
+    }
+    if (sub?.trialEndsAt !== undefined) {
+      out.trialEndsAt = sub.trialEndsAt == null ? null : String(sub.trialEndsAt).trim().slice(0, 60);
+    }
+    if (sub?.featureOverrides !== undefined) {
+      if (sub.featureOverrides && typeof sub.featureOverrides === 'object' && !Array.isArray(sub.featureOverrides)) {
+        const cleanOverrides = {};
+        Object.entries(sub.featureOverrides).slice(0, 50).forEach(([k, v]) => {
+          cleanOverrides[String(k).slice(0, 64)] = Boolean(v);
+        });
+        out.featureOverrides = cleanOverrides;
+      } else {
+        out.featureOverrides = null;
+      }
+    }
+    return out;
+  }
+
+  _buildCleanGymDocument(gym, prevSnapshot = null) {
+    const src = gym || prevSnapshot || {};
+    const rawEmail = String(src.email || '').trim().slice(0, 120);
+    const emailOk = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail);
+    return {
+      gymId: String(src.gymId || prevSnapshot?.gymId || '').trim().slice(0, 64),
+      gymName: String(src.gymName || prevSnapshot?.gymName || 'FitPulse Gym').trim().slice(0, 120) || 'FitPulse Gym',
+      legalEntity: String(src.legalEntity || '').trim().slice(0, 150),
+      slug: String(src.slug || src.gymId || 'workspace').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 80) || 'workspace',
+      ownerUid: String(src.ownerUid || prevSnapshot?.ownerUid || '').trim().slice(0, 128),
+      phone: String(src.phone || '').trim().slice(0, 25),
+      email: emailOk ? rawEmail : '',
+      address: this._normalizeGymAddress(src.address || {}),
+      subscriptionTier: this._normalizeGymSubscriptionTier(src.subscriptionTier || prevSnapshot?.subscriptionTier || {}),
+      branding: this._normalizeGymBranding(src.branding || {}, src),
+      settings: this._normalizeGymSettings(src.settings || {})
+    };
+  }
+
   _normalizeSubscriptionMap(sub, gymId = '') {
     if (!sub || typeof sub !== 'object') return null;
     const todayStr = new Date().toISOString().split('T')[0];
@@ -1224,23 +1282,47 @@ class StoreService {
         return;
       }
       const validMime = val.startsWith('data:image/png;base64,') || val.startsWith('data:image/jpeg;base64,') || val.startsWith('data:image/webp;base64,');
-      if (!validMime) {
+      if (!validMime || val.length <= 23) {
         reasons.push(`${label} invalid image ref prefix "${val.slice(0, 32)}"`);
       } else if (val.length > 120000) {
         reasons.push(`${label} base64 length ${val.length} > 120000`);
-      } else if (/[<>\"']/.test(val)) {
-        reasons.push(`${label} contains forbidden quote/angle chars`);
+      } else if (/[<>\"'\s]/.test(val.slice(22, Math.min(val.length, 64)))) {
+        reasons.push(`${label} header contains forbidden quote/angle/whitespace chars`);
       }
     };
 
     const isDateOnly = (s) => typeof s === 'string' && s.length === 10 && /^\d{4}-\d{2}-\d{2}$/.test(s);
     const isValidEmail = (s) => typeof s === 'string' && s.length >= 5 && s.length <= 120 && /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(s);
     const isPlainMap = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+    const isTimestampLike = (v) => Boolean(v && typeof v === 'object' && typeof v.toDate === 'function');
+    const stableJson = (v) => {
+      if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
+      return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
+    };
     const checkOptStr = (obj, field, maxLen, minLen = 0, label = field) => {
       if (!(field in obj) || (minLen === 0 && obj[field] === null)) return;
       if (typeof obj[field] !== 'string' || obj[field].length < minLen || obj[field].length > maxLen) {
         reasons.push(`${label} invalid (type=${typeof obj[field]}, len=${typeof obj[field] === 'string' ? obj[field].length : 'na'}, range=${minLen}..${maxLen})`);
       }
+    };
+    const checkOptInt = (obj, field, maxVal, label = field, allowNull = true) => {
+      const val = field in obj ? obj[field] : (allowNull ? 0 : undefined);
+      if (allowNull && val === null) return;
+      if (!Number.isInteger(val) || val < 0 || val > maxVal) {
+        reasons.push(`${label}=${val} invalid int (expected 0..${maxVal}${allowNull ? ' or null' : ''})`);
+      }
+    };
+    const checkOptNum = (obj, field, minVal, maxVal, label = field, allowNull = true) => {
+      if (allowNull && (!(field in obj) || obj[field] === null)) return;
+      const val = obj[field];
+      if (typeof val !== 'number' || !Number.isFinite(val) || val < minVal || val > maxVal) {
+        reasons.push(`${label}=${val} invalid number (expected ${minVal}..${maxVal})`);
+      }
+    };
+    const checkOptBool = (obj, field, label = field, allowNull = true) => {
+      const val = field in obj ? obj[field] : (allowNull ? false : undefined);
+      if (typeof val === 'boolean' || (allowNull && val === null)) return;
+      reasons.push(`${label}=${val} invalid bool`);
     };
 
     if (collectionName === 'members') {
@@ -1379,34 +1461,175 @@ class StoreService {
       const extra = Object.keys(effective).filter((k) => !gAllowed.includes(k));
       if (missing.length) reasons.push(`gyms missing keys: ${missing.join(',')}`);
       if (extra.length) reasons.push(`gyms disallowed keys: ${extra.join(',')}`);
+      if (effective.gymId !== docId || docId.length > 64 || docId === 'platform') {
+        reasons.push(`gyms.gymId="${effective.gymId}" mismatch with docId="${docId}"`);
+      }
+      if (typeof effective.gymName !== 'string' || effective.gymName.length < 1 || effective.gymName.length > 120) {
+        reasons.push(`gyms.gymName invalid (len=${String(effective.gymName || '').length})`);
+      }
+      if (typeof effective.ownerUid !== 'string' || effective.ownerUid.length < 1 || effective.ownerUid.length > 128) {
+        reasons.push(`gyms.ownerUid invalid`);
+      }
       if (existingDoc && userDoc?.role !== 'super_admin') {
-        const stableJson = (v) => {
-          if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
-          return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(',')}}`;
-        };
         if (effective.gymId !== existingDoc.gymId) reasons.push('gyms.gymId changed');
         if (effective.ownerUid !== existingDoc.ownerUid) reasons.push(`gyms.ownerUid changed "${existingDoc.ownerUid}" -> "${effective.ownerUid}"`);
         if (stableJson(effective.subscriptionTier) !== stableJson(existingDoc.subscriptionTier)) {
           reasons.push('gyms.subscriptionTier differs from Firestore resource.data');
         }
       }
-      if (effective.subscriptionTier) {
-        const stAllowed = ['tier', 'pricePaid', 'status', 'expiresAt', 'billingCycle', 'startedAt', 'trialEndsAt', 'featureOverrides', 'suspendedReason'];
-        const stExtra = Object.keys(effective.subscriptionTier).filter((k) => !stAllowed.includes(k));
-        if (stExtra.length) reasons.push(`gyms.subscriptionTier extra keys: ${stExtra.join(',')}`);
+      const le = effective.legalEntity ?? '';
+      const sl = effective.slug ?? '';
+      const ph = effective.phone ?? '';
+      if (!existingDoc || le !== (existingDoc.legalEntity ?? '') || sl !== (existingDoc.slug ?? '') || ph !== (existingDoc.phone ?? '')) {
+        if (typeof le !== 'string' || typeof sl !== 'string' || typeof ph !== 'string' || (le.length + sl.length + ph.length) > 255) {
+          reasons.push(`gyms legalEntity+slug+phone invalid (sum=${typeof le === 'string' && typeof sl === 'string' && typeof ph === 'string' ? le.length + sl.length + ph.length : 'non-str'})`);
+        }
       }
-      if (effective.branding) {
-        const bAllowed = ['isWhiteLabelActive', 'logoText', 'subText', 'logoUrl', 'primaryColor', 'secondaryColor', 'receiptHeader', 'gstin', 'memberIdPrefix', 'receiptPrefix', 'customDomain', 'upiId'];
-        const bExtra = Object.keys(effective.branding).filter((k) => !bAllowed.includes(k));
-        if (bExtra.length) reasons.push(`gyms.branding extra keys: ${bExtra.join(',')}`);
+      if (!existingDoc || (effective.email ?? '') !== (existingDoc.email ?? '')) {
+        const em = effective.email ?? '';
+        if (em !== null && em !== '' && !isValidEmail(em)) reasons.push(`gyms.email="${effective.email}" invalid`);
       }
-      if (effective.settings) {
-        const gsAllowed = ['currency', 'currencySymbol', 'timezone', 'expiringAlertDays', 'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId', 'operatingHours', 'taxRatePercent', 'staffMaxDiscountPercent', 'invoiceFooter', 'sessionTrackingMode', 'defaultSessionMinutes', 'sessionAlertLeadMinutes', 'gymMaxCapacity', 'autoCheckoutHours', 'allowMemberSelfCheckIn', 'classSchedule'];
-        const gsExtra = Object.keys(effective.settings).filter((k) => !gsAllowed.includes(k));
-        if (gsExtra.length) reasons.push(`gyms.settings extra keys: ${gsExtra.join(',')}`);
+      if (effective.address !== undefined && effective.address !== null && (!existingDoc || stableJson(effective.address) !== stableJson(existingDoc.address ?? null))) {
+        const addr = effective.address;
+        if (!isPlainMap(addr)) {
+          reasons.push('gyms.address not map');
+        } else {
+          const aKeys = ['street', 'city', 'state', 'pincode', 'country'];
+          const aExtra = Object.keys(addr).filter((k) => !aKeys.includes(k));
+          if (aExtra.length) reasons.push(`gyms.address extra keys: ${aExtra.join(',')}`);
+          if (aKeys.every((k) => k in addr)) {
+            if (aKeys.some((k) => typeof addr[k] !== 'string')) {
+              reasons.push('gyms.address contains non-string fields');
+            } else {
+              const sum = aKeys.reduce((acc, k) => acc + addr[k].length, 0);
+              if (sum > 460) reasons.push(`gyms.address combined length ${sum} > 460`);
+            }
+          } else {
+            checkOptStr(addr, 'street', 200, 0, 'address.street');
+            checkOptStr(addr, 'city', 80, 0, 'address.city');
+            checkOptStr(addr, 'state', 80, 0, 'address.state');
+            checkOptStr(addr, 'pincode', 20, 0, 'address.pincode');
+            checkOptStr(addr, 'country', 80, 0, 'address.country');
+          }
+        }
       }
-      if (effective.email && !isValidEmail(effective.email)) reasons.push(`gyms.email="${effective.email}" invalid`);
-      checkImageRef(effective.branding?.logoUrl, 'branding.logoUrl');
+      if (effective.subscriptionTier && (!existingDoc || stableJson(effective.subscriptionTier) !== stableJson(existingDoc.subscriptionTier ?? null))) {
+        const sub = effective.subscriptionTier;
+        if (!isPlainMap(sub)) {
+          reasons.push('gyms.subscriptionTier not map');
+        } else {
+          const stReq = ['tier', 'status'];
+          const stAllowed = ['tier', 'pricePaid', 'status', 'expiresAt', 'billingCycle', 'startedAt', 'trialEndsAt', 'featureOverrides', 'suspendedReason'];
+          const stMiss = stReq.filter((k) => !(k in sub));
+          const stExtra = Object.keys(sub).filter((k) => !stAllowed.includes(k));
+          if (stMiss.length) reasons.push(`gyms.subscriptionTier missing: ${stMiss.join(',')}`);
+          if (stExtra.length) reasons.push(`gyms.subscriptionTier extra keys: ${stExtra.join(',')}`);
+          if (!['trial', 'standard', 'professional', 'white_label_pro'].includes(sub.tier)) {
+            reasons.push(`gyms.subscriptionTier.tier="${sub.tier}" invalid`);
+          }
+          if (!['active', 'trial', 'suspended', 'cancelled'].includes(sub.status)) {
+            reasons.push(`gyms.subscriptionTier.status="${sub.status}" invalid`);
+          }
+          checkOptNum(sub, 'pricePaid', 0, 10000000, 'subscriptionTier.pricePaid');
+          if ('billingCycle' in sub && !['monthly', 'annual', null].includes(sub.billingCycle)) {
+            reasons.push(`gyms.subscriptionTier.billingCycle="${sub.billingCycle}" invalid`);
+          }
+          for (const df of ['expiresAt', 'startedAt', 'trialEndsAt']) {
+            if (df in sub && sub[df] !== null && !isTimestampLike(sub[df]) && (typeof sub[df] !== 'string' || sub[df].length > 60)) {
+              reasons.push(`gyms.subscriptionTier.${df} invalid`);
+            }
+          }
+          checkOptStr(sub, 'suspendedReason', 300, 0, 'subscriptionTier.suspendedReason');
+          if ('featureOverrides' in sub && sub.featureOverrides !== null && (!isPlainMap(sub.featureOverrides) || Object.keys(sub.featureOverrides).length > 50)) {
+            reasons.push('gyms.subscriptionTier.featureOverrides invalid');
+          }
+        }
+      }
+      if (effective.branding !== undefined && effective.branding !== null && (!existingDoc || stableJson(effective.branding) !== stableJson(existingDoc.branding ?? null))) {
+        const br = effective.branding;
+        if (!isPlainMap(br)) {
+          reasons.push('gyms.branding not map');
+        } else {
+          const bCore = ['isWhiteLabelActive', 'logoText', 'subText', 'logoUrl', 'primaryColor', 'secondaryColor', 'receiptHeader', 'gstin', 'memberIdPrefix', 'receiptPrefix', 'customDomain'];
+          const bAllowed = [...bCore, 'upiId'];
+          const bExtra = Object.keys(br).filter((k) => !bAllowed.includes(k));
+          if (bExtra.length) reasons.push(`gyms.branding extra keys: ${bExtra.join(',')}`);
+          const isFullBr = bCore.every((k) => k in br);
+          checkOptBool(br, 'isWhiteLabelActive', 'branding.isWhiteLabelActive', !isFullBr);
+          if (isFullBr) {
+            const bStrs = ['logoText', 'subText', 'receiptHeader', 'gstin', 'memberIdPrefix', 'receiptPrefix', 'customDomain'];
+            if (bStrs.some((k) => typeof br[k] !== 'string')) {
+              reasons.push('gyms.branding core string field is non-string');
+            } else {
+              const sum = bStrs.reduce((acc, k) => acc + br[k].length, 0);
+              if (sum > 454) reasons.push(`gyms.branding text combined length ${sum} > 454`);
+            }
+            if (typeof br.primaryColor !== 'string' || typeof br.secondaryColor !== 'string' || (br.primaryColor.length + br.secondaryColor.length) > 18 || !/^((#[0-9a-fA-F]{3,8})?\|(#[0-9a-fA-F]{3,8})?)$/.test(`${br.primaryColor}|${br.secondaryColor}`)) {
+              reasons.push(`gyms.branding colors "${br.primaryColor}|${br.secondaryColor}" invalid hex`);
+            }
+          } else {
+            checkOptStr(br, 'logoText', 40, 0, 'branding.logoText');
+            checkOptStr(br, 'subText', 60, 0, 'branding.subText');
+            checkOptStr(br, 'receiptHeader', 150, 0, 'branding.receiptHeader');
+            checkOptStr(br, 'gstin', 32, 0, 'branding.gstin');
+            checkOptStr(br, 'memberIdPrefix', 20, 0, 'branding.memberIdPrefix');
+            checkOptStr(br, 'receiptPrefix', 32, 0, 'branding.receiptPrefix');
+            checkOptStr(br, 'customDomain', 120, 0, 'branding.customDomain');
+            checkOptStr(br, 'primaryColor', 9, 0, 'branding.primaryColor');
+            checkOptStr(br, 'secondaryColor', 9, 0, 'branding.secondaryColor');
+          }
+          checkOptStr(br, 'upiId', 100, 0, 'branding.upiId');
+          checkImageRef(br.logoUrl, 'branding.logoUrl');
+        }
+      }
+      if (effective.settings !== undefined && effective.settings !== null && (!existingDoc || stableJson(effective.settings) !== stableJson(existingDoc.settings ?? null))) {
+        const gs = effective.settings;
+        if (!isPlainMap(gs)) {
+          reasons.push('gyms.settings not map');
+        } else {
+          const gsCore = [
+            'currency', 'currencySymbol', 'timezone', 'expiringAlertDays',
+            'allowMultipleDailyCheckIns', 'allowExpiredCheckInOverride', 'upiId',
+            'operatingHours', 'taxRatePercent', 'invoiceFooter',
+            'sessionTrackingMode', 'defaultSessionMinutes', 'sessionAlertLeadMinutes',
+            'gymMaxCapacity', 'autoCheckoutHours', 'allowMemberSelfCheckIn', 'classSchedule'
+          ];
+          const gsAllowed = [...gsCore, 'staffMaxDiscountPercent'];
+          const gsExtra = Object.keys(gs).filter((k) => !gsAllowed.includes(k));
+          if (gsExtra.length) reasons.push(`gyms.settings extra keys: ${gsExtra.join(',')}`);
+          const isFullGs = gsCore.every((k) => k in gs);
+          if (isFullGs) {
+            const gsStrs = ['currency', 'currencySymbol', 'timezone', 'upiId', 'operatingHours', 'invoiceFooter', 'classSchedule'];
+            if (gsStrs.some((k) => typeof gs[k] !== 'string')) {
+              reasons.push('gyms.settings string field is non-string');
+            } else {
+              const sum = gsStrs.reduce((acc, k) => acc + gs[k].length, 0);
+              if (sum > 1828) reasons.push(`gyms.settings strings combined length ${sum} > 1828`);
+            }
+          } else {
+            checkOptStr(gs, 'currency', 10, 0, 'settings.currency');
+            checkOptStr(gs, 'currencySymbol', 8, 0, 'settings.currencySymbol');
+            checkOptStr(gs, 'timezone', 60, 0, 'settings.timezone');
+            checkOptStr(gs, 'upiId', 100, 0, 'settings.upiId');
+            checkOptStr(gs, 'operatingHours', 150, 0, 'settings.operatingHours');
+            checkOptStr(gs, 'invoiceFooter', 300, 0, 'settings.invoiceFooter');
+            checkOptStr(gs, 'classSchedule', 1200, 0, 'settings.classSchedule');
+          }
+          checkOptBool(gs, 'allowMultipleDailyCheckIns', 'settings.allowMultipleDailyCheckIns', !isFullGs);
+          checkOptBool(gs, 'allowExpiredCheckInOverride', 'settings.allowExpiredCheckInOverride', !isFullGs);
+          checkOptBool(gs, 'allowMemberSelfCheckIn', 'settings.allowMemberSelfCheckIn', !isFullGs);
+          checkOptInt(gs, 'expiringAlertDays', 90, 'settings.expiringAlertDays', !isFullGs);
+          checkOptInt(gs, 'staffMaxDiscountPercent', 100, 'settings.staffMaxDiscountPercent', true);
+          checkOptInt(gs, 'defaultSessionMinutes', 480, 'settings.defaultSessionMinutes', !isFullGs);
+          checkOptInt(gs, 'sessionAlertLeadMinutes', 60, 'settings.sessionAlertLeadMinutes', !isFullGs);
+          checkOptInt(gs, 'gymMaxCapacity', 5000, 'settings.gymMaxCapacity', !isFullGs);
+          checkOptInt(gs, 'autoCheckoutHours', 24, 'settings.autoCheckoutHours', !isFullGs);
+          checkOptNum(gs, 'taxRatePercent', 0, 50, 'settings.taxRatePercent', !isFullGs);
+          const stm = 'sessionTrackingMode' in gs ? gs.sessionTrackingMode : 'stopwatch';
+          const allowedStm = isFullGs ? ['off', 'stopwatch', 'timed'] : ['off', 'stopwatch', 'timed', null];
+          if (!allowedStm.includes(stm)) reasons.push(`gyms.settings.sessionTrackingMode="${stm}" invalid`);
+        }
+      }
     } else if (collectionName === 'attendance') {
       const aAllowed = ['attendanceId', 'gymId', 'memberId', 'memberName', 'checkInTime', 'checkInTimestamp', 'dateString', 'recordedBy', 'overrideUsed', 'overrideReason', 'method', 'status', 'checkOutTime', 'checkOutTimestamp', 'durationMinutes', 'plannedDurationMinutes', 'extendedMinutes', 'checkedOutBy', 'autoClosed'];
       const aExtra = Object.keys(effective).filter((k) => !aAllowed.includes(k));
@@ -1421,14 +1644,10 @@ class StoreService {
       if (wExtra.length) reasons.push(`workoutLogs extra keys: ${wExtra.join(',')}`);
     }
 
-    const stableJsonTop = (v) => {
-      if (v === null || typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
-      return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJsonTop(v[k])}`).join(',')}}`;
-    };
     const diffSummary = existingDoc
       ? (() => {
           const keys = Array.from(new Set([...Object.keys(existingDoc), ...Object.keys(effective)]));
-          const changed = keys.filter((k) => stableJsonTop(existingDoc[k]) !== stableJsonTop(effective[k]));
+          const changed = keys.filter((k) => stableJson(existingDoc[k]) !== stableJson(effective[k]));
           const before = {};
           const after = {};
           for (const k of changed) {
@@ -4677,6 +4896,21 @@ class StoreService {
     return this.data.gyms[gymId] || null;
   }
 
+  async _persistGymSubscriptionPatch(gymId, patchFields, prevSnapshot) {
+    const gym = this.data.gyms[gymId];
+    try {
+      await this._fsUpdate('gyms', gymId, patchFields, true);
+    } catch (err) {
+      if (err?.code === 'permission-denied' && this.data.currentUser?.role === 'super_admin') {
+        // Fallback: sanitize full gym document if legacy Firestore keys on address/settings blocked updateDoc
+        const cleanDoc = this._buildCleanGymDocument(gym, prevSnapshot);
+        await this._fsSet('gyms', gymId, cleanDoc, false, true);
+        return;
+      }
+      throw err;
+    }
+  }
+
   // Update subscription tier for any gym (developer/super-admin operation)
   async updateGymSubscription(gymId, tierData) {
     const gym = this.data.gyms[gymId];
@@ -4684,20 +4918,33 @@ class StoreService {
 
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
     const previousTier = gym.subscriptionTier?.tier;
-    Object.assign(gym.subscriptionTier, tierData);
-
-    // Auto-update white-label flag based on tier
-    if (tierData.tier === 'white_label_pro') {
-      gym.branding.isWhiteLabelActive = true;
-    } else if (tierData.tier && tierData.tier !== 'white_label_pro') {
-      gym.branding.isWhiteLabelActive = false;
+    if (!gym.subscriptionTier || typeof gym.subscriptionTier !== 'object') {
+      gym.subscriptionTier = { tier: 'trial', status: 'trial' };
+    }
+    if (!gym.branding || typeof gym.branding !== 'object') {
+      gym.branding = {};
     }
 
+    const mergedSub = { ...gym.subscriptionTier };
+    Object.entries(tierData || {}).forEach(([k, v]) => {
+      if (v !== undefined) mergedSub[k] = v;
+    });
+    gym.subscriptionTier = this._normalizeGymSubscriptionTier(mergedSub);
+
+    // Auto-update white-label flag based on tier
+    if (tierData?.tier === 'white_label_pro') {
+      gym.branding.isWhiteLabelActive = true;
+    } else if (tierData?.tier && tierData.tier !== 'white_label_pro') {
+      gym.branding.isWhiteLabelActive = false;
+    }
+    const cleanBranding = this._normalizeGymBranding(gym.branding, gym);
+    gym.branding = cleanBranding;
+
     try {
-      await this._fsUpdate('gyms', gymId, {
+      await this._persistGymSubscriptionPatch(gymId, {
         subscriptionTier: gym.subscriptionTier,
-        branding: this._normalizeGymBranding(gym.branding, gym)
-      }, true);
+        branding: cleanBranding
+      }, prevSnapshot);
     } catch (err) {
       this.data.gyms[gymId] = prevSnapshot;
       this.save();
@@ -4705,7 +4952,7 @@ class StoreService {
     }
 
     this.logAudit('SUBSCRIPTION_CHANGED',
-      `Gym ${gym.gymName}: ${previousTier} → ${tierData.tier || previousTier} by ${this.data.currentUser.fullName}`);
+      `Gym ${gym.gymName}: ${previousTier} → ${tierData?.tier || previousTier} by ${this.data.currentUser.fullName}`);
     this.save();
     return gym;
   }
@@ -4716,10 +4963,13 @@ class StoreService {
     if (!gym) throw new Error(`Gym ${gymId} not found`);
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
-    gym.subscriptionTier.status = 'suspended';
-    gym.subscriptionTier.suspendedReason = String(reason || '').slice(0, 300);
+    gym.subscriptionTier = this._normalizeGymSubscriptionTier({
+      ...(gym.subscriptionTier || {}),
+      status: 'suspended',
+      suspendedReason: String(reason || '').slice(0, 300)
+    });
     try {
-      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+      await this._persistGymSubscriptionPatch(gymId, { subscriptionTier: gym.subscriptionTier }, prevSnapshot);
     } catch (err) {
       this.data.gyms[gymId] = prevSnapshot;
       this.save();
@@ -4736,10 +4986,13 @@ class StoreService {
     if (!gym) throw new Error(`Gym ${gymId} not found`);
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
-    gym.subscriptionTier.status = 'active';
-    gym.subscriptionTier.suspendedReason = null;
+    gym.subscriptionTier = this._normalizeGymSubscriptionTier({
+      ...(gym.subscriptionTier || {}),
+      status: 'active',
+      suspendedReason: null
+    });
     try {
-      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+      await this._persistGymSubscriptionPatch(gymId, { subscriptionTier: gym.subscriptionTier }, prevSnapshot);
     } catch (err) {
       this.data.gyms[gymId] = prevSnapshot;
       this.save();
@@ -4779,11 +5032,14 @@ class StoreService {
     if (!gym) throw new Error(`Gym ${gymId} not found`);
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
-    if (!gym.subscriptionTier.featureOverrides) gym.subscriptionTier.featureOverrides = {};
-    gym.subscriptionTier.featureOverrides[featureName] = Boolean(allowed);
+    const nextOverrides = { ...(gym.subscriptionTier?.featureOverrides || {}), [featureName]: Boolean(allowed) };
+    gym.subscriptionTier = this._normalizeGymSubscriptionTier({
+      ...(gym.subscriptionTier || {}),
+      featureOverrides: nextOverrides
+    });
 
     try {
-      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+      await this._persistGymSubscriptionPatch(gymId, { subscriptionTier: gym.subscriptionTier }, prevSnapshot);
     } catch (err) {
       this.data.gyms[gymId] = prevSnapshot;
       this.save();
@@ -4801,11 +5057,14 @@ class StoreService {
     const gym = this.data.gyms[gymId];
     if (!gym) return;
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
-    if (gym.subscriptionTier.featureOverrides) {
-      delete gym.subscriptionTier.featureOverrides[featureName];
-    }
+    const nextOverrides = { ...(gym.subscriptionTier?.featureOverrides || {}) };
+    delete nextOverrides[featureName];
+    gym.subscriptionTier = this._normalizeGymSubscriptionTier({
+      ...(gym.subscriptionTier || {}),
+      featureOverrides: nextOverrides
+    });
     try {
-      await this._fsUpdate('gyms', gymId, { subscriptionTier: gym.subscriptionTier }, true);
+      await this._persistGymSubscriptionPatch(gymId, { subscriptionTier: gym.subscriptionTier }, prevSnapshot);
     } catch (err) {
       this.data.gyms[gymId] = prevSnapshot;
       this.save();
