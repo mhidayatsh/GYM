@@ -38,8 +38,9 @@ import {
   where
 } from 'firebase/firestore';
 import { store } from './store.js';
+import { SUBSCRIPTION_TIERS } from '../config/features.js';
 import { normalizePhoneE164, normalizeEmail, phoneLast10 } from '../utils/phone.js';
-import { isValidImageReference, generateSecureTempPassword } from '../utils/media.js';
+import { isValidImageReference, generateSecureTempPassword, validatePasswordStrength } from '../utils/media.js';
 
 export const ROLES = {
   SUPER_ADMIN: 'super_admin',
@@ -59,7 +60,7 @@ export function mapFirebaseAuthError(err) {
     case 'auth/email-already-in-use':
       return 'An account with this email already exists. Please sign in instead.';
     case 'auth/weak-password':
-      return 'Password must be at least 6 characters long.';
+      return 'Password must be at least 8 characters long and include at least one letter and one number.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/user-disabled':
@@ -86,7 +87,7 @@ export function mapFirebaseAuthError(err) {
     case 'auth/captcha-check-failed':
       return 'reCAPTCHA verification failed. Please reload and try again.';
     case 'permission-denied':
-      return 'Cloud Firestore permission denied. Please publish firestore.rules in Firebase Console (or run firebase deploy --only firestore:rules) for project hash-36d51.';
+      return 'Cloud Firestore permission denied. Verify your account permissions and published Firestore security rules.';
     case 'unavailable':
       return 'Unable to reach Cloud Firestore. Check your internet connection or verify Firestore database is created in Firebase Console.';
     default:
@@ -238,7 +239,7 @@ class AuthService {
         await updateDoc(userRef, { lastLoginAt: serverTimestamp() });
       } catch (_) {}
 
-      return {
+      const resolvedExisting = {
         uid: fbUser.uid,
         fullName: data.fullName || fbUser.displayName || 'FitPulse User',
         email: data.email || fbUser.email || '',
@@ -251,6 +252,9 @@ class AuthService {
         authProvider: data.authProvider || 'firebase',
         mustChangePassword: Boolean(data.mustChangePassword)
       };
+
+      const claimed = await this._claimPendingInviteDoc(fbUser, resolvedExisting);
+      return claimed || resolvedExisting;
     }
 
     // First login for this Firebase UID -> Determine role cleanly
@@ -314,7 +318,14 @@ class AuthService {
       lastLoginAt: serverTimestamp()
     };
 
-    await setDoc(userRef, newProfile);
+    try {
+      await setDoc(userRef, newProfile);
+    } catch (err) {
+      if (role === ROLES.SUPER_ADMIN && err?.code === 'permission-denied') {
+        throw new Error('Super Admin bootstrap requires pre-seeding your /users/{uid} or /invites/{email} document in Firestore Console.');
+      }
+      throw err;
+    }
 
     if (inviteRefToMark) {
       try {
@@ -331,6 +342,50 @@ class AuthService {
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString()
     };
+  }
+
+  /**
+   * Claims an unused verified-email invite when an unlinked member account verifies its email.
+   */
+  async _claimPendingInviteDoc(fbUser, cur) {
+    const cleanEmail = normalizeEmail(fbUser?.email || cur?.email);
+    if (!cleanEmail || !fbUser?.emailVerified || !cur || cur.role !== ROLES.MEMBER || cur.gymId || cur.memberId) {
+      return null;
+    }
+    try {
+      const invRef = doc(db, 'invites', cleanEmail);
+      const invSnap = await getDoc(invRef);
+      if (!invSnap.exists() || invSnap.data()?.used) return null;
+      const inv = invSnap.data();
+      const claimedRole = inv.role || ROLES.MEMBER;
+      const claimedGymId = inv.gymId || '';
+      const claimedMemberId = inv.memberId || null;
+      const claimedName = inv.fullName || cur.fullName;
+
+      await updateDoc(doc(db, 'users', fbUser.uid), {
+        role: claimedRole,
+        gymId: claimedGymId,
+        memberId: claimedMemberId,
+        fullName: claimedName
+      });
+      try {
+        await updateDoc(invRef, {
+          used: true,
+          acceptedUid: fbUser.uid,
+          acceptedAt: serverTimestamp()
+        });
+      } catch (_) {}
+
+      return {
+        ...cur,
+        role: claimedRole,
+        gymId: claimedGymId,
+        memberId: claimedMemberId,
+        fullName: claimedName
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   getPendingClubHint() {
@@ -393,6 +448,14 @@ class AuthService {
     } catch (_) {}
     const cur = this.session.user;
     if (!cur || cur.role !== ROLES.MEMBER) return cur;
+
+    const claimedInviteUser = await this._claimPendingInviteDoc(fbUser, cur);
+    if (claimedInviteUser) {
+      this.session = { isAuthenticated: true, user: claimedInviteUser };
+      await store.hydrateFromFirestore(claimedInviteUser);
+      this._notifyAuthChange();
+      return claimedInviteUser;
+    }
 
     const matched = await this._lookupMemberRecord(
       fbUser,
@@ -609,6 +672,10 @@ class AuthService {
     if (!this.isLive) {
       throw new Error('Firebase is not configured for live registration.');
     }
+    const pwdCheck = validatePasswordStrength(password);
+    if (!pwdCheck.valid) {
+      throw new Error(pwdCheck.error);
+    }
     const cleanEmail = normalizeEmail(email);
     const phoneE164 = normalizePhoneE164(phone);
     this._pendingSignupHints = { fullName: fullName.trim(), phone: phoneE164 };
@@ -674,8 +741,9 @@ class AuthService {
       throw new Error('You must be signed in to change your password.');
     }
     const nextPwd = String(newPassword || '');
-    if (nextPwd.length < 8) {
-      throw new Error('New password must be at least 8 characters long.');
+    const pwdCheck = validatePasswordStrength(nextPwd);
+    if (!pwdCheck.valid) {
+      throw new Error(pwdCheck.error);
     }
     if (currentPassword && nextPwd === currentPassword) {
       throw new Error('New password must be different from your temporary password.');
@@ -707,6 +775,7 @@ class AuthService {
       await updatePassword(fbUser, nextPwd);
       await updateDoc(doc(db, 'users', fbUser.uid), {
         mustChangePassword: false,
+        passwordUpdatedAt: serverTimestamp(),
         lastLoginAt: serverTimestamp()
       });
       this.session = {
@@ -809,14 +878,30 @@ class AuthService {
     const resolvedGymId = role === ROLES.SUPER_ADMIN ? 'platform' : gymId;
     const resolvedMemberId = role === ROLES.SUPER_ADMIN ? null : (memberId || null);
 
+    if (actor.role === ROLES.GYM_OWNER && (role === ROLES.RECEPTIONIST || role === ROLES.TRAINER)) {
+      const activeGym = store.getActiveGym();
+      const tierInfo = SUBSCRIPTION_TIERS[activeGym?.subscriptionTier?.tier || 'standard'];
+      const maxStaff = tierInfo?.maxStaff ?? -1;
+      const activeStaff = store.getGymStaff().filter((s) => s.status !== 'disabled').length;
+      const pendingStaff = store.getGymInvites().filter((i) => i.role === ROLES.RECEPTIONIST || i.role === ROLES.TRAINER).length;
+      if (maxStaff > 0 && (activeStaff + pendingStaff) >= maxStaff) {
+        throw new Error(`Staff seat limit (${maxStaff}) reached for your ${tierInfo?.label || 'current'} plan.`);
+      }
+    }
+
     // Option A: Password supplied -> create real Firebase Auth user via Secondary App + /users/{uid}
-    if (password && password.length >= 6) {
+    if (password) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        throw new Error(pwdCheck.error);
+      }
       const secondaryAuth = getSecondaryAuth();
+      let createdUser = null;
       try {
         const cred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, password);
+        createdUser = cred.user;
         await updateProfile(cred.user, { displayName: fullName.trim() });
         const targetUid = cred.user.uid;
-        await signOut(secondaryAuth);
 
         await setDoc(doc(db, 'users', targetUid), {
           uid: targetUid,
@@ -832,9 +917,13 @@ class AuthService {
           createdAt: serverTimestamp(),
           lastLoginAt: serverTimestamp()
         });
+        await signOut(secondaryAuth);
 
         return { mode: 'created', uid: targetUid, email: cleanEmail };
       } catch (err) {
+        if (createdUser) {
+          try { await createdUser.delete(); } catch (_) {}
+        }
         try { await signOut(secondaryAuth); } catch (_) {}
         throw Object.assign(new Error(mapFirebaseAuthError(err)), { code: err?.code || '' });
       }
@@ -873,19 +962,21 @@ class AuthService {
     };
 
     if (gyms.length > 0) {
-      if (!randomPerUser && ownerPassword.length < 8) {
-        throw new Error('Custom temporary Owner password must be at least 8 characters (or enable unique random passwords).');
+      if (!randomPerUser && !ownerPassword) {
+        throw new Error('Custom temporary Owner password is required (or enable unique random passwords).');
       }
-      if (ownerPassword && ownerPassword.length < 6) {
-        throw new Error('Temporary Owner password must be at least 6 characters.');
+      if (ownerPassword) {
+        const check = validatePasswordStrength(ownerPassword);
+        if (!check.valid) throw new Error(`Temporary Owner ${check.error}`);
       }
     }
     if (members.length > 0) {
-      if (!randomPerUser && memberPassword.length < 8) {
-        throw new Error('Custom temporary Member password must be at least 8 characters (or enable unique random passwords).');
+      if (!randomPerUser && !memberPassword) {
+        throw new Error('Custom temporary Member password is required (or enable unique random passwords).');
       }
-      if (memberPassword && memberPassword.length < 6) {
-        throw new Error('Temporary Member password must be at least 6 characters.');
+      if (memberPassword) {
+        const check = validatePasswordStrength(memberPassword);
+        if (!check.valid) throw new Error(`Temporary Member ${check.error}`);
       }
     }
 
@@ -914,7 +1005,9 @@ class AuthService {
       userSnap.forEach((d) => {
         const data = d.data();
         const em = normalizeEmail(data.email);
-        if (em) existingEmails.set(em, data);
+        if (em && (data.authProvider !== 'phone' || data.role !== 'member' || data.memberId)) {
+          existingEmails.set(em, data);
+        }
       });
     } catch (e) {
       console.warn('Could not index existing /users:', e.code || e.message);

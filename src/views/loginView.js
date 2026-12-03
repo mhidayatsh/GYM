@@ -1,7 +1,7 @@
 import { isLiveFirebaseConfigured, firebaseConfig } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
-import { escapeHtml } from '../utils/media.js';
+import { escapeHtml, validatePasswordStrength } from '../utils/media.js';
 
 function getPostLoginRoute(role) {
   return role === ROLES.MEMBER ? '#/member-portal' : '#/dashboard';
@@ -314,7 +314,7 @@ export function renderLogin() {
                     </button>
                   </div>
                   <div class="relative">
-                    <input type="password" id="member-login-password" required minlength="6" autocomplete="current-password" placeholder="Min. 6 characters" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400 pr-10" />
+                    <input type="password" id="member-login-password" required minlength="1" autocomplete="current-password" placeholder="Enter your password" class="w-full px-3 py-2.5 bg-slate-950 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400 pr-10" />
                     <button type="button" id="btn-toggle-member-pwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white" aria-label="Toggle password visibility">
                       <span class="material-symbols-outlined text-base">visibility</span>
                     </button>
@@ -616,8 +616,8 @@ export function initLoginEvents() {
       memberSubmitLabel.textContent = memberSignupMode ? 'Create Portal Login & Link' : 'Sign In with Email';
     }
     if (memPwdInput) {
-      memPwdInput.minLength = memberSignupMode ? 8 : 6;
-      memPwdInput.placeholder = memberSignupMode ? 'Set new password (min 8 chars)' : 'Min. 6 characters';
+      memPwdInput.minLength = memberSignupMode ? 8 : 1;
+      memPwdInput.placeholder = memberSignupMode ? 'Min. 8 chars (letter + number)' : 'Enter your password';
       memPwdInput.autocomplete = memberSignupMode ? 'new-password' : 'current-password';
     }
     btnToggleSignup.textContent = memberSignupMode ? 'Already active? Sign In' : 'First time? Activate Portal';
@@ -632,9 +632,12 @@ export function initLoginEvents() {
     const phone = document.getElementById('member-reg-phone')?.value?.trim() || '';
     const btn = document.getElementById('btn-member-email-submit');
 
-    if (memberSignupMode && password.length < 8) {
-      showLoginError('Please choose a stronger portal password (at least 8 characters).');
-      return;
+    if (memberSignupMode) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showLoginError(pwdCheck.error);
+        return;
+      }
     }
 
     setButtonLoading(btn, true, memberSignupMode ? 'Creating login...' : 'Signing in...');

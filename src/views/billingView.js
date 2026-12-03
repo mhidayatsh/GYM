@@ -11,7 +11,7 @@ import { POS_ADDON_PRESETS } from '../utils/workoutPresets.js';
 export function renderBilling() {
   const gym = store.getActiveGym();
   const branding = gym.branding || {};
-  const isWL = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const isWL = hasFeature('whiteLabel', gym) && branding.isWhiteLabelActive !== false;
   const isOwner = auth.isOwner();
   const members = store.getMembers();
   const plans = store.getPlans().filter((p) => p.active !== false);

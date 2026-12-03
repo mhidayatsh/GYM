@@ -43,16 +43,16 @@ export function getContrastTextColor(hexColor, fallback = '#09090b') {
 }
 
 /**
- * Validates that an image reference is empty, a safe HTTP(S) URL (<= 1500 chars),
+ * Validates that an image reference is empty, a safe HTTPS URL (<= 1500 chars),
  * or a compressed raster base64 data URI (png/jpeg/webp, <= 120KB).
  */
 export function isValidImageReference(val = '') {
   const s = String(val || '').trim();
   if (!s) return true;
-  if (/^https?:\/\/[^<>\"'\s]+$/.test(s) && s.length <= 1500) {
+  if (/^https:\/\/[^<>\"'\s]+$/.test(s) && s.length <= 1500) {
     return true;
   }
-  if (/^data:image\/(png|jpeg|webp);base64,[^<>\"'\s]+$/.test(s) && s.length <= 120000) {
+  if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= 120000) {
     return true;
   }
   return false;
@@ -210,4 +210,35 @@ export function generateSecureTempPassword(length = 12) {
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join('');
+}
+
+/**
+ * Generates a cryptographically random hex secret (default 16 bytes = 32 hex chars).
+ */
+export function generateRandomHexSecret(byteLength = 16) {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error('Secure random generator is unavailable in this environment.');
+  }
+  const bytes = new Uint8Array(Math.max(8, Math.min(64, byteLength)));
+  cryptoApi.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Validates password strength for new accounts and password changes.
+ * Enforces >= 8 chars, <= 128 chars, and at least one letter and one digit.
+ */
+export function validatePasswordStrength(password = '') {
+  const pwd = String(password || '');
+  if (pwd.length < 8) {
+    return { valid: false, error: 'Password must be at least 8 characters long.' };
+  }
+  if (pwd.length > 128) {
+    return { valid: false, error: 'Password cannot exceed 128 characters.' };
+  }
+  if (!/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) {
+    return { valid: false, error: 'Password must include at least one letter and one number.' };
+  }
+  return { valid: true };
 }

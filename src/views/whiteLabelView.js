@@ -7,7 +7,7 @@ import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, sanitize
 export function renderWhiteLabel() {
   const gym = store.getActiveGym();
   const branding = gym.branding || {};
-  const isWhiteLabelEffective = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const isWhiteLabelEffective = hasFeature('whiteLabel', gym) && Boolean(branding.isWhiteLabelActive);
   const sampleMember = store.getMembers()[0] || null;
   const sampleNotice = store.getAnnouncements()[0] || null;
   const gymInitials = (gym.gymName || 'FP').substring(0, 2).toUpperCase();
@@ -400,7 +400,7 @@ export function initWhiteLabelEvents() {
 
     try {
       await store.updateGymBranding({
-        isWhiteLabelActive: hasFeature('whiteLabel', store.getActiveGym()) || Boolean(store.getActiveGym().branding?.isWhiteLabelActive),
+        isWhiteLabelActive: hasFeature('whiteLabel', store.getActiveGym()),
         primaryColor: selectedPrimary,
         secondaryColor: selectedSecondary,
         subText,

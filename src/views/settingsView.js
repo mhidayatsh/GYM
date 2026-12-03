@@ -2,7 +2,7 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth } from '../services/auth.js';
 import { hasFeature } from '../config/features.js';
-import { escapeHtml, compressImageFileToDataUrl, isValidImageReference } from '../utils/media.js';
+import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, validatePasswordStrength } from '../utils/media.js';
 
 let _activeSettingsTab = 'profile';
 
@@ -444,8 +444,9 @@ export function initSettingsEvents() {
     const confPwd = document.getElementById('settings-confirm-pwd')?.value || '';
     const btn = document.getElementById('btn-settings-change-pwd');
 
-    if (newPwd.length < 8) {
-      showToast('New password must be at least 8 characters long.', 'warning');
+    const pwdCheck = validatePasswordStrength(newPwd);
+    if (!pwdCheck.valid) {
+      showToast(pwdCheck.error, 'warning');
       return;
     }
     if (newPwd !== confPwd) {

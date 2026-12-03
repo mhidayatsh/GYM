@@ -16,7 +16,7 @@ import { renderLogin, initLoginEvents } from './views/loginView.js';
 import { renderCommunications, initCommunicationsEvents, syncCommunicationsLive } from './views/communicationsView.js';
 import { renderSettings, initSettingsEvents } from './views/settingsView.js';
 import { renderLeads, initLeadsEvents } from './views/leadsView.js';
-import { escapeHtml, sanitizeHexColor, getContrastTextColor } from './utils/media.js';
+import { escapeHtml, sanitizeHexColor, getContrastTextColor, validatePasswordStrength } from './utils/media.js';
 import { initTheme, toggleTheme, applyTheme } from './utils/theme.js';
 
 // ─── Reusable Confirmation Modal Helper ─────────────────────────────────
@@ -468,7 +468,7 @@ function applyBranding() {
   const gym = store.getActiveGym();
   const branding = gym.branding || {};
   const sub = gym.subscriptionTier;
-  const isWhiteLabelEffective = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const isWhiteLabelEffective = hasFeature('whiteLabel', gym) && branding.isWhiteLabelActive !== false;
   const primary = sanitizeHexColor(isWhiteLabelEffective ? branding.primaryColor : '#10b981', '#10b981');
   const primaryFg = getContrastTextColor(primary);
   const secondary = sanitizeHexColor(isWhiteLabelEffective ? branding.secondaryColor : '#06b6d4', '#06b6d4');
@@ -854,8 +854,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const newPwd = document.getElementById('force-pwd-new')?.value || '';
     const confPwd = document.getElementById('force-pwd-confirm')?.value || '';
     const submitBtn = document.getElementById('btn-force-pwd-submit');
-    if (newPwd.length < 8) {
-      showToast('New password must be at least 8 characters long.', 'warning');
+    const pwdCheck = validatePasswordStrength(newPwd);
+    if (!pwdCheck.valid) {
+      showToast(pwdCheck.error, 'warning');
       return;
     }
     if (newPwd !== confPwd) {

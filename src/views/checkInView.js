@@ -16,6 +16,7 @@ let _deskAttSig = '';
 let _activeQrCleanup = null;
 let _selectedDeskMemberId = '';
 let _lastScanVerification = null; // { memberId, gymId, mode, methodLabel, atMs }
+const _consumedDynamicQrSlots = new Map(); // `${gymId}:${memberId}:${slot}` -> scannedAtMs
 
 function getStrictQrMode(gymId) {
   if (!gymId || typeof localStorage === 'undefined') return true;
@@ -957,6 +958,21 @@ export function initCheckInEvents() {
     }
 
     const found = res.member;
+    if (res.verificationMode === 'dynamic_qr' && res.slot != null) {
+      const now = Date.now();
+      for (const [k, ts] of _consumedDynamicQrSlots.entries()) {
+        if ((now - ts) > 300000) _consumedDynamicQrSlots.delete(k);
+      }
+      const slotKey = `${activeGym?.gymId || ''}:${found.memberId}:${res.slot}`;
+      if (_consumedDynamicQrSlots.has(slotKey)) {
+        const msg = `This 60-second rotating QR code for ${found.fullName} was already scanned. Wait for the next code or verify at desk.`;
+        setQrBanner(msg, true);
+        playAlertChime();
+        showToast(msg, 'error', 4000);
+        return false;
+      }
+      _consumedDynamicQrSlots.set(slotKey, now);
+    }
     const verifiedMethod = res.verificationMode === 'dynamic_qr'
       ? 'Live Rotating QR Pass'
       : 'Desk Token Entry';

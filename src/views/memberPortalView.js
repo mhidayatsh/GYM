@@ -615,7 +615,7 @@ export function renderMemberPortal() {
   const isLive = isLiveFirebaseConfigured();
   const gym = store.getActiveGym();
   const branding = gym.branding || {};
-  const isWL = hasFeature('whiteLabel', gym) || Boolean(branding.isWhiteLabelActive);
+  const isWL = hasFeature('whiteLabel', gym) && branding.isWhiteLabelActive !== false;
   const primaryColor = isWL ? (branding.primaryColor || '#10b981') : '#10b981';
 
   const currentUser = auth.getCurrentUser();
@@ -2364,15 +2364,36 @@ export function initMemberPortalEvents() {
         } else {
           const activeOpen = store.getAttendanceHistory(initMember.memberId).find(a => a.status === 'active');
           if (activeOpen) {
-            store.checkOutMember(activeOpen.attendanceId, { checkedOutBy: initMember.fullName })
-              .then(closed => {
-                playSuccessChime();
-                showToast(`Gate Exit scanned — logged ${formatDurationCompact(closed.durationMinutes || 1)} workout.`, 'success');
-                window.fitpulseRefreshView?.();
-              })
-              .catch(err => showToast(err.message, 'error'));
+            Promise.resolve(
+              typeof window.showConfirmModal === 'function'
+                ? window.showConfirmModal({
+                    title: 'Confirm Gate Check-Out',
+                    message: `Complete your active workout session at ${initGym.gymName || 'the gym'} and log check-out now?`,
+                    confirmLabel: 'Check Out Now'
+                  })
+                : true
+            ).then((confirmed) => {
+              if (!confirmed) return;
+              store.checkOutMember(activeOpen.attendanceId, { checkedOutBy: initMember.fullName })
+                .then(closed => {
+                  playSuccessChime();
+                  showToast(`Gate Exit scanned — logged ${formatDurationCompact(closed.durationMinutes || 1)} workout.`, 'success');
+                  window.fitpulseRefreshView?.();
+                })
+                .catch(err => showToast(err.message, 'error'));
+            });
           } else {
-            triggerSelfCheckIn('Self Check-In QR');
+            Promise.resolve(
+              typeof window.showConfirmModal === 'function'
+                ? window.showConfirmModal({
+                    title: 'Confirm Gate Check-In',
+                    message: `Check in to ${initGym.gymName || 'your gym'} now via Gate QR?`,
+                    confirmLabel: 'Check In Now'
+                  })
+                : true
+            ).then((confirmed) => {
+              if (confirmed) triggerSelfCheckIn('Self Check-In QR');
+            });
           }
         }
       }

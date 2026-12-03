@@ -3,7 +3,7 @@ import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
 import { WORKOUT_ROUTINE_PRESETS, DIET_GUIDANCE_PRESETS } from '../utils/workoutPresets.js';
 import { isAtMemberLimit, SUBSCRIPTION_TIERS } from '../config/features.js';
-import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, buildWhatsAppLink, getAvatarFallbackDataUrl } from '../utils/media.js';
+import { escapeHtml, compressImageFileToDataUrl, isValidImageReference, buildWhatsAppLink, getAvatarFallbackDataUrl, validatePasswordStrength } from '../utils/media.js';
 import {
   BLOOD_GROUPS,
   GOVT_ID_TYPES,
@@ -447,7 +447,7 @@ export function renderMembers() {
               </div>
               <form data-prevent-submit="true" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input type="email" id="portal-setup-email" autocomplete="email" placeholder="Member email for portal login" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
-                <input type="password" id="portal-setup-password" minlength="6" autocomplete="new-password" placeholder="Initial password (min 6, optional)" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
+                <input type="password" id="portal-setup-password" minlength="8" autocomplete="new-password" placeholder="Initial password (min 8, optional)" class="px-3 py-2 bg-slate-900 border border-white/10 rounded-xl text-white focus:outline-none focus:border-cyan-400" />
               </form>
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" id="btn-create-member-portal-login" class="px-3 py-1.5 rounded-xl font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition-colors">
@@ -864,8 +864,8 @@ export function renderMembers() {
                   <input type="email" id="new-member-email" placeholder="member@email.com" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
                 </div>
                 <div>
-                  <label class="block text-slate-300 font-semibold mb-1">Portal Password <span class="text-slate-500">(optional, min 6)</span></label>
-                  <input type="password" id="new-member-password" minlength="6" autocomplete="new-password" placeholder="For email portal login" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
+                  <label class="block text-slate-300 font-semibold mb-1">Portal Password <span class="text-slate-500">(optional, min 8)</span></label>
+                  <input type="password" id="new-member-password" minlength="8" autocomplete="new-password" placeholder="For email portal login" class="w-full px-3 py-2 bg-slate-950 border border-white/10 rounded-lg text-white focus:outline-none focus:border-emerald-500"/>
                 </div>
               </div>
             ` : ''}
@@ -1428,11 +1428,25 @@ export function initMembersEvents() {
       member.phone ? `Registered Phone: ${member.phone}` : ''
     ].filter(Boolean).join('\n');
 
+    // Never include plaintext passwords inside third-party URL query strings (wa.me)
+    const waSlip = [
+      `${gym.gymName} — Member Portal Login`,
+      `Member Name: ${member.fullName}`,
+      `Member ID: ${member.memberId}`,
+      `Portal Link: ${loginUrl}`,
+      `Login Email: ${email}`,
+      password
+        ? `Password: Ask front desk / your coach directly for your one-time temporary password (or tap Forgot Password on the login page), then set a private password.`
+        : mode === 'invited'
+        ? `How to Sign In: Tap "Member Access → Continue with Google" using ${email}`
+        : `Password: Set via password-reset link sent to your email`
+    ].filter(Boolean).join('\n');
+
     document.getElementById('cred-member-name').textContent = member.fullName;
     document.getElementById('cred-slip-text').textContent = slip;
     const waLink = document.getElementById('btn-wa-cred-slip');
     if (waLink) {
-      const wa = buildWhatsAppLink(member.phone, slip);
+      const wa = buildWhatsAppLink(member.phone, waSlip);
       waLink.href = wa || '#';
       waLink.classList.toggle('hidden', !wa);
     }
@@ -1450,6 +1464,10 @@ export function initMembersEvents() {
   });
 
   const closeCredAndRefresh = () => {
+    const slipEl = document.getElementById('cred-slip-text');
+    if (slipEl) slipEl.textContent = '';
+    const waLink = document.getElementById('btn-wa-cred-slip');
+    if (waLink) waLink.href = '#';
     credModal?.classList.add('hidden');
     window.fitpulseRefreshView?.();
   };
@@ -1459,14 +1477,25 @@ export function initMembersEvents() {
   // Bulk Member Temporary Passwords Modal
   const bulkMemModal = document.getElementById('modal-bulk-member-temp');
   let _lastBulkMemCopy = '';
+  const clearBulkMemSecrets = () => {
+    _lastBulkMemCopy = '';
+    const tbody = document.getElementById('bulk-mem-results-body');
+    if (tbody) tbody.innerHTML = '';
+    document.getElementById('bulk-mem-results-wrap')?.classList.add('hidden');
+    document.getElementById('btn-copy-bulk-mem-temp')?.classList.add('hidden');
+  };
   document.getElementById('btn-bulk-member-logins')?.addEventListener('click', () => {
     bulkMemModal?.classList.remove('hidden');
   });
   document.getElementById('btn-close-bulk-mem-modal')?.addEventListener('click', () => {
     bulkMemModal?.classList.add('hidden');
+    clearBulkMemSecrets();
   });
   bulkMemModal?.addEventListener('click', (e) => {
-    if (e.target === bulkMemModal) bulkMemModal.classList.add('hidden');
+    if (e.target === bulkMemModal) {
+      bulkMemModal.classList.add('hidden');
+      clearBulkMemSecrets();
+    }
   });
   const cbRandomBulkMem = document.getElementById('cb-bulk-mem-random');
   const bulkMemCustomWrap = document.getElementById('bulk-mem-custom-pwd-wrap');
@@ -1483,9 +1512,12 @@ export function initMembersEvents() {
     e.preventDefault();
     const randomPerUser = cbRandomBulkMem ? Boolean(cbRandomBulkMem.checked) : true;
     const pwd = randomPerUser ? '' : (bulkMemPwdInput?.value?.trim() || '');
-    if (!randomPerUser && pwd.length < 8) {
-      showToast('Custom temporary password must be at least 8 characters.', 'warning');
-      return;
+    if (!randomPerUser) {
+      const pwdCheck = validatePasswordStrength(pwd);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error, 'warning');
+        return;
+      }
     }
     const btn = document.getElementById('btn-run-bulk-mem-temp');
     const copyBtn = document.getElementById('btn-copy-bulk-mem-temp');
@@ -1508,10 +1540,25 @@ export function initMembersEvents() {
           <tr>
             <td class="py-2 px-3 text-white font-semibold">${escapeHtml(r.name)} <span class="text-slate-500 font-mono text-[10px]">(${escapeHtml(r.memberId)})</span></td>
             <td class="py-2 px-3 font-mono text-slate-200">${escapeHtml(r.email)}</td>
-            <td class="py-2 px-3 font-mono text-amber-300 font-bold">${escapeHtml(r.tempPassword)}</td>
+            <td class="py-2 px-3 font-mono text-amber-300 font-bold">
+              ${r.tempPassword && !['Existing Login', 'Skipped'].includes(r.tempPassword)
+                ? `<span class="bulk-pwd-masked">••••••••</span><span class="bulk-pwd-plain hidden">${escapeHtml(r.tempPassword)}</span> <button type="button" class="btn-toggle-bulk-pwd text-[10px] underline text-slate-400 ml-1">Show</button>`
+                : escapeHtml(r.tempPassword || '—')}
+            </td>
             <td class="py-2 px-3 font-semibold ${r.status === 'Created' || r.status === 'Demo Ready' ? 'text-emerald-400' : 'text-slate-400'}">${escapeHtml(r.status)}</td>
           </tr>
         `).join('');
+        tbody.querySelectorAll('.btn-toggle-bulk-pwd').forEach(toggleBtn => {
+          toggleBtn.addEventListener('click', () => {
+            const cell = toggleBtn.closest('td');
+            const masked = cell?.querySelector('.bulk-pwd-masked');
+            const plain = cell?.querySelector('.bulk-pwd-plain');
+            const isHidden = plain?.classList.contains('hidden');
+            plain?.classList.toggle('hidden', !isHidden);
+            masked?.classList.toggle('hidden', isHidden);
+            toggleBtn.textContent = isHidden ? 'Hide' : 'Show';
+          });
+        });
       }
       _lastBulkMemCopy = results.map(r => `${r.name} (${r.memberId}) | Email: ${r.email} | Password: ${r.tempPassword} | ${r.status}`).join('\n');
       wrap?.classList.remove('hidden');
@@ -1545,9 +1592,12 @@ export function initMembersEvents() {
       showToast('Enter a valid email address for the member first.', 'warning');
       return;
     }
-    if (password && password.length < 6) {
-      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
-      return;
+    if (password) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error, 'warning');
+        return;
+      }
     }
     try {
       if (email !== member.email) {
@@ -1653,7 +1703,8 @@ export function initMembersEvents() {
       'edit-member-name', 'edit-member-phone', 'edit-member-email',
       'edit-member-gender', 'edit-member-dob', 'edit-member-blood',
       'edit-member-id-type', 'edit-member-id-number',
-      'edit-member-photo-url', 'edit-member-photo-file', 'btn-clear-edit-member-photo'
+      'edit-member-photo-url', 'edit-member-photo-file', 'btn-clear-edit-member-photo',
+      'edit-member-pt-total'
     ].forEach((fieldId) => {
       const el = document.getElementById(fieldId);
       if (el) {
@@ -1976,7 +2027,6 @@ export function initMembersEvents() {
     const patchPayload = isTrainerUser
       ? {
           lockerNumber,
-          ptSessionsTotal,
           ptSessionsRemaining,
           trainerName,
           goal,
@@ -2242,9 +2292,12 @@ export function initMembersEvents() {
       const emPhone = document.getElementById('new-member-em-phone')?.value?.trim() || '';
       const emRelation = document.getElementById('new-member-em-relation')?.value || 'Contact';
 
-      if (portalPassword && portalPassword.length < 6) {
-        showToast('Portal password must be at least 6 characters (or leave blank).', 'warning');
-        return;
+      if (portalPassword) {
+        const pwdCheck = validatePasswordStrength(portalPassword);
+        if (!pwdCheck.valid) {
+          showToast(`Portal password: ${pwdCheck.error}`, 'warning');
+          return;
+        }
       }
 
       const planOpt = planSelect?.selectedOptions[0];

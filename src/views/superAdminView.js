@@ -5,7 +5,7 @@ import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
 import { auth, ROLES } from '../services/auth.js';
 import { SUBSCRIPTION_TIERS, FEATURE_MATRIX, getTierLabel, getTierBadge } from '../config/features.js';
-import { escapeHtml, sanitizeHexColor } from '../utils/media.js';
+import { escapeHtml, sanitizeHexColor, validatePasswordStrength } from '../utils/media.js';
 
 const ACTIVE_OVERRIDE_FEATURES = [
   { key: 'whiteLabel', label: 'White-Label Branding (Custom Logo, Colors, Topbar & Branded Portal)' },
@@ -310,8 +310,8 @@ export function renderSuperAdmin() {
             </div>
             ${isLiveFirebaseConfigured() ? `
               <div class="sm:col-span-2">
-                <label class="text-xs text-slate-400 block mb-1">Owner Initial Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
-                <input id="provision-owner-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank if owner will sign in via Google invite" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
+                <label class="text-xs text-slate-400 block mb-1">Owner Initial Password <span class="text-slate-500">(optional, min 8 chars)</span></label>
+                <input id="provision-owner-password" type="password" minlength="8" autocomplete="new-password" placeholder="Leave blank if owner will sign in via Google invite" class="w-full bg-slate-800 border border-white/10 text-white text-sm rounded-xl px-3 py-2.5 placeholder-slate-600 focus:outline-none focus:border-violet-500/50">
               </div>
             ` : ''}
             <div>
@@ -422,8 +422,8 @@ export function renderSuperAdmin() {
           </div>
           ${isLiveFirebaseConfigured() ? `
             <div>
-              <label class="text-slate-300 font-semibold block mb-1">Initial Login Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
-              <input id="co-owner-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+              <label class="text-slate-300 font-semibold block mb-1">Initial Login Password <span class="text-slate-500">(optional, min 8 chars)</span></label>
+              <input id="co-owner-password" type="password" minlength="8" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
             </div>
           ` : ''}
           <div class="pt-3 border-t border-white/5 flex gap-3">
@@ -462,8 +462,8 @@ export function renderSuperAdmin() {
             <input id="sa-team-phone" type="tel" placeholder="+91 98765 00000" class="w-full bg-slate-800 border border-white/10 text-white font-mono rounded-xl px-3 py-2.5" />
           </div>
           <div>
-            <label class="text-slate-300 font-semibold block mb-1">Initial Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
-            <input id="sa-team-password" type="password" minlength="6" autocomplete="new-password" placeholder="Leave blank so teammate can Sign in with Google" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
+            <label class="text-slate-300 font-semibold block mb-1">Initial Password <span class="text-slate-500">(optional, min 8 chars)</span></label>
+            <input id="sa-team-password" type="password" minlength="8" autocomplete="new-password" placeholder="Leave blank so teammate can Sign in with Google" class="w-full bg-slate-800 border border-white/10 text-white rounded-xl px-3 py-2.5" />
           </div>
           <div class="pt-3 border-t border-white/5 flex gap-3">
             <button type="button" class="btn-close-modal flex-1 py-2.5 rounded-xl font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 border border-white/10">Cancel</button>
@@ -645,6 +645,14 @@ export function initSuperAdminEvents() {
     b?.addEventListener('click', () => superAdminModal?.classList.remove('hidden'));
   });
 
+  const clearBulkSecrets = () => {
+    _lastBulkCopyText = '';
+    const tbody = document.getElementById('bulk-temp-results-body');
+    if (tbody) tbody.innerHTML = '';
+    document.getElementById('bulk-temp-results-wrap')?.classList.add('hidden');
+    document.getElementById('btn-copy-bulk-results')?.classList.add('hidden');
+  };
+
   document.querySelectorAll('.btn-close-modal').forEach(btn => {
     btn.addEventListener('click', () => {
       provisionModal?.classList.add('hidden');
@@ -652,13 +660,17 @@ export function initSuperAdminEvents() {
       ownerModal?.classList.add('hidden');
       superAdminModal?.classList.add('hidden');
       bulkLoginsModal?.classList.add('hidden');
+      clearBulkSecrets();
     });
   });
 
   // Backdrop close
   [provisionModal, subModal, ownerModal, superAdminModal, bulkLoginsModal].forEach(modal => {
     modal?.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
+      if (e.target === modal) {
+        modal.classList.add('hidden');
+        if (modal === bulkLoginsModal) clearBulkSecrets();
+      }
     });
   });
 
@@ -689,9 +701,15 @@ export function initSuperAdminEvents() {
       showToast('Select at least Owners or Members.', 'warning');
       return;
     }
-    if (!randomPerUser && ((incOwners && ownerPwd.length < 8) || (incMembers && memberPwd.length < 8))) {
-      showToast('Custom temporary passwords must be at least 8 characters.', 'warning');
-      return;
+    if (!randomPerUser) {
+      if (incOwners) {
+        const ownerCheck = validatePasswordStrength(ownerPwd);
+        if (!ownerCheck.valid) { showToast(`Owner password: ${ownerCheck.error}`, 'warning'); return; }
+      }
+      if (incMembers) {
+        const memberCheck = validatePasswordStrength(memberPwd);
+        if (!memberCheck.valid) { showToast(`Member password: ${memberCheck.error}`, 'warning'); return; }
+      }
     }
 
     if (runBtn) {
@@ -713,10 +731,25 @@ export function initSuperAdminEvents() {
             <td class="py-2 px-3 font-bold ${r.role === 'gym_owner' ? 'text-emerald-400' : 'text-cyan-400'} uppercase">${escapeHtml(r.role.replace('_', ' '))}</td>
             <td class="py-2 px-3 text-white font-semibold">${escapeHtml(r.name)} <span class="text-slate-500 block text-[10px]">${escapeHtml(r.gymName)} ${r.memberId ? `(${escapeHtml(r.memberId)})` : ''}</span></td>
             <td class="py-2 px-3 font-mono text-slate-200">${escapeHtml(r.email)}</td>
-            <td class="py-2 px-3 font-mono text-amber-300 font-bold">${escapeHtml(r.tempPassword)}</td>
+            <td class="py-2 px-3 font-mono text-amber-300 font-bold">
+              ${r.tempPassword && !['Existing Login', 'Skipped'].includes(r.tempPassword)
+                ? `<span class="bulk-pwd-masked">••••••••</span><span class="bulk-pwd-plain hidden">${escapeHtml(r.tempPassword)}</span> <button type="button" class="btn-toggle-bulk-pwd text-[10px] underline text-slate-400 ml-1">Show</button>`
+                : escapeHtml(r.tempPassword || '—')}
+            </td>
             <td class="py-2 px-3 font-semibold ${r.status === 'Created' || r.status === 'Demo Ready' ? 'text-emerald-400' : 'text-slate-400'}">${escapeHtml(r.status)}</td>
           </tr>
         `).join('');
+        tbody.querySelectorAll('.btn-toggle-bulk-pwd').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cell = btn.closest('td');
+            const masked = cell?.querySelector('.bulk-pwd-masked');
+            const plain = cell?.querySelector('.bulk-pwd-plain');
+            const isHidden = plain?.classList.contains('hidden');
+            plain?.classList.toggle('hidden', !isHidden);
+            masked?.classList.toggle('hidden', isHidden);
+            btn.textContent = isHidden ? 'Hide' : 'Show';
+          });
+        });
       }
       _lastBulkCopyText = results
         .map(r => `[${r.role.toUpperCase()}] ${r.name} (${r.gymName}) | Email: ${r.email} | Password: ${r.tempPassword} | Status: ${r.status}`)
@@ -754,9 +787,12 @@ export function initSuperAdminEvents() {
     const submitBtn = document.getElementById('btn-submit-super-admin');
 
     if (!fullName || !email) return;
-    if (password && password.length < 6) {
-      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
-      return;
+    if (password) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error, 'warning');
+        return;
+      }
     }
 
     if (submitBtn) {
@@ -831,9 +867,12 @@ export function initSuperAdminEvents() {
     const submitBtn = document.getElementById('btn-submit-co-owner');
 
     if (!gymId || !fullName || !email) return;
-    if (password && password.length < 6) {
-      showToast('Password must be at least 6 characters (or leave blank for Google invite).', 'warning');
-      return;
+    if (password) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error, 'warning');
+        return;
+      }
     }
 
     if (submitBtn) {
@@ -885,9 +924,12 @@ export function initSuperAdminEvents() {
       showToast('Please enter a valid owner email address.', 'error');
       return;
     }
-    if (ownerPassword && ownerPassword.length < 6) {
-      showToast('Owner password must be at least 6 characters (or leave blank for Google invite).', 'warning');
-      return;
+    if (ownerPassword) {
+      const pwdCheck = validatePasswordStrength(ownerPassword);
+      if (!pwdCheck.valid) {
+        showToast(`Owner password: ${pwdCheck.error}`, 'warning');
+        return;
+      }
     }
 
     const submitBtn = document.getElementById('btn-submit-provision');
@@ -900,21 +942,26 @@ export function initSuperAdminEvents() {
       const newGym = await store.provisionGym({ gymName, ownerName, ownerEmail, ownerPhone, city, tier });
       let authNote = '';
       if (isLiveFirebaseConfigured()) {
-        const res = await auth.provisionAccount({
-          fullName: ownerName,
-          email: ownerEmail,
-          password: ownerPassword,
-          phone: ownerPhone,
-          role: ROLES.GYM_OWNER,
-          gymId: newGym.gymId
-        });
-        if (res.uid) {
-          newGym.ownerUid = res.uid;
-          await store._fsSet('gyms', newGym.gymId, newGym, true, true);
+        try {
+          const res = await auth.provisionAccount({
+            fullName: ownerName,
+            email: ownerEmail,
+            password: ownerPassword,
+            phone: ownerPhone,
+            role: ROLES.GYM_OWNER,
+            gymId: newGym.gymId
+          });
+          if (res.uid) {
+            newGym.ownerUid = res.uid;
+            await store._fsSet('gyms', newGym.gymId, newGym, true, true);
+          }
+          authNote = res.mode === 'created'
+            ? ' Owner login account created in Firebase Auth.'
+            : ' Google invite created for owner email.';
+        } catch (authErr) {
+          try { await store.deleteGym(newGym.gymId); } catch (_) {}
+          throw authErr;
         }
-        authNote = res.mode === 'created'
-          ? ' Owner login account created in Firebase Auth.'
-          : ' Google invite created for owner email.';
       }
       provisionModal?.classList.add('hidden');
       showToast(`Gym workspace "${newGym.gymName}" provisioned!${authNote}`, 'success');

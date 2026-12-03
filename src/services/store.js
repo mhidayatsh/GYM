@@ -13,11 +13,12 @@ import {
   increment,
   query,
   where,
-  onSnapshot
+  onSnapshot,
+  runTransaction
 } from 'firebase/firestore';
 import { normalizePhoneE164, normalizeEmail } from '../utils/phone.js';
-import { sanitizeCsvCell } from '../utils/media.js';
-import { hasFeature } from '../config/features.js';
+import { sanitizeCsvCell, isValidImageReference, generateRandomHexSecret } from '../utils/media.js';
+import { hasFeature, isAtMemberLimit } from '../config/features.js';
 import {
   normalizeSessionTrackingMode,
   resolvePlanSessionLimitMinutes
@@ -969,11 +970,12 @@ class StoreService {
 
   _normalizeGymBranding(b = {}, gym = {}) {
     const validHex = (val, def) => (/^#[0-9a-fA-F]{3,8}$/.test(String(val || '').trim()) ? String(val).trim() : def);
+    const rawLogoUrl = String(b?.logoUrl ?? '').trim();
     const out = {
       isWhiteLabelActive: Boolean(b?.isWhiteLabelActive),
       logoText: String(b?.logoText ?? gym?.gymName ?? 'FP').trim().slice(0, 40),
       subText: String(b?.subText ?? 'Fitness Center').trim().slice(0, 60),
-      logoUrl: String(b?.logoUrl ?? '').trim(),
+      logoUrl: isValidImageReference(rawLogoUrl) ? rawLogoUrl : '',
       primaryColor: validHex(b?.primaryColor, '#10b981'),
       secondaryColor: validHex(b?.secondaryColor, '#06b6d4'),
       receiptHeader: String(b?.receiptHeader ?? gym?.gymName ?? 'Gym Tax Invoice').trim().slice(0, 150),
@@ -1152,11 +1154,13 @@ class StoreService {
         }
       : { name: '', phone: '', relation: 'Contact' };
     const history = Array.isArray(member?.subscriptionHistory)
-      ? member.subscriptionHistory.slice(0, 99).map((h) => this._normalizeSubscriptionMap(h, gymId)).filter(Boolean)
+      ? member.subscriptionHistory.slice(0, 50).map((h) => this._normalizeSubscriptionMap(h, gymId)).filter(Boolean)
       : [];
     const upcoming = Array.isArray(member?.upcomingSubscriptions)
-      ? member.upcomingSubscriptions.slice(0, 10).map((u) => this._normalizeSubscriptionMap(u, gymId)).filter(Boolean)
+      ? member.upcomingSubscriptions.slice(0, 5).map((u) => this._normalizeSubscriptionMap(u, gymId)).filter(Boolean)
       : [];
+    const rawPhotoUrl = String(member?.photoUrl || '').trim();
+    const passSecret = String(member?.passSecret || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
     return {
       memberId: String(member.memberId).trim().slice(0, 64),
@@ -1166,7 +1170,7 @@ class StoreService {
       phoneE164,
       email: validEmail,
       emailNormalized,
-      photoUrl: String(member?.photoUrl || '').trim(),
+      photoUrl: isValidImageReference(rawPhotoUrl) ? rawPhotoUrl : '',
       gender,
       dateOfBirth: dob,
       bloodGroup,
@@ -1187,7 +1191,8 @@ class StoreService {
       trainerName: String(member?.trainerName || '').slice(0, 100),
       goal: String(member?.goal || '').slice(0, 150),
       workoutPlan: String(member?.workoutPlan || '').slice(0, 2000),
-      dietPlan: String(member?.dietPlan || '').slice(0, 2000)
+      dietPlan: String(member?.dietPlan || '').slice(0, 2000),
+      ...(passSecret ? { passSecret } : {})
     };
   }
 
@@ -1276,18 +1281,14 @@ class StoreService {
     const checkImageRef = (val, label) => {
       if (val === undefined || val === null || val === '') return;
       if (typeof val !== 'string') { reasons.push(`${label} not string`); return; }
-      const isHttp = /^https?:\/\/[^<>\"'\s]+$/.test(val);
-      if (isHttp) {
+      const isHttps = /^https:\/\/[^<>\"'\s]+$/.test(val);
+      if (isHttps) {
         if (val.length < 8 || val.length > 1500) reasons.push(`${label} URL length ${val.length} out of [8..1500]`);
         return;
       }
-      const validMime = val.startsWith('data:image/png;base64,') || val.startsWith('data:image/jpeg;base64,') || val.startsWith('data:image/webp;base64,');
-      if (!validMime || val.length <= 23) {
-        reasons.push(`${label} invalid image ref prefix "${val.slice(0, 32)}"`);
-      } else if (val.length > 120000) {
-        reasons.push(`${label} base64 length ${val.length} > 120000`);
-      } else if (/[<>\"'\s]/.test(val.slice(22, Math.min(val.length, 64)))) {
-        reasons.push(`${label} header contains forbidden quote/angle/whitespace chars`);
+      const isValidBase64 = val.length <= 120000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(val);
+      if (!isValidBase64) {
+        reasons.push(`${label} invalid image ref or oversize payload (len=${val.length})`);
       }
     };
 
@@ -1327,7 +1328,7 @@ class StoreService {
 
     if (collectionName === 'members') {
       const req = ['memberId', 'gymId', 'fullName', 'phone', 'joiningDate', 'status', 'totalOutstandingBalance'];
-      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'lockerNumber', 'ptSessionsTotal', 'ptSessionsRemaining', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan'];
+      const allowed = ['memberId', 'gymId', 'fullName', 'phone', 'phoneE164', 'email', 'emailNormalized', 'photoUrl', 'gender', 'dateOfBirth', 'bloodGroup', 'idProofType', 'idProofMasked', 'address', 'joiningDate', 'status', 'currentSubscription', 'upcomingSubscriptions', 'subscriptionHistory', 'totalOutstandingBalance', 'emergencyContact', 'lockerNumber', 'ptSessionsTotal', 'ptSessionsRemaining', 'notes', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'passSecret'];
       const missing = req.filter((k) => !(k in effective));
       const extra = Object.keys(effective).filter((k) => !allowed.includes(k));
       if (missing.length) reasons.push(`members missing keys: ${missing.join(',')}`);
@@ -1441,14 +1442,14 @@ class StoreService {
         checkSub(effective.currentSubscription, 'currentSubscription');
       }
       if (effective.upcomingSubscriptions !== undefined && effective.upcomingSubscriptions !== null) {
-        if (!Array.isArray(effective.upcomingSubscriptions) || effective.upcomingSubscriptions.length > 10) {
+        if (!Array.isArray(effective.upcomingSubscriptions) || effective.upcomingSubscriptions.length > 5) {
           reasons.push(`upcomingSubscriptions invalid (len=${Array.isArray(effective.upcomingSubscriptions) ? effective.upcomingSubscriptions.length : typeof effective.upcomingSubscriptions})`);
         } else if (effective.upcomingSubscriptions[0] !== undefined) {
           checkSub(effective.upcomingSubscriptions[0], 'upcomingSubscriptions[0]');
         }
       }
       if (effective.subscriptionHistory !== undefined && effective.subscriptionHistory !== null) {
-        if (!Array.isArray(effective.subscriptionHistory) || effective.subscriptionHistory.length > 100) {
+        if (!Array.isArray(effective.subscriptionHistory) || effective.subscriptionHistory.length > 50) {
           reasons.push(`subscriptionHistory invalid (len=${Array.isArray(effective.subscriptionHistory) ? effective.subscriptionHistory.length : typeof effective.subscriptionHistory})`);
         } else if (effective.subscriptionHistory[0] !== undefined) {
           checkSub(effective.subscriptionHistory[0], 'subscriptionHistory[0]');
@@ -1575,8 +1576,12 @@ class StoreService {
             checkOptStr(br, 'memberIdPrefix', 20, 0, 'branding.memberIdPrefix');
             checkOptStr(br, 'receiptPrefix', 32, 0, 'branding.receiptPrefix');
             checkOptStr(br, 'customDomain', 120, 0, 'branding.customDomain');
-            checkOptStr(br, 'primaryColor', 9, 0, 'branding.primaryColor');
-            checkOptStr(br, 'secondaryColor', 9, 0, 'branding.secondaryColor');
+            if (br.primaryColor !== undefined && br.primaryColor !== null && br.primaryColor !== '' && !/^#[0-9a-fA-F]{3,8}$/.test(String(br.primaryColor))) {
+              reasons.push(`branding.primaryColor="${br.primaryColor}" invalid hex`);
+            }
+            if (br.secondaryColor !== undefined && br.secondaryColor !== null && br.secondaryColor !== '' && !/^#[0-9a-fA-F]{3,8}$/.test(String(br.secondaryColor))) {
+              reasons.push(`branding.secondaryColor="${br.secondaryColor}" invalid hex`);
+            }
           }
           checkOptStr(br, 'upiId', 100, 0, 'branding.upiId');
           checkImageRef(br.logoUrl, 'branding.logoUrl');
@@ -1642,6 +1647,13 @@ class StoreService {
       const wAllowed = ['logId', 'gymId', 'memberId', 'memberName', 'exercise', 'weightKg', 'sets', 'reps', 'dateString', 'notes', 'recordedBy', 'createdAtMs'];
       const wExtra = Object.keys(effective).filter((k) => !wAllowed.includes(k));
       if (wExtra.length) reasons.push(`workoutLogs extra keys: ${wExtra.join(',')}`);
+    } else if (collectionName === 'auditLogs') {
+      const alAllowed = ['logId', 'gymId', 'actorUid', 'actorName', 'action', 'details', 'timestamp'];
+      const alExtra = Object.keys(effective).filter((k) => !alAllowed.includes(k));
+      if (alExtra.length) reasons.push(`auditLogs extra keys: ${alExtra.join(',')}`);
+      if (!effective.actorUid || effective.actorUid !== fbUser?.uid) {
+        reasons.push(`auditLogs.actorUid="${effective.actorUid}" != uid`);
+      }
     }
 
     const diffSummary = existingDoc
@@ -2109,7 +2121,8 @@ class StoreService {
     for (const log of seed.auditLogs) {
       const existing = await getDoc(doc(db, 'auditLogs', log.logId));
       if (!existing.exists()) {
-        await this._fsSet('auditLogs', log.logId, log, false, true);
+        const actorUid = String(firebaseAuth?.currentUser?.uid || log.actorUid || '').slice(0, 128);
+        await this._fsSet('auditLogs', log.logId, actorUid ? { ...log, actorUid } : log, false, true);
       }
     }
     return count;
@@ -2646,6 +2659,9 @@ class StoreService {
     this._assertDeskFinancialAuthority('enroll new members');
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    if (isAtMemberLimit(gym, this.getMembers().length)) {
+      throw new Error('Subscription tier member limit reached. Upgrade your plan before enrolling more members.');
+    }
     const rawEmail = String(memberData.email || '').trim();
     if (rawEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail)) {
       throw new Error('Please enter a valid member email address or leave email blank.');
@@ -2664,7 +2680,8 @@ class StoreService {
       return mDigits ? parseInt(mDigits, 10) : 0;
     });
     const nextNum = Math.max(0, ...existingNums) + 1;
-    const memberId = `${gym.branding?.memberIdPrefix || 'FP-'}${String(nextNum).padStart(5, '0')}`;
+    const idPrefix = gym.branding?.memberIdPrefix || 'FP-';
+    let memberId = `${idPrefix}${String(nextNum).padStart(5, '0')}`;
 
     const initialPaidPaise = Math.max(0, Math.round(Number(memberData.initialPaidPaise || 0)));
     const listFeePaise = Math.max(0, Math.round(Number(memberData.listFeePaise || memberData.totalFeePaise || memberData.currentSubscription?.fee || 0)));
@@ -2728,18 +2745,46 @@ class StoreService {
       upcomingSubscriptions: [],
       subscriptionHistory: [],
       totalOutstandingBalance: startingBalance,
-      emergencyContact: memberData.emergencyContact || { name: '', phone: '', relation: 'Contact' }
+      emergencyContact: memberData.emergencyContact || { name: '', phone: '', relation: 'Contact' },
+      passSecret: memberData.passSecret
+        ? String(memberData.passSecret).trim().slice(0, 64)
+        : generateRandomHexSecret(16)
     };
 
     const newMember = this._normalizeMemberForWrite(rawMember, gym.gymId);
     this.data.members.unshift(newMember);
     this.recalculateAllMemberStatuses();
-    const cleanMember = this._normalizeMemberForWrite(newMember, gym.gymId);
+    let cleanMember = this._normalizeMemberForWrite(newMember, gym.gymId);
     Object.assign(newMember, cleanMember);
 
     try {
-      await this._fsSet('members', `${gym.gymId}_${memberId}`, cleanMember, false, true);
+      if (isLiveFirebaseConfigured() && db && firebaseAuth?.currentUser) {
+        const allocatedId = await runTransaction(db, async (tx) => {
+          let candidateNum = nextNum;
+          for (let attempt = 0; attempt < 20; attempt++) {
+            const candidateId = `${idPrefix}${String(candidateNum).padStart(5, '0')}`;
+            const memberDocRef = doc(db, 'members', `${gym.gymId}_${candidateId}`);
+            const snap = await tx.get(memberDocRef);
+            if (!snap.exists()) {
+              cleanMember = this._normalizeMemberForWrite({ ...newMember, memberId: candidateId }, gym.gymId);
+              tx.set(memberDocRef, this._sanitizeForFirestore(cleanMember));
+              return candidateId;
+            }
+            candidateNum += 1;
+          }
+          throw new Error('Could not allocate a unique Member ID after multiple retries. Please retry.');
+        });
+        if (allocatedId !== memberId) {
+          memberId = allocatedId;
+          Object.assign(newMember, cleanMember);
+        }
+      } else {
+        await this._fsSet('members', `${gym.gymId}_${memberId}`, cleanMember, false, true);
+      }
     } catch (err) {
+      if (isLiveFirebaseConfigured() && db && firebaseAuth?.currentUser) {
+        await this._logPermissionDiag('setDoc', 'members', `${gym.gymId}_${memberId}`, cleanMember, err);
+      }
       this.data.members = this.data.members.filter(m => !(m.memberId === memberId && m.gymId === gym.gymId));
       this.save();
       throw new Error(this._formatFirestoreError(err, 'Failed to enroll member in database.'));
@@ -2777,49 +2822,75 @@ class StoreService {
   async updateMember(memberId, updates) {
     const member = this.getMemberById(memberId);
     if (!member) return null;
-    if (updates.email !== undefined) {
-      const em = String(updates.email || '').trim();
+    const curRole = this.data.currentUser?.role || 'guest';
+    const trainerAllowed = ['lockerNumber', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'notes', 'ptSessionsRemaining', 'emergencyContact', 'address'];
+
+    let scopedUpdates = updates || {};
+    if (curRole === 'member') {
+      if (member.memberId !== this.data.currentUser?.memberId) {
+        throw new Error('Permission denied: members can only update their own profile.');
+      }
+      const keys = Object.keys(scopedUpdates);
+      if (keys.some((k) => k !== 'photoUrl')) {
+        throw new Error('Permission denied: members can only update their own profile photo.');
+      }
+      scopedUpdates = { photoUrl: scopedUpdates.photoUrl };
+    } else if (curRole === 'trainer') {
+      if ('ptSessionsTotal' in scopedUpdates && Number(scopedUpdates.ptSessionsTotal) !== Number(member.ptSessionsTotal || 0)) {
+        throw new Error('Permission denied: trainers cannot modify total PT session allocations.');
+      }
+      scopedUpdates = Object.fromEntries(
+        trainerAllowed.filter((k) => k in scopedUpdates).map((k) => [k, scopedUpdates[k]])
+      );
+    } else if (!['super_admin', 'gym_owner', 'receptionist'].includes(curRole)) {
+      throw new Error('Permission denied: unauthorized role for member update.');
+    }
+
+    if (scopedUpdates.email !== undefined) {
+      const em = String(scopedUpdates.email || '').trim();
       if (em && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(em)) {
         throw new Error('Please enter a valid email address or leave email blank.');
       }
     }
-    if (updates.dateOfBirth !== undefined) {
-      const dobCheck = validateMemberDob(updates.dateOfBirth);
+    if (scopedUpdates.dateOfBirth !== undefined) {
+      const dobCheck = validateMemberDob(scopedUpdates.dateOfBirth);
       if (!dobCheck.valid) throw new Error(dobCheck.error);
-      updates.dateOfBirth = dobCheck.dob;
+      scopedUpdates.dateOfBirth = dobCheck.dob;
     }
-    if (updates.idProofType !== undefined || updates.idProofNumber !== undefined || updates.idProofMasked !== undefined) {
-      const nextType = updates.idProofType ?? member.idProofType ?? '';
-      const rawIdVal = updates.idProofNumber !== undefined
-        ? updates.idProofNumber
-        : (updates.idProofMasked ?? member.idProofMasked ?? '');
+    if (scopedUpdates.idProofType !== undefined || scopedUpdates.idProofNumber !== undefined || scopedUpdates.idProofMasked !== undefined) {
+      const nextType = scopedUpdates.idProofType ?? member.idProofType ?? '';
+      const rawIdVal = scopedUpdates.idProofNumber !== undefined
+        ? scopedUpdates.idProofNumber
+        : (scopedUpdates.idProofMasked ?? member.idProofMasked ?? '');
       const kycCheck = normalizeAndMaskGovtId(nextType, rawIdVal);
       if (!kycCheck.valid) throw new Error(kycCheck.error);
-      updates.idProofType = kycCheck.idProofType;
-      updates.idProofMasked = kycCheck.idProofMasked;
-      delete updates.idProofNumber;
+      scopedUpdates.idProofType = kycCheck.idProofType;
+      scopedUpdates.idProofMasked = kycCheck.idProofMasked;
+      delete scopedUpdates.idProofNumber;
     }
-    if (updates.address !== undefined) {
-      updates.address = normalizeMemberAddress(updates.address);
+    if (scopedUpdates.address !== undefined) {
+      scopedUpdates.address = normalizeMemberAddress(scopedUpdates.address);
     }
-    if (updates.bloodGroup !== undefined) {
-      updates.bloodGroup = BLOOD_GROUPS.includes(updates.bloodGroup) ? updates.bloodGroup : '';
+    if (scopedUpdates.bloodGroup !== undefined) {
+      scopedUpdates.bloodGroup = BLOOD_GROUPS.includes(scopedUpdates.bloodGroup) ? scopedUpdates.bloodGroup : '';
     }
     const prevSnapshot = JSON.parse(JSON.stringify(member));
-    Object.assign(member, updates);
-    if (updates.phone !== undefined) member.phoneE164 = normalizePhoneE164(updates.phone);
-    if (updates.email !== undefined) member.emailNormalized = normalizeEmail(updates.email);
+    Object.assign(member, scopedUpdates);
+    if (scopedUpdates.phone !== undefined) member.phoneE164 = normalizePhoneE164(scopedUpdates.phone);
+    if (scopedUpdates.email !== undefined) member.emailNormalized = normalizeEmail(scopedUpdates.email);
     const cleanMember = this._normalizeMemberForWrite(member, member.gymId);
     Object.assign(member, cleanMember);
-    const curRole = this.data.currentUser?.role || 'guest';
     try {
-      if (curRole === 'trainer') {
-        const trainerAllowed = ['lockerNumber', 'trainerName', 'goal', 'workoutPlan', 'dietPlan', 'notes', 'ptSessionsTotal', 'ptSessionsRemaining', 'emergencyContact', 'address'];
+      if (curRole === 'member') {
+        await this._fsUpdate('members', `${member.gymId}_${member.memberId}`, { photoUrl: cleanMember.photoUrl }, true);
+      } else if (curRole === 'trainer') {
         const trainerPatch = {};
         trainerAllowed.forEach((k) => {
-          if (k in updates) trainerPatch[k] = cleanMember[k];
+          if (k in scopedUpdates) trainerPatch[k] = cleanMember[k];
         });
-        await this._fsUpdate('members', `${member.gymId}_${member.memberId}`, trainerPatch, true);
+        if (Object.keys(trainerPatch).length > 0) {
+          await this._fsUpdate('members', `${member.gymId}_${member.memberId}`, trainerPatch, true);
+        }
       } else {
         await this._fsSet('members', `${member.gymId}_${member.memberId}`, cleanMember, false, true);
       }
@@ -3188,6 +3259,15 @@ class StoreService {
       }
       if (overrideReason) {
         throw new Error('Members cannot authorize supervisor overrides.');
+      }
+      const maxCap = Number(gym.settings?.gymMaxCapacity ?? 0);
+      if (maxCap > 0) {
+        const activeFloorCount = this.data.attendance.filter(
+          a => a.gymId === gym.gymId && a.status === 'active'
+        ).length;
+        if (activeFloorCount >= maxCap) {
+          throw new Error(`Gym floor is at full capacity (${activeFloorCount}/${maxCap}). Check in at the front desk.`);
+        }
       }
     }
 
@@ -4019,8 +4099,15 @@ class StoreService {
   }
 
   async addExpense({ category, amount, note, expenseDate }) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'super_admin'].includes(role)) {
+      throw new Error('Permission denied: only Gym Owner or Super Admin can record expenses.');
+    }
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    if (!hasFeature('expenses', gym)) {
+      throw new Error('Expense Ledger requires Standard plan or higher.');
+    }
     const newExpense = {
       expenseId: this._makeId('exp', gym.gymId),
       gymId: gym.gymId,
@@ -4044,6 +4131,14 @@ class StoreService {
   }
 
   async updateExpense(expenseId, updates) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'super_admin'].includes(role)) {
+      throw new Error('Permission denied: only Gym Owner or Super Admin can modify expenses.');
+    }
+    const gym = this.getActiveGym();
+    if (!hasFeature('expenses', gym)) {
+      throw new Error('Expense Ledger requires Standard plan or higher.');
+    }
     const exp = this.data.expenses.find(e => e.expenseId === expenseId && e.gymId === this.data.activeGymId);
     if (!exp) return null;
     const prevSnapshot = JSON.parse(JSON.stringify(exp));
@@ -4074,6 +4169,14 @@ class StoreService {
   }
 
   async deleteExpense(expenseId) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'super_admin'].includes(role)) {
+      throw new Error('Permission denied: only Gym Owner or Super Admin can delete expenses.');
+    }
+    const gym = this.getActiveGym();
+    if (!hasFeature('expenses', gym)) {
+      throw new Error('Expense Ledger requires Standard plan or higher.');
+    }
     const idx = this.data.expenses.findIndex(e => e.expenseId === expenseId && e.gymId === this.data.activeGymId);
     if (idx === -1) return false;
     const removed = this.data.expenses[idx];
@@ -4091,8 +4194,15 @@ class StoreService {
 
   // Facility Settings & Profile (All Gym Owners)
   async updateGymSettings({ gymUpdates = {}, addressUpdates = {}, settingsUpdates = {}, brandingUpdates = {} }) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'super_admin'].includes(role)) {
+      throw new Error('Permission denied: only Gym Owner or Super Admin can update facility settings.');
+    }
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    if (settingsUpdates?.allowMemberSelfCheckIn && !hasFeature('memberSelfCheckIn', gym)) {
+      throw new Error('Self Check-In QR requires Professional plan or higher.');
+    }
     const rawEmail = String(gymUpdates.email ?? gym.email ?? '').trim().slice(0, 120);
     if (rawEmail && !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(rawEmail)) {
       throw new Error('Please enter a valid facility contact email or leave it blank.');
@@ -4101,7 +4211,14 @@ class StoreService {
 
     const cleanAddress = this._normalizeGymAddress({ ...(gym.address || {}), ...addressUpdates });
     const cleanSettings = this._normalizeGymSettings({ ...(gym.settings || {}), ...settingsUpdates });
+    if (!hasFeature('memberSelfCheckIn', gym)) {
+      cleanSettings.allowMemberSelfCheckIn = false;
+    }
     const cleanBranding = this._normalizeGymBranding({ ...(gym.branding || {}), ...brandingUpdates }, { ...gym, ...gymUpdates });
+    if (!hasFeature('whiteLabel', gym)) {
+      cleanBranding.isWhiteLabelActive = false;
+      cleanBranding.customDomain = '';
+    }
 
     const patch = {
       gymName: String(gymUpdates.gymName ?? gym.gymName ?? '').trim().slice(0, 120) || gym.gymName,
@@ -4150,11 +4267,19 @@ class StoreService {
 
   // White-Label Customizer
   async updateGymBranding(brandingUpdates, extraGymUpdates = {}) {
+    const role = this.data.currentUser?.role || 'guest';
+    if (!['gym_owner', 'super_admin'].includes(role)) {
+      throw new Error('Permission denied: only Gym Owner or Super Admin can update White-Label branding.');
+    }
     const gym = this.getActiveGym();
     if (!gym || !gym.gymId) throw new Error('Active gym workspace not loaded yet.');
+    if (!hasFeature('whiteLabel', gym)) {
+      throw new Error('White-Label Studio requires White-Label Pro tier.');
+    }
     const prevSnapshot = JSON.parse(JSON.stringify(gym));
 
-    const mergedGym = { ...gym, ...extraGymUpdates };
+    const { subscriptionTier: _ignoredTier, ownerUid: _ignoredOwner, gymId: _ignoredId, ...safeExtraGymUpdates } = extraGymUpdates || {};
+    const mergedGym = { ...gym, ...safeExtraGymUpdates };
     const cleanBranding = this._normalizeGymBranding({ ...(gym.branding || {}), ...brandingUpdates }, mergedGym);
     const cleanAddress = this._normalizeGymAddress(gym.address || {});
     const cleanSettings = this._normalizeGymSettings(gym.settings || {});
@@ -5251,9 +5376,11 @@ class StoreService {
 
   logAudit(action, details) {
     const gymId = this.data.activeGymId || 'platform';
+    const actorUid = String(firebaseAuth?.currentUser?.uid || this.data.currentUser?.uid || '').slice(0, 128);
     const entry = {
       logId: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       gymId,
+      ...(actorUid ? { actorUid } : {}),
       actorName: String(this.data.currentUser?.fullName || 'System').slice(0, 100) || 'System',
       action: String(action || 'EVENT').slice(0, 60) || 'EVENT',
       details: String(details || '').slice(0, 600),

@@ -1,8 +1,8 @@
 import { isLiveFirebaseConfigured } from '../config/firebase.js';
 import { store } from '../services/store.js';
-import { SUBSCRIPTION_TIERS, getTierLabel, getTierBadge, isAtMemberLimit } from '../config/features.js';
+import { SUBSCRIPTION_TIERS, getTierLabel, getTierBadge, isAtMemberLimit, hasFeature } from '../config/features.js';
 import { auth, ROLES } from '../services/auth.js';
-import { escapeHtml, buildWhatsAppLink, sanitizeHexColor } from '../utils/media.js';
+import { escapeHtml, buildWhatsAppLink, sanitizeHexColor, validatePasswordStrength } from '../utils/media.js';
 
 export function renderDashboard() {
   const gym = store.getActiveGym();
@@ -368,7 +368,7 @@ export function renderDashboard() {
                 <h4 class="text-base font-semibold text-white">White-Label Brand Edition</h4>
               </div>
               <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                ${gym.branding.isWhiteLabelActive
+                ${hasFeature('whiteLabel', gym) && gym.branding?.isWhiteLabelActive
                   ? 'Your gym custom logo, brand colors, custom subdomain, and branded member app icon are active.'
                   : 'Upgrade to White-Label Pro to display your own custom logo, brand colors, and branded member portal.'}
               </p>
@@ -436,8 +436,8 @@ export function renderDashboard() {
                   <input type="email" id="staff-email" required placeholder="staff@yourgym.com" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
                 </div>
                 <div>
-                  <label class="block text-slate-400 mb-1">Initial Login Password <span class="text-slate-500">(optional, min 6 chars)</span></label>
-                  <input type="password" id="staff-password" minlength="6" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
+                  <label class="block text-slate-400 mb-1">Initial Login Password <span class="text-slate-500">(optional, min 8 chars)</span></label>
+                  <input type="password" id="staff-password" minlength="8" autocomplete="new-password" placeholder="Leave blank for Google Sign-In invite" class="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg text-white focus:outline-none focus:border-violet-500" />
                 </div>
                 <button type="submit" id="btn-submit-staff" class="w-full py-2.5 rounded-xl font-bold bg-violet-500 hover:bg-violet-400 text-white transition-all">
                   Create Team Account
@@ -524,9 +524,12 @@ export function initDashboardEvents() {
     const password = document.getElementById('staff-password')?.value || '';
     const submitBtn = document.getElementById('btn-submit-staff');
 
-    if (password && password.length < 6) {
-      showToast('Password must be at least 6 characters.', 'warning');
-      return;
+    if (password) {
+      const pwdCheck = validatePasswordStrength(password);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.error, 'warning');
+        return;
+      }
     }
 
     if (submitBtn) {
